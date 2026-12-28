@@ -1,3 +1,5 @@
+import * as prison from './hamlet'
+import * as scenes from './escenas'
 import Phaser from 'phaser'
 import './style.css'
 import * as opening from './apertura'
@@ -33,10 +35,13 @@ type Phase =
   | 'cell'
   | 'gate'
   | 'hall'
+  | 'control'
+  | 'officeDoor'
   | 'office'
   | 'flash'
   | 'cafe'
   | 'walkshop'
+  | 'arrival'
   | 'shop'
   | 'money'
   | 'grab'
@@ -46,7 +51,14 @@ type Phase =
   | 'return'
   | 'end'
 type Line = [string, string, string]
-type Save = { checkpoint: Phase; friend: boolean; cash: boolean; done: boolean; roof?: number }
+type Save = {
+  checkpoint: Phase
+  friend: boolean
+  cash: boolean
+  done: boolean
+  roof?: number
+  arrestAt?: number
+}
 const storage = 'paradise.prologo.1'
 const initial = (): Save => ({ checkpoint: 'opening', friend: false, cash: false, done: false })
 function read(): Save | null {
@@ -59,10 +71,13 @@ function read(): Save | null {
         'cell',
         'hall',
         'office',
+        'flash',
         'cafe',
         'walkshop',
+        'arrival',
         'shop',
         'street',
+        'arrest',
         'return',
         'end',
       ].includes(s.checkpoint)
@@ -91,15 +106,18 @@ let x = 322,
   guard = 210,
   stop = 0,
   waited = false,
-  fill = 0,
-  coin = false
+  fill = 0
+// Un toque breve da impulso. No se puede acumular toda la secuencia de antemano.
+const effortDuration = 4,
+  struggleLimit = 10
+let effort = 0,
+  lastPush = -1
 let step = 0,
   jump = 0,
   traverse: { link: Link; elapsed: number; fromX: number } | null = null,
   jumpBuffer = 0,
   copX = -130,
   pressure = 0,
-  failReason = '',
   checkpoint = START,
   grace = 0,
   landing = 0,
@@ -108,7 +126,18 @@ let step = 0,
   menuIndex = 0,
   choices: HTMLButtonElement[] = []
 let ctx: CanvasRenderingContext2D
-const cut = () => ['opening', 'intro', 'gate', 'flash', 'arrest', 'return'].includes(phase)
+const cut = () =>
+  [
+    'opening',
+    'intro',
+    'gate',
+    'control',
+    'officeDoor',
+    'flash',
+    'arrival',
+    'arrest',
+    'return',
+  ].includes(phase)
 function record(p: Phase) {
   if (sandbox) return
   progress.checkpoint = p
@@ -130,29 +159,49 @@ function revealCinemaControls() {
   }, 2400)
 }
 window.addEventListener('pointermove', revealCinemaControls)
-function goto(p: Phase) {
+function goto(p: Phase, fromCheckpoint = false) {
   clearTimeout(hideTimer)
   $('game').classList.remove('hide-cinema-tools')
+  const cleared = !fromCheckpoint && phase === 'control' && p === 'hall'
+  // La pausa en la garita no exige volver a presionar la flecha al terminar.
+  const crossing = cleared || (phase === 'hall' && p === 'control')
+  const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
   if (phase === 'opening') opening.stop()
   $('game').classList.toggle('cinema', p === 'opening')
   phase = p
   time = 0
   step = 0
-  fill = 0
+  fill = effort = 0
+  lastPush = -1
   dir = 0
   anim = 'idle'
   lines = []
   held.clear()
+  for (const key of keep) held.add(key)
   taps.clear()
   show('dialog', false)
   show('hud', false)
   show('touch', false)
   show('skip', false)
+  if (p === 'street') delete progress.arrestAt
   if (p === 'shop') {
     progress.cash = false
     delete progress.roof
   }
-  if (['cell', 'hall', 'office', 'cafe', 'walkshop', 'shop', 'street', 'return'].includes(p))
+  if (
+    [
+      'cell',
+      'hall',
+      'office',
+      'flash',
+      'cafe',
+      'walkshop',
+      'arrival',
+      'shop',
+      'street',
+      'return',
+    ].includes(p)
+  )
     record(p)
   switch (p) {
     case 'opening':
@@ -167,12 +216,28 @@ function goto(p: Phase) {
     case 'cell':
       x = 326
       y = 276
-      dir = 1
+      dir = 3
       break
     case 'gate':
+      x = 501
+      y = 259
+      fx('cuffs')
+      break
+    case 'officeDoor':
       fx('door')
       break
+    case 'control':
+      fx('radio')
+      break
     case 'hall':
+      if (cleared) {
+        guard = 560
+        waited = true
+        dir = 3
+        moving = false
+        break
+      }
+      moving = false
       x = 104
       y = 288
       guard = 212
@@ -204,14 +269,12 @@ function goto(p: Phase) {
       x = 93
       y = 288
       dir = 3
-      coin = false
       break
     case 'money':
-      coin = true
+      dir = 2
       fx('ui')
       break
     case 'grab':
-      coin = false
       progress.cash = true
       fx('cut')
       break
@@ -230,7 +293,13 @@ function goto(p: Phase) {
       fx('siren')
       break
     case 'arrest':
-      fx('siren')
+      if (progress.arrestAt !== undefined) {
+        x = clamp(progress.arrestAt, 50, END)
+        copX = x - 26
+      }
+      progress.arrestAt = x
+      y = groundAt(x)
+      record('arrest')
       break
     case 'return':
       fx('cut')
@@ -303,8 +372,10 @@ function foot(dt: number, fast = false) {
 function skip() {
   if (phase === 'opening') goto('intro')
   else if (phase === 'intro') goto('cell')
-  else if (phase === 'gate') goto('hall')
+  else if (phase === 'gate' || phase === 'control') goto('hall')
+  else if (phase === 'officeDoor') goto('office')
   else if (phase === 'flash') goto('cafe')
+  else if (phase === 'arrival') goto('shop')
   else if (phase === 'arrest') goto('return')
   else if (phase === 'return') goto('end')
 }
@@ -328,12 +399,14 @@ function update(dt: number) {
       if (opening.finished()) skip()
       break
     case 'intro':
-      if (time > 7.7 && time - dt <= 7.7) fx('door')
-      if (time >= 11) skip()
+      if (time > 8.15 && time - dt <= 8.15) fx('paper')
+      if (time > 9.54 && time - dt <= 9.54) fx('knock')
+      if (time >= prison.INTRO) skip()
       break
     case 'cell': {
       move(dt, 75, 576, 245, 313)
-      const near = Math.hypot(x - 201, y - 260) < 79,
+      if (x < art.roommate + 33 && y < 282) y = 282
+      const near = Math.hypot(x - art.roommate, y - 252) < 79,
         door = Math.hypot(x - 532, y - 241) < 68
       objective(
         'Hamlet  /  Bloque C',
@@ -360,21 +433,34 @@ function update(dt: number) {
       if (action() && door) {
         dir = 2
         anim = 'idle'
-        say([['Wilson', 'Caminos. La consejera te espera. Sígueme.', 'p13_0']], () => goto('gate'))
+        say([['Wilson', 'Aléjate de las rejas. Cuando abra, sígueme.', 'p13_0']], () =>
+          goto('gate'),
+        )
       }
       break
     }
     case 'gate':
-      if (time > 1.7) skip()
+      if (time >= 1.28 && time - dt < 1.28) fx('slide')
+      if (time >= prison.GATE) skip()
+      break
+    case 'control':
+      if (time >= 2.63 && time - dt < 2.63) fx('access')
+      if (time >= prison.CONTROL) skip()
+      break
+    case 'officeDoor':
+      if (time >= prison.OFFICE) skip()
       break
     case 'hall': {
+      const px = x,
+        py = y
       move(dt, 54, guard - 49, 254, 316)
+      if (px === x && py === y) anim = 'idle'
       const prev = guard
       if (!waited && guard >= 560) {
         stop += dt
-        if (stop > 1.4 && x > 463) {
-          waited = true
-          fx('ui')
+        if (stop > 0.34 && x >= 463) {
+          goto('control')
+          break
         }
       } else if (guard - x < 148) guard = Math.min(1151, guard + dt * 96)
       const end = guard > 1138 && x > 1077
@@ -384,21 +470,24 @@ function update(dt: number) {
         end
           ? 'E  ·  Entrar'
           : stop > 0 && !waited
-            ? 'Wilson  ·  Espera. Tengo que avisar al control.'
+            ? 'Acércate a Wilson en el puesto de control   →'
             : 'Avanza hacia la derecha   →   Mayús  ·  Correr',
       )
       if (end && action()) {
-        fx('door')
-        goto('office')
+        goto('officeDoor')
       }
       moving = prev !== guard
       break
     }
     case 'flash':
-      if (time > 1.75) skip()
+      if (time >= scenes.CAFE_TIME) skip()
+      break
+    case 'arrival':
+      if (time >= 1.24 && time - dt < 1.24) fx('door')
+      if (time >= scenes.ENTRY_TIME) skip()
       break
     case 'cafe': {
-      if (time > 0.65) move(dt, 50, 589, 265, 319)
+      move(dt, 50, 589, 265, 319)
       const door = x > 520 && y < 310
       objective(
         'Recuerdo  /  Café',
@@ -426,8 +515,8 @@ function update(dt: number) {
               : 'Regresa a la entrada   ←',
       )
       if (door && action()) {
-        fx('door')
-        goto('shop')
+        fx('tug')
+        goto('arrival')
       }
       break
     }
@@ -441,20 +530,21 @@ function update(dt: number) {
         anim = 'aim'
         dir = 2
       }
-      fill = clamp(fill + (aiming ? dt / 1.22 : -dt * 0.48), 0, 1)
+      fill = clamp(fill + (aiming ? dt / 1.85 : -dt * 0.48), 0, 1)
       objective(
         'Recuerdo  /  Payday Loan',
         'Intimida al empleado sin disparar.',
         near ? 'Mantén E o el botón derecho para apuntar' : 'Acércate al empleado',
         near ? fill : -1,
       )
-      if (fill >= 1) {
+      if (aiming && fill >= 1) {
         fx('register')
         goto('money')
       }
       break
     }
     case 'money': {
+      if (time < scenes.HANDOVER) break
       move(dt, 62, 560, 279, 325)
       const near = Math.abs(x - 212) < 51 && y < 319
       objective(
@@ -462,35 +552,49 @@ function update(dt: number) {
         'Recoge el dinero del mostrador.',
         near ? 'E  ·  Recoger' : 'Acércate al fajo de billetes',
       )
-      if (near && action() && time > 0.45) {
+      if (near && action()) {
         fx('register')
         goto('grab')
       }
       break
     }
-    case 'grab':
-      if (time < 1.35) {
-        show('hud', false)
-        break
+    case 'grab': {
+      const elapsed = time - scenes.STRUGGLE
+      if (elapsed < 0) break
+      if (tap('e', ' ')) {
+        if (time - lastPush > 0.13) fx('tug')
+        lastPush = time
+        effort = Math.min(0.54, effort + 0.36)
       }
-      if (tap('e', ' ')) fill += 0.21
+      const advance = Math.min(effort, dt)
+      fill = Math.min(1, fill + advance / effortDuration)
+      effort -= advance
+      const remaining = Math.max(0, Math.ceil(struggleLimit - elapsed))
       objective(
         'Forcejeo',
         '¡Libérate del cliente!',
-        'Pulsa E o espacio 5 veces  ·  ' + Math.max(0, Math.ceil(7 - time)) + ' s',
+        (down('e', ' ') && time - lastPush > 0.65
+          ? 'Suelta y vuelve a pulsar'
+          : 'Pulsa E o espacio repetidamente') +
+          '  ·  ' +
+          remaining +
+          ' s',
         fill,
       )
-      if (fill >= 1) {
-        fx('door')
+      if (fill >= 1 - 1e-7) {
+        fx('land')
         goto('escape')
-      } else if (time > 7) {
-        time = 1.35
-        fill = 0
+      } else if (elapsed >= struggleLimit) {
+        time = scenes.STRUGGLE
+        lastPush = -1
+        effort = fill = 0
         fx('cut')
       }
       break
+    }
     case 'escape':
-      if (time > 0.7) move(dt, 70, 609, 270, 325)
+      if (time < scenes.FREED) break
+      move(dt, 70, 609, 270, 325)
       objective('Recuerdo  /  Payday Loan', 'Huye por la salida lateral.', 'Mayús + →  ·  Correr')
       if (x > 572) {
         const movingKeys = [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k))
@@ -503,14 +607,59 @@ function update(dt: number) {
       runRoute(dt)
       break
     case 'arrest':
-      if (time > 5.4) skip()
+      if (time >= scenes.SHOCK && time - dt < scenes.SHOCK) fx('shock')
+      if (time >= 1.74 && time - dt < 1.74) fx('land')
+      if (time > 3.05 && time - dt <= 3.05) fx('cuffs')
+      for (const [at, sound] of [
+        [7.76, 'door'],
+        [13.31, 'radio'],
+        [16.71, 'door'],
+        [23.41, 'radio'],
+        [29.96, 'radio'],
+      ] as const)
+        if (time >= at && time - dt < at) fx(sound)
+      if (time >= scenes.ARREST_TIME) skip()
       break
     case 'return':
       if (time > 1.35)
         say(
           [
-            ['Stefanie', 'Y ahora estás aquí. ¿Qué harías distinto?', 'p12_0'],
-            ['Lucía', 'Esta vez quiero salir por la puerta.', 'p1_1'],
+            ['Stefanie', '¿Cuándo supiste que Tommy estaba a salvo?', 'p12_0'],
+            ['Lucía', 'En la patrulla. Escuché que lo habían encontrado.', 'p1_1'],
+            [
+              'Lucía',
+              'Le dije que volvía enseguida. Dejé el café en la mesa, todavía caliente.',
+              'p1_1',
+            ],
+            ['Stefanie', '¿Y qué le dirías hoy?', 'p12_0'],
+            [
+              'Lucía',
+              'Que lo siento. Pero quiero decírselo yo. Si me dan la salida anticipada, ¿puedo ir a buscarlo?',
+              'p1_1',
+            ],
+            [
+              'Stefanie',
+              'La custodia la lleva el Departamento de Niños y Familias. Mi informe no decide eso.',
+              'p12_0',
+            ],
+            ['Lucía', 'Entonces, ¿por dónde empiezo?', 'p1_1'],
+            [
+              'Stefanie',
+              'Por un lugar estable para vivir y un plan para las visitas. ¿Seguís contando con Jason?',
+              'p12_0',
+            ],
+            ['Lucía', 'Sí. Me va a buscar cuando salga. Ya lo hablamos.', 'p1_1'],
+            [
+              'Stefanie',
+              'Jason tiene antecedentes. ¿Qué vas a hacer si él vuelve a meterse en problemas?',
+              'p12_0',
+            ],
+            [
+              'Lucía',
+              'Esta vez no voy a esperar a que él lo arregle. ¿Tenés el número de la trabajadora social?',
+              'p1_1',
+            ],
+            ['Stefanie', 'Sí. Vamos a llamarla juntas.', 'p12_0'],
           ],
           () => goto('end'),
           true,
@@ -534,7 +683,6 @@ function runRoute(dt: number) {
   const nextLink = LINKS.find((l) => l.start >= checkpoint)
   const nearLink = nextLink && x >= nextLink.start - (nextLink.kind === 'vault' ? 75 : 48)
   const gap = GAPS.find((g) => x >= g.start - 130 && x < g.end)
-  const inAir = !!jump || !!traverse
   if (!fail) {
     if (tap(' ')) jumpBuffer = 0.18
     else jumpBuffer = Math.max(0, jumpBuffer - dt)
@@ -546,7 +694,7 @@ function runRoute(dt: number) {
   }
   if (fail > 0) {
     fail = Math.max(0, fail - dt)
-    objective('Persecución', failReason, 'Volviendo al último punto seguro…')
+    objective('Persecución', 'Perdiste el equilibrio.', 'Volviendo al último punto seguro…')
     if (!fail) {
       x = checkpoint
       y = groundAt(x)
@@ -609,7 +757,6 @@ function runRoute(dt: number) {
     grace += dt
     if (previousJump || grace > 0.115) {
       fail = 0.95
-      failReason = 'Perdiste el equilibrio.'
       fx('cut')
       return
     }
@@ -626,15 +773,9 @@ function runRoute(dt: number) {
   // Recupera distancia en rectas. Una maniobra nunca cuesta presión.
   const distance = x - copX
   const pace = clamp(118 + (distance - 85) * 1.6, 104, 320)
-  copX = Math.min(x - 42, copX + dt * pace)
-  pressure = clamp(pressure + (!inAir && x - copX < 75 ? dt * 0.39 : -dt * 0.62), 0, 1)
-  if (pressure >= 1) {
-    fail = 0.9
-    failReason = 'El policía se acercó demasiado.'
-    fx('siren')
-    return
-  }
-  if (x >= END) {
+  copX = Math.min(x - 42 + pressure * 17, copX + dt * pace)
+  pressure = clamp(pressure + (!jump && !grace && x - copX < 75 ? dt * 0.39 : -dt * 0.62), 0, 1)
+  if (pressure >= 1 || x >= END) {
     goto('arrest')
     return
   }
@@ -666,11 +807,6 @@ function diamond(x: number, y: number) {
   art.poly('#201528', x, b - 9, x + 8, b, x, b + 9, x - 8, b)
   art.poly('#ffcf78', x, b - 6, x + 5, b, x, b + 6, x - 5, b)
 }
-function camera(x: number, y: number, z: number) {
-  ctx.translate(320, 180)
-  ctx.scale(z, z)
-  ctx.translate(-Math.round(x), -Math.round(y))
-}
 function film() {
   art.box(0, 0, 640, 25, '#0c0914')
   art.box(0, 335, 640, 25, '#0c0914')
@@ -696,195 +832,129 @@ function render() {
     art.exterior(t, 1.01 + Math.sin(t * 0.16) * 0.01)
   }
   if (phase === 'intro') {
-    if (s < 4.9) {
-      art.exterior(t, 1 + s * 0.039)
-      fade(1 - s * 1.5)
-      if (s > 0.9) {
-        art.box(38, 235, 4, 50, '#ff759b')
-        art.label('HAMLET', 52, 268, 37, '#fff2d7', false, 'Title')
-        art.label('INSTITUCIÓN PENITENCIARIA    /    LEONIDA', 53, 283, 9)
-      }
-      fade((s - 4.32) * 1.8)
-    } else {
-      ctx.save()
-      camera(340 - (s - 5) * 2, 225, 1.75 + (s - 5) * 0.073)
-      art.cell(t, 0)
-      art.actor('p1_1', 326, 276, s < 7.7 ? 'idle' : 'look', s < 7.7 ? 0 : 3, t * 4)
-      for (let i = -1; i < 12; i++) {
-        const bx = 135 + i * 42 - (s - 5) * 10
-        art.box(bx, 95, 9, 240, '#101123')
-        art.box(bx, 95, 1, 240, '#535368')
-      }
-      ctx.restore()
-      fade(1 - (s - 4.9) * 2)
-      fade((s - 10.45) * 2)
-      if (s > 7.9 && s < 10.5) art.label('Wilson   ·   ¡Caminos!', 320, 302, 13, '#fff5dc', true)
-    }
+    prison.arrival(ctx, t, s)
     film()
+    if (s < 3.8) fade(Math.max(1 - s * 1.85, (s - 3.38) / 0.42))
+    else if (s < 4.3) fade(1 - (s - 3.8) * 2)
   }
-  if (phase === 'cell' || phase === 'gate') {
-    art.cell(t, phase === 'gate' ? clamp(s, 0, 1) : 0)
-    art.actor('p13_0', 535, 229, phase === 'gate' ? 'key' : 'idle', 0, t * 4)
-    art.actor('p1_1', x, y, lines[0]?.[0] === 'Lucía' ? 'talk' : anim, dir, frame)
-    if (!lines.length && phase === 'cell') {
+  if (phase === 'cell') {
+    prison.inCell(ctx, t, x, y, anim, dir, frame, lines[0]?.[0] ?? '')
+    if (lines.length) film()
+    else {
       diamond(535, 123)
-      if (!progress.friend) diamond(200, 159)
+      if (!progress.friend) diamond(art.roommate, 158)
     }
-    if (phase === 'gate') fade((s - 1.18) * 2)
-    else fade(1 - s * 2)
+  }
+  if (phase === 'gate') {
+    prison.gateShot(ctx, t, s, x, y)
+    film()
+    fade((s - prison.GATE + 0.42) / 0.42)
   }
   if (phase === 'hall') {
     ctx.save()
     ctx.translate(-Math.floor(clamp(x - 245, 0, 640)), 0)
-    art.hall(t)
+    art.hall(t, waited)
     art.actor(
-      'p13_0',
+      'hamWilson',
       guard,
       272,
-      moving ? 'walk' : waited ? 'idle' : 'point',
-      moving ? 3 : 1,
+      moving ? 'walk' : guard - x >= 146 ? 'look' : waited ? 'idle' : 'point',
+      moving || guard >= 1138 ? 3 : 1,
       t * 7,
     )
-    diamond(guard, 166)
+    diamond(guard > 1138 ? 1170 : guard, guard > 1138 ? 134 : 166)
     art.actor('p1_1', x, y, anim, dir, frame)
     ctx.restore()
-    fade(1 - s * 2)
+    if (!waited) fade(1 - s * 2)
+  }
+  if (phase === 'control') {
+    prison.security(ctx, t, s, x)
+    film()
+  }
+  if (phase === 'officeDoor') {
+    prison.officeDoor(ctx, t, s, x, y)
+    film()
+    fade((s - prison.OFFICE + 0.48) / 0.48)
   }
   if (phase === 'office' || phase === 'return') {
-    ctx.save()
-    let speaker = lines[0]?.[0] || ''
-    const focus = speaker === 'Lucía' ? 271 : 369
-    camera(
-      s < 1.3 ? 320 : focus,
-      s < 1.3 ? 180 : 183,
-      s < 1.3 ? 1.05 + s * 0.04 : 1.45 + Math.min(0.1, dialogAge * 0.025),
-    )
-    art.office(t, speaker)
-    ctx.restore()
+    scenes.interview(ctx, t, s, lines[0]?.[0] || '', dialogAge, lines.length, phase === 'return')
     film()
     fade(1 - s * 2)
   }
   if (phase === 'flash') {
-    art.cafe(t)
-    fade(1 - s * 0.93, true)
-    fade(0.5)
-    art.label('ANTES DEL ARRESTO', 320, 178, 34, '#fff1d6', true, 'Title')
-    art.label('CAFÉ   /   LEONIDA', 320, 201, 10, '#ffcf96', true)
+    scenes.diner(ctx, t, s)
+    film()
+    fade(1 - s * 1.75, true)
+  }
+  if (phase === 'arrival') {
+    scenes.enterShop(ctx, t, s)
     film()
   }
   if (phase === 'cafe') {
     art.cafe(t)
-    art.actor('p1_2', x, y, anim, dir, frame)
+    art.actor('gray', x, y, anim, dir, frame)
     diamond(568, 167)
-    fade(1 - s * 2.3)
   }
   if (phase === 'walkshop') {
     const cam = Math.floor(clamp(x - 300, 0, 540))
     art.avenue(cam, t)
-    art.actor('p1_2', x - cam, y, anim, dir, frame)
+    art.actor('gray', x - cam, y, anim, dir, frame)
     diamond(840 - cam, 164)
     fade(1 - s * 2.5)
   }
   if (['shop', 'money', 'grab', 'escape'].includes(phase)) {
-    const caught = phase === 'grab',
-      leaving = phase === 'escape'
-    const px = x,
-      py = y
-    ctx.save()
-    if (caught) camera(x + 30, 231, 1.13 + 0.22 * clamp(s / 1.15, 0, 1))
-    art.shop(t)
-    art.actor(
-      'p20_0',
-      211,
-      238,
-      phase === 'money' ? 'money' : fill > 0 || caught || leaving ? 'panic' : 'idle',
-      0,
-      t * 6,
+    scenes.robbery(
+      ctx,
+      t,
+      s,
+      phase,
+      x,
+      y,
+      anim,
+      dir,
+      frame,
+      fill,
+      lastPush < 0 ? 0 : Math.max(0, 1 - (s - lastPush) / 0.23),
     )
-    art.counter()
-    if (coin) art.bills()
-    let client = caught ? 388 + (x + 28 - 388) * clamp((s - 0.2) / 0.97, 0, 1) : leaving ? 257 : 388
-    if (leaving && s < 0.58) client = 255 + s * 75
-    art.actor(
-      'p21_0',
-      client,
-      296,
-      caught ? (s < 0.2 ? 'idle' : s < 1.17 ? 'walk' : 'grab') : leaving ? 'hit' : 'idle',
-      1,
-      t * 8,
+    if (phase === 'shop' && anim !== 'aim') diamond(211, 131)
+    if (phase === 'money' && s >= scenes.HANDOVER) diamond(211, 204)
+    if (phase === 'escape' && s >= scenes.FREED) diamond(575, 169)
+    if (
+      (phase === 'grab' && s < scenes.STRUGGLE) ||
+      (phase === 'money' && s < scenes.HANDOVER) ||
+      (phase === 'escape' && s < scenes.FREED)
     )
-    art.actor(
-      'p1_2',
-      px,
-      py,
-      caught
-        ? s < 0.65
-          ? 'pick'
-          : s < 1.17
-            ? 'idle'
-            : 'grab'
-        : leaving && s < 0.55
-          ? 'escape'
-          : anim,
-      caught ? (s < 0.65 ? 2 : 3) : dir,
-      caught ? t * 8 : frame,
-    )
-    if (phase === 'shop' || phase === 'money') diamond(211, phase === 'shop' ? 128 : 204)
-    if (leaving) diamond(575, 169)
-    if (caught || leaving) art.alarm(t)
-    if (phase === 'shop') fade(1 - s * 2.5)
-    ctx.restore()
-  }
-  if (phase === 'street' || phase === 'arrest') {
-    let cam = Math.floor(clamp(x - 220, 0, WORLD - 640))
-    art.street(cam, t)
-    if (phase === 'street') {
-      art.searchlight(x, cam, t)
-      const cop = officerAt(copX)
-      if (copX > 0) art.actor('p38_0', cop.x - cam, cop.y, cop.anim, cop.dir, t * 9)
-      const link = LINKS.find((l) => l.start >= checkpoint && x <= l.start + 1)
-      if (link && !traverse && link.start - x < 210) diamond(link.start - cam, link.from - 103)
-      art.actor(
-        'p1_2',
-        x - cam,
-        y + (fail > 0 && failReason === 'Perdiste el equilibrio.' ? (1 - fail) * 34 : 0),
-        fail > 0 ? (failReason === 'Perdiste el equilibrio.' ? 'fall' : 'idle') : anim,
-        dir,
-        fail > 0
-          ? Math.min(7, (1 - fail) * 9)
-          : traverse && traverse.link.kind !== 'down'
-            ? (traverse.elapsed / traverse.link.duration) * 7
-            : jump
-              ? (1 - jump / 0.88) * 7
-              : frame,
-      )
-      if (landing > 0) art.dust(x - cam, y, 1 - landing / 0.23)
-      art.policeLight(cam, t)
-      art.routeMeter(x, copX, pressure)
-    } else {
-      art.actor(
-        'p38_0',
-        Math.min(END - 34, copX + s * 85) - cam,
-        GROUND,
-        copX + s * 85 < END - 34 ? 'run' : 'aim',
-        3,
-        t * 9,
-      )
-      art.actor('p1_2', x - cam, GROUND, s < 1.7 ? 'idle' : 'cuffs', s < 1.7 ? 3 : 2, t * 4)
-      art.policeLight(cam, t)
       film()
-      art.box(0, 270, 640, 69, '#150e21bd')
-      art.label(
-        s < 2 ? 'Policía   ·   ¡Alto! ¡No te muevas!' : 'BAJO CUSTODIA',
-        320,
-        305,
-        s < 2 ? 13 : 27,
-        '#ffe5ba',
-        true,
-        s < 2 ? 'Space' : 'Title',
-      )
-      fade((s - 4.6) * 1.4)
-    }
+  }
+  if (phase === 'street') {
+    const cam = Math.floor(clamp(x - 220, 0, WORLD - 640))
+    art.street(cam, t)
+    const cop = officerAt(copX)
+    if (copX > 0) art.actor('p38_0', cop.x - cam, cop.y, cop.anim, cop.dir, t * 9)
+    const link = LINKS.find((l) => l.start >= checkpoint && x <= l.start + 1)
+    if (link && !traverse && link.start - x < 210) diamond(link.start - cam, link.from - 103)
+    art.actor(
+      'masked',
+      x - cam,
+      y + (fail > 0 ? (1 - fail) * 34 : 0),
+      fail > 0 ? 'fall' : anim,
+      dir,
+      fail > 0
+        ? Math.min(7, (1 - fail) * 9)
+        : traverse && traverse.link.kind !== 'down'
+          ? (traverse.elapsed / traverse.link.duration) * 7
+          : jump
+            ? (1 - jump / 0.88) * 7
+            : frame,
+    )
+    if (landing > 0) art.dust(x - cam, y, 1 - landing / 0.23)
+
+    art.routeMeter(x, copX, pressure)
+  }
+  if (phase === 'arrest') {
+    scenes.custody(ctx, t, s, x, copX)
+    film()
+    fade((s - scenes.ARREST_TIME + 0.83) / 0.83)
   }
   ctx.restore()
 }
@@ -924,7 +994,8 @@ function panel(title: string, tag: string, items: Choice[], compact = true) {
 function openAt(p: Phase, test: boolean = false, resume = false) {
   sandbox = test
   progress = resume && save ? { ...save } : initial()
-  progress.cash = ['street', 'return', 'end'].includes(p)
+  if (test && p === 'arrest') progress.arrestAt = END
+  progress.cash = ['street', 'arrest', 'return', 'end'].includes(p)
   paused = false
   show('menu', false)
   goto(p)
@@ -958,9 +1029,10 @@ function tests() {
     ['02   Celda', 'cell'],
     ['03   Zona común', 'hall'],
     ['04   Entrevista', 'office'],
-    ['05   Café y avenida', 'cafe'],
-    ['06   Payday Loan', 'shop'],
+    ['05   Café y avenida', 'flash'],
+    ['06   Payday Loan', 'arrival'],
     ['07   Persecución', 'street'],
+    ['08   Arresto y Tommy', 'arrest'],
   ]
   panel('Escenas', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
     ...jumps.map(([n, p]): Choice => [n, () => openAt(p, true)]),
@@ -971,7 +1043,7 @@ function help() {
   panel('Controles', 'TECLADO Y MOUSE', [['Volver', phase === 'menu' ? home : pauseGame]])
   $('options').insertAdjacentHTML(
     'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E repetida · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
+    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
   )
 }
 function resume() {
@@ -1008,15 +1080,15 @@ function pauseGame() {
       () => {
         let p: Phase = ['money', 'grab', 'escape'].includes(phase)
           ? 'shop'
-          : phase === 'gate'
-            ? 'cell'
-            : phase === 'flash'
-              ? 'office'
+          : phase === 'control' || phase === 'officeDoor'
+            ? 'hall'
+            : phase === 'gate'
+              ? 'cell'
               : phase === 'arrest'
                 ? 'street'
                 : phase
         resume()
-        goto(p)
+        goto(p, true)
       },
     ],
     ['Menú principal', home],

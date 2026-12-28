@@ -58,7 +58,8 @@
     "aim",
     "walk",
     "jump",
-    "climb"
+    "climb",
+    "talk"
   ],
   "p39_0": [
     "idle",
@@ -184,5 +185,218 @@
   ],
   "extra41": [
     "serve"
+  ],
+  "gray": [
+    "idle",
+    "walk",
+    "run",
+    "aim",
+    "pick",
+    "grab",
+    "escape",
+    "jump",
+    "climb",
+    "cuffs",
+    "fall",
+    "sit",
+    "rise",
+    "phone",
+    "listen",
+    "talk",
+    "look",
+    "drink",
+    "use",
+    "panic",
+    "trapped",
+    "punch"
+  ],
+  "soda": [
+    "walk",
+    "idle",
+    "pick",
+    "sit"
+  ],
+  "seatL": [
+    "enter"
+  ],
+  "seatJ": [
+    "enter"
+  ],
+  "clerk": [
+    "money",
+    "panic",
+    "idle",
+    "use"
+  ],
+  "client": [
+    "walk",
+    "grab",
+    "hit",
+    "fall",
+    "idle"
+  ],
+  "sofaJ": [
+    "idle",
+    "talk",
+    "drink",
+    "listen",
+    "point"
+  ],
+  "sofaL": [
+    "idle",
+    "talk",
+    "listen"
+  ],
+  "escort": [
+    "cuffs"
+  ],
+  "hamLucia": [
+    "sit",
+    "rise",
+    "talk",
+    "listen",
+    "look",
+    "walk",
+    "idle"
+  ],
+  "hamCora": [
+    "sit",
+    "talk",
+    "listen",
+    "idle",
+    "look"
+  ],
+  "hamRae": [
+    "walk",
+    "idle",
+    "talk",
+    "listen",
+    "sit"
+  ],
+  "hamMar": [
+    "idle",
+    "drink",
+    "note",
+    "sit",
+    "talk"
+  ],
+  "hamJo": [
+    "walk",
+    "listen",
+    "point",
+    "sit"
+  ],
+  "hamTina": [
+    "walk",
+    "talk",
+    "idle",
+    "sit"
+  ],
+  "hamWilson": [
+    "idle",
+    "walk",
+    "point",
+    "talk",
+    "look",
+    "key",
+    "listen"
+  ],
+  "struggleL": [
+    "trapped"
+  ],
+  "struggleC": [
+    "grab"
+  ],
+  "copMate": [
+    "idle",
+    "talk",
+    "grab",
+    "fall"
+  ],
+  "jen": [
+    "walk",
+    "talk",
+    "drink",
+    "dance"
+  ],
+  "alex": [
+    "phone",
+    "walk",
+    "idle",
+    "dance"
+  ],
+  "mara": [
+    "walk",
+    "talk",
+    "dance",
+    "idle"
+  ],
+  "nico": [
+    "walk",
+    "drink",
+    "dance"
+  ],
+  "boss": [
+    "drink",
+    "talk"
+  ],
+  "luis": [
+    "talk",
+    "idle"
+  ],
+  "guest": [
+    "walk",
+    "talk"
+  ],
+  "coral": [
+    "walk",
+    "talk",
+    "drink"
+  ],
+  "hamVale": [
+    "walk",
+    "idle"
+  ],
+  "hamAmy": [
+    "talk",
+    "idle"
+  ],
+  "hamKit": [
+    "idle",
+    "walk"
+  ],
+  "hamDee": [
+    "walk",
+    "idle"
+  ],
+  "hamRita": [
+    "walk"
+  ],
+  "hamBeth": [
+    "walk"
+  ],
+  "hoops": [
+    "bounce"
+  ],
+  "masked": [
+    "idle",
+    "walk",
+    "run",
+    "aim",
+    "pick",
+    "grab",
+    "escape",
+    "jump",
+    "climb",
+    "cuffs",
+    "fall",
+    "panic",
+    "punch"
+  ],
+  "dressing": [
+    "dress"
+  ],
+  "shockCop": [
+    "aim"
   ]
 }

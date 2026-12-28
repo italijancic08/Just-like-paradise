@@ -1,3 +1,4 @@
+import { lateral, front } from './vehiculos'
 import {
   actor as pose,
   box as rect,
@@ -12,10 +13,9 @@ import {
   apartment,
   club,
   morning,
-  exterior,
-  car,
 } from './arte'
 import { montaje } from './montaje'
+import { yard } from './patio'
 
 const dark = '#141025',
   pink = '#ff6685',
@@ -30,14 +30,6 @@ function focus(c: Ctx, x: number, y: number, z: number) {
   c.translate(320, 157)
   c.scale(z, z)
   c.translate(-max(320 / z, min(x, 640 - 320 / z)), -max(157 / z, min(y, 360 - 157 / z)))
-}
-function sirens(t: number, x: number) {
-  const flash = sin(t * 15) > 0
-  for (const [i, k] of [flash ? pink : blue, flash ? blue : pink].entries()) {
-    rect(x + 18 * i, 167, 16, 5, k)
-    glow(x + 18 * i, 169, 109, k + 'e0')
-    glow(85 + i * 456, 176, 280, k + '58')
-  }
 }
 function avenue(t: number) {
   skyline(0, t)
@@ -173,7 +165,7 @@ function firstFight(c: Ctx, t: number) {
       308,
       t < 22.35 ? 'point' : 'punch',
       1,
-      t < 22.35 ? t * 6 : (t - 22.35) * 8,
+      t < 22.35 ? t * 6 : min(7, (t - 22.35) * 8),
       2,
     )
     spark(425, 179, (t - 22.8) * 3)
@@ -181,13 +173,7 @@ function firstFight(c: Ctx, t: number) {
     const p = ease((t - 24.4) / 4.5)
     focus(c, 320, 188, 1.03 + 0.27 * p)
     avenue(t)
-    rect(274, 177, 126, 32, dark)
-    rect(295, 169, 84, 16, '#313352')
-    rect(279, 187, 29, 7, cream)
-    rect(368, 187, 29, 7, cream)
-    glow(292, 189, 68, '#fff3be95')
-    glow(382, 189, 68, '#fff3be95')
-    sirens(t, 312)
+    front(c, 327, 228, 0.35 + p * 0.29, t, true)
     const lift = ease((t - 26.9) / 1.15)
     pose('jc', 165 - 38 * lift, 410, 'panic', 2, t * 3, 4.7)
     pose('lc', 462 + 41 * lift, 389, 'panic', 2, t * 3 + 4, 4.1)
@@ -226,7 +212,7 @@ function patrol(c: Ctx, t: number, s: string) {
   const j = 260 + 54 * u,
     l = 509 - 44 * u
   const face = t < 64.47 ? 2 : 3
-  if (!scuffle && !closeJ && !closeL) pose('cop', 382, 283, t < 62 ? 'aim' : 'talk', 0, t * 5, 1.93)
+  if (!scuffle && !closeJ && !closeL) pose('cop', 382, 283, 'talk', 0, t * 5, 1.93)
   pose(
     'jc',
     j,
@@ -238,7 +224,7 @@ function patrol(c: Ctx, t: number, s: string) {
   )
   pose('lc', l, 314, s === 'Lucía' ? (t > 72 ? 'point' : 'talk') : 'listen', 1, t * 6, 2.26)
   if (scuffle) {
-    pose('cop', j - 69, 327, 'grab', 3, t * 5, 2.33)
+    pose('copMate', j - 69, 327, 'grab', 3, t * 5, 2.33)
     pose('cop', l + 71, 318, 'grab', 1, t * 6, 2.22)
   }
   if (closeJ) pose('lc', 404, 371, 'idle', 2, t * 4, 3.55)
@@ -249,27 +235,25 @@ function takedown(c: Ctx, t: number, s: string) {
   const left = t < 87.9 || (t >= 89.9 && t < 91.1)
   const fall = ramp((t - 91.04) / 0.83)
   const punch = ramp((t - 91.77) / 0.63)
-  const drop = ramp((t - 92.11) / 0.82)
+  const drop = ramp((t - 92.11) / 0.61)
   const overhead = t >= 92.73 && t < 95.33
   if (overhead) {
     gradient(0, 360, ['#533750', '#241934'])
     for (let i = 0; i < 122; i++)
       rect((i * 79) % 640, (i * 127) % 360, 2 + (i % 15), 2, '#ac9da22c')
     rect(0, 233, 640, 6, '#e0a85c')
-    c.translate(320, 157)
-    c.rotate(-0.42 + (t - 92.73) * 0.13)
-    pose('cop', -49, 21, 'fall', 3, 7, 3)
+    pose('cop', 403, 232, 'fall', 3, 7, 3.25)
+    const back = ease((t - 93.26) / 1.28)
     pose(
       'lc',
-      -98 + ease((t - 93.45) / 1.87) * 87,
-      63,
-      t < 93.64 ? 'punch' : 'walk',
-      3,
-      (t - 92.73) * 9,
-      2.46,
+      236 - back * 68,
+      266,
+      t < 93.26 ? 'sneak' : back < 1 ? 'walk' : 'look',
+      t < 93.26 ? 3 : 1,
+      t < 93.26 ? 2 : t * 7,
+      2.52,
     )
-    spark(-58, -16, (t - 93.13) * 3.4)
-    glow(-108, 31, 183, '#eb46865d')
+    glow(215, 188, 183, '#eb46865d')
     return
   }
   const after = t >= 95.33
@@ -282,12 +266,12 @@ function takedown(c: Ctx, t: number, s: string) {
   pier(t)
   coupe()
   if (after) {
-    pose('cop', 239, 313, 'fall', 1, 7, 1.95)
-    pose('cop', 480, 323, 'fall', 3, 7, 2)
+    pose('copMate', 199, 313, 'fall', 1, 7, 2.23)
+    pose('cop', 557, 313, 'fall', 3, 7, 2.24)
     pose('jc', 353, 306, t < 96.42 ? 'wound' : 'look', 3, t * 6, 2.13)
-    pose('lc', 525 - (t - 95.33) * 36, 311, 'walk', 1, t * 8, 2)
+    pose('lc', 473 - (t - 95.33) * 15, 311, 'walk', 1, t * 8, 2)
   } else {
-    pose('cop', 216 - 17 * fall, 313, fall ? 'fall' : 'grab', fall ? 1 : 3, fall * 7, 2.23)
+    pose('copMate', 216 - 17 * fall, 313, fall ? 'fall' : 'grab', fall ? 1 : 3, fall * 7, 2.23)
     pose(
       'jc',
       282 + 36 * fall,
@@ -312,55 +296,56 @@ function takedown(c: Ctx, t: number, s: string) {
   glow(463, 171, 302, sin(t * 11) > 0 ? '#3f47fd49' : '#ff406445')
 }
 function getaway(c: Ctx, t: number, s: string) {
-  const p = ease((t - 102.35) / 2.38)
-  focus(c, 435, 196, t < 99 ? 1.52 : t < 100.5 ? 2.8 : t < 103 ? 2.24 : 1.78)
+  if (t >= 101.68) {
+    pier(t)
+    const pull = ease((t - 104.65) / 0.92)
+    front(c, 320 - 58 * pull, 271 + 82 * pull, 1 + pull * 0.52, t)
+    return
+  }
+  const u = ease((t - 100.49) / 1.25)
+  focus(c, 393, 196, t < 99 ? 1.52 : t < 100.5 ? 2.35 : 1.42)
   pier(t)
   coupe()
-  pose('cop', 264, 305, 'fall', 1, 7, 1.73)
-  pose('cop', 551, 318, 'fall', 3, 7, 1.73)
-  if (p < 1)
-    pose(
-      'jc',
-      373 - 36 * p,
-      312 - 18 * p,
-      p > 0.62 ? 'enter' : p ? 'walk' : s === 'Jason' ? 'talk' : 'listen',
-      p ? 1 : 3,
-      p > 0.62 ? (7 * (p - 0.62)) / 0.38 : t * 6,
-      2.07,
-    )
-  if (p < 1)
-    pose(
-      'lc',
-      490 + 22 * p,
-      311 - 20 * p,
-      p > 0.56 ? 'enter' : p ? 'walk' : s === 'Lucía' ? 'point' : 'listen',
-      p ? 2 : 1,
-      p > 0.56 ? (p - 0.56) * 15 : t * 6,
-      2,
-    )
+  pose('copMate', 199, 313, 'fall', 1, 7, 2.23)
+  pose('cop', 557, 313, 'fall', 3, 7, 2.24)
+  pose(
+    'jc',
+    353 - 60 * u,
+    306 - 12 * u,
+    u ? 'walk' : s === 'Jason' ? 'talk' : 'listen',
+    u ? 1 : 3,
+    t * (u ? 9 : 5),
+    2.13,
+  )
+  pose(
+    'lc',
+    439 + 80 * u,
+    311 - 22 * u,
+    u ? 'walk' : s === 'Lucía' ? 'point' : 'listen',
+    u ? 3 : 1,
+    t * (u ? 9 : 5),
+    2,
+  )
   glow(497, 183, 162, '#ff6e6b47')
 }
 function hideout(c: Ctx, t: number) {
   avenue(t)
-  rect(0, 23, 277, 192, '#5d2c46')
-  rect(0, 40, 272, 20, pink)
-  for (let i = 0; i < 6; i++) {
-    rect(i * 44, 85, 38, 77, '#322039')
-    rect(i * 44, 88, 38, 3, cream)
+  rect(0, 18, 348, 198, '#432a45')
+  rect(0, 45, 348, 8, '#a75465')
+  rect(0, 47, 342, 2, cream)
+  for (let i = 0; i < 3; i++) {
+    const x = i * 109 + 8
+    rect(x, 69, 101, 140, dark)
+    for (let k = 0; k < 19; k++) rect(x + 4, 74 + k * 7, 93, 6, i === 0 ? '#211e34' : '#503b55')
+    rect(x + 38, 62, 29, 4, cream)
+    glow(x + 52, 64, 56, '#ffb26474')
   }
-  rect(201, 40, 7, 175, dark)
-  const p = ease((t - 113.34) / 3.45)
-  c.save()
-  c.translate(651 - p * 422, 242 + p * 46)
-  c.scale(0.4 + p * 0.31, 0.4 + p * 0.31)
-  c.translate(-464, -264)
-  coupe()
-  c.restore()
-  glow(465, 192, 269, '#fc477655')
-  if (t > 115.2) car(611 - (t - 115.2) * 265, 211, t)
+  const u = 1 - (1 - ramp((t - 113.34) / 3.21)) ** 2
+  if (t > 115.4) lateral(c, 822 - (t - 115.4) * 508, 238, 0.61, true, t, (t - 115.4) * 833)
+  lateral(c, 789 - 585 * u, 272 + 22 * u, 0.83, false, t, 705 * u)
 }
 function kitchen(c: Ctx, t: number) {
-  const p = ease((t - 179.68) / 11.78)
+  const p = ease((t - 184.64) / 6.17)
   focus(c, 188 + 238 * p, 173, 1.25 + p * 0.36)
   gradient(0, 360, ['#38203b', '#a26061', '#361e37'])
   rect(5, 34, 139, 255, dark)
@@ -369,15 +354,36 @@ function kitchen(c: Ctx, t: number) {
   for (let i = 0; i < 4; i++) {
     rect(21, 85 + i * 47, 103, 5, '#dfccca')
     for (let k = 0; k < 5; k++)
-      rect(26 + k * 19, 62 + i * 47, 12, 23, [pink, cream, '#81cab2'][(k + i) % 3])
+      if (i !== 3 || k !== 4)
+        rect(26 + k * 19, 62 + i * 47, 12, 23, [pink, cream, '#81cab2'][(k + i) % 3])
+      else if (t < 181.48 + (1.72 * 4) / 7.99) {
+        rect(93, 204, 17, 22, '#cc3550')
+        rect(93, 204, 17, 3, cream)
+        rect(93, 211, 17, 6, cream)
+      }
   }
-  const shut = ease((t - 184.28) / 1.19)
+  const shut = 1 - ease((t - 179.95) / 1.15) + ease((t - 183.49) / 1.1)
   rect(9, 39, 12 + shut * 126, 246, '#a893a6')
   rect(9 + shut * 110, 141, 5, 36, dark)
+  if (shut > 0.35) {
+    rect(10, 113, shut * 126, 4, '#514963')
+    rect(15, 49, 25 * shut, 36, cream)
+    rect(15, 49, 12 * shut, 6, pink)
+  }
   glow(59, 139, 162, 'rgba(171,219,255,' + 0.6 * (1 - shut) + ')')
   rect(200, 42, 210, 104, dark)
   for (let i = 0; i < 11; i++) rect(204, 45 + i * 9, 201, 4, '#895375')
   rect(160, 188, 263, 92, '#39203a')
+  for (let x = 166; x < 414; x += 64) {
+    rect(x, 195, 58, 79, '#61354d')
+    rect(x + 3, 198, 52, 74, '#4c2a42')
+    rect(x + 23, 204, 15, 3, '#ae7068')
+  }
+  rect(337, 171, 54, 15, '#39203a')
+  rect(341, 166, 4, 15, cream)
+  rect(378, 160, 6, 25, cream)
+  rect(365, 158, 18, 5, cream)
+  rect(363, 158, 5, 10, cream)
   rect(150, 186, 280, 6, '#db9988')
   rect(455, 120, 147, 102, dark)
   rect(462, 127, 133, 84, '#727ec1')
@@ -386,17 +392,33 @@ function kitchen(c: Ctx, t: number) {
   for (let i = 0; i < 16; i++) rect(463, 128 + i * 5, 131, 1, '#452e6355')
   glow(537, 169, 149, sin(t * 21) > 0 ? '#7887ff65' : '#6bf7ff44')
   // Presentadora en la pantalla del televisor.
-  pose('p12_0', 518, 201, 'talk', 0, t * 6, 0.83)
+  if (t < 187.25) pose('p12_0', 518, 201, 'talk', 0, t * 6, 0.83)
+  else {
+    c.save()
+    c.beginPath()
+    c.rect(462, 127, 133, 84)
+    c.clip()
+    for (let j = 0; j < 6; j++) rect(462 + j * 22, 170 - j * 5, 20, 31 + j * 5, '#514168')
+    lateral(c, 575 - (t - 187.25) * 22, 180, 0.25, true, t, t * 90)
+    c.restore()
+  }
   rect(462, 182, 133, 28, '#893765')
   for (let i = 0; i < 5; i++) rect(470 + i * 21, 191, 17, 4, cream)
-  const x = 156 + 297 * p
-  pose('lh', x, 304, t < 183.71 ? 'pick' : 'walk', t < 183.71 ? 1 : 3, t * 7, 2.57)
-  if (t > 183.8) {
-    const y = 208 + sin(t * 6) * 4
-    rect(x + 26, y, 20, 25, '#b32d4b')
-    rect(x + 27, y, 18, 4, cream)
-    rect(x + 27, y + 8, 18, 6, '#ff916e')
-  }
+  const x = 166 + 259 * p
+  const reach = ramp((t - 181.48) / 1.72)
+  if (t < 181.48)
+    pose('lh', x, 304, t < 181.09 ? 'use' : 'idle', 1, 7 * ease((t - 179.69) / 1.4), 2.57)
+  else if (reach < 1) pose('soda', x, 304, 'pick', 1, reach * 7.99, 2.57)
+  else
+    pose(
+      'soda',
+      x,
+      304,
+      p > 0 && p < 1 ? 'walk' : 'idle',
+      t < 184 ? 1 : t < 184.64 ? 0 : 3,
+      8 * p * 2.8,
+      2.57,
+    )
 }
 export function plano(c: Ctx, t: number, s: string) {
   if (t < 17.74) intrusion(c, t)
@@ -437,33 +459,6 @@ export function plano(c: Ctx, t: number, s: string) {
     }
   } else if (t < 313.55) montaje(c, t)
   else {
-    exterior(t, 1.07 + (t - 313.55) * 0.055)
-    // Patio delante del alambrado. Dos grupos descansan junto a la cancha.
-    gradient(219, 141, ['#ce876a', '#744051'])
-    rect(0, 215, 640, 5, dark)
-    poly('#f1b681', 0, 261, 640, 261, 640, 264, 0, 264)
-    poly('#f1b681', 146, 219, 149, 219, 42, 340, 35, 340)
-    rect(40, 178, 5, 89, dark)
-    rect(25, 162, 52, 31, '#b17566')
-    rect(33, 166, 37, 19, '#ddd09e')
-    rect(44, 187, 43, 4, '#b73754')
-    for (let i = 0; i < 4; i++)
-      pose(
-        i % 2 ? 'p1_1' : 'p19_0',
-        70 + i * 83 + (t - 314) * (i % 2 ? -11 : 10),
-        241 + (i % 2) * 21,
-        i % 2 ? 'walk' : 'idle',
-        i % 2 ? 1 : 2,
-        t * 6 + i,
-        0.92,
-      )
-    rect(413, 299, 169, 12, dark)
-    rect(427, 310, 7, 18, dark)
-    rect(559, 310, 7, 18, dark)
-    pose('p19_0', 525, 319, 'talk', 1, t * 4, 1.41)
-    pose('p1_1', 448, 322, 'sit', 3, 7, 1.52)
-    pose('p1_1', 260 + (t - 314) * 36, 338, 'walk', 3, t * 7, 1.97)
-    glow(493, 150, 270, '#ffaf5f9d')
-    rect(0, 0, 640, 360, 'rgba(28,19,39,' + (1 - ramp((t - 313.55) * 1.6)) + ')')
+    yard(c, t)
   }
 }
