@@ -1,5 +1,5 @@
 import data from './art/sprites.json'
-import { GROUND, END, WORLD, ROOFS, LINKS } from './ruta'
+import { GROUND, END, WORLD, ROOFS, LINKS, GAPS, START } from './ruta'
 const urls = import.meta.glob('./art/*.png', { eager: true, import: 'default' }) as Record<
   string,
   string
@@ -57,13 +57,13 @@ export function poly(color: string, ...p: number[]) {
   c.closePath()
   c.fill()
 }
-function gradient(y: number, h: number, colors: string[], w = 640) {
+export function gradient(y: number, h: number, colors: string[], w = 640) {
   let g = c.createLinearGradient(0, y, 0, y + h)
   colors.forEach((k, i) => g.addColorStop(i / (colors.length - 1), k))
   c.fillStyle = g
   c.fillRect(0, y, w, h)
 }
-function glow(x: number, y: number, w: number, col: string) {
+export function glow(x: number, y: number, w: number, col: string) {
   const g = c.createRadialGradient(x, y, 0, x, y, w)
   g.addColorStop(0, col)
   g.addColorStop(1, 'transparent')
@@ -132,7 +132,12 @@ function walls(w: number, t: number, warm = false) {
   box(0, 36, w, 5, N)
   box(0, 37, w, 1, M)
   box(0, 219, w, 10, N)
-  gradient(229, 131, warm ? ['#704d58', '#bd8a76', '#50334a'] : ['#394762', '#53647a', '#262941'], w)
+  gradient(
+    229,
+    131,
+    warm ? ['#704d58', '#bd8a76', '#50334a'] : ['#394762', '#53647a', '#262941'],
+    w,
+  )
   for (let j = 231; j < 360; j += 22) box(0, j, w, 1, '#1b142937')
   for (let x = -30; x < w + 100; x += 57) {
     poly('#1b142942', x, 229, x + 1, 229, x - 23, 360, x - 25, 360)
@@ -317,14 +322,14 @@ export function counter() {
   box(114, 209, 36, 10, T)
   label('0.00', 145, 217, 8, N, true)
 }
-function palm(x: number, y: number, h: number) {
+export function palm(x: number, y: number, h: number) {
   for (let i = 0; i < h; i++) box(x + Math.sin((i / h) * 2) * 7, y - i, 5, 2, N)
   for (let d of [-1, 1])
     for (let j = 0; j < 5; j++)
       for (let i = 0; i < 37 - j * 3; i++)
         box(x + 7 + d * i, y - h - i * 0.7 + j * i * 0.24 + (i * i) / 40, 2, 3 + (i % 4), N)
 }
-function car(x: number, y: number, t: number) {
+export function car(x: number, y: number, t: number) {
   box(x, y - 24, 128, 24, N)
   box(x + 27, y - 43, 66, 25, '#e0dbce')
   poly('#31324b', x + 15, y - 23, x + 31, y - 41, x + 85, y - 41, x + 104, y - 23)
@@ -449,7 +454,7 @@ export function cafe(t: number) {
   }
 }
 
-function skyline(camera: number, t: number, chase = false) {
+export function skyline(camera: number, t: number, chase = false) {
   gradient(0, 360, ['#38245c', '#a94e7b', '#ffa17e', '#f6bd8d'])
   const sun = chase ? 478 : 485
   poly(
@@ -483,7 +488,8 @@ function skyline(camera: number, t: number, chase = false) {
     box(x + 3, 244 - h, 29, 4, '#976079')
     for (let j = 8; j < h - 4; j += 12)
       for (let k = 0; k < 3; k++)
-        if ((i + j + k) % 4) box(x + 5 + k * 9, 241 - h + j, 4, 4, (i + j) % 2 ? '#ffad72' : '#be7b8f')
+        if ((i + j + k) % 4)
+          box(x + 5 + k * 9, 241 - h + j, 4, 4, (i + j) % 2 ? '#ffad72' : '#be7b8f')
   }
   for (let i = 0; i < 16; i++) {
     const x = i * 180 - r(camera * 0.43) + 36
@@ -501,7 +507,8 @@ function pavement(w: number) {
     box(i + 8, 329, 25, 2, '#bf926d')
   }
   for (let j of [278, 296]) box(0, j, w, 1, '#a58e8940')
-  for (let i = 0; i < w / 2; i++) box((i * 137) % w, 263 + ((i * 37) % 45), 2 + (i % 6), 1, '#d3ad951e')
+  for (let i = 0; i < w / 2; i++)
+    box((i * 137) % w, 263 + ((i * 37) % 45), 2 + (i % 6), 1, '#d3ad951e')
 }
 function facade(x: number, y: number, w: number, name: string, base: string, trim: string) {
   box(x - 3, y - 6, w + 6, 263 - y, '#261c32')
@@ -600,8 +607,9 @@ export function street(camera: number, t: number) {
   c.translate(-camera, 0)
   pavement(WORLD)
   // Distrito de comercios, patio de servicio y tejados de alturas distintas.
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < WORLD / 285; i++) {
     const x = i * 285 + 10
+    if (x < camera - 280 || x > camera + 645) continue
     box(x, 192 - ((i * 43) % 65), 259, 68 + ((i * 43) % 65), '#7a6079')
     box(x - 3, 190 - ((i * 43) % 65), 265, 5, '#ac8490')
     for (let j = 12; j < 240; j += 46) {
@@ -620,10 +628,45 @@ export function street(camera: number, t: number) {
   box(288, 261, 63, 40, '#3e655f')
   box(284, 254, 72, 9, '#708b78')
   box(299, 277, 40, 3, '#8fa58c')
-  for (let [i, b] of ROOFS.entries())
-    roof(b.start, b.end, b.height, ['#9f777f', '#a78d81', '#857f91', '#a78383'][i])
+  for (let [i, b] of ROOFS.entries()) {
+    if (b.end < camera || b.start > camera + 645) continue
+    roof(b.start, b.end, b.height, ['#9f777f', '#a78d81', '#857f91', '#a78383', '#587186'][i])
+    if (i === 3) {
+      box(b.start + 123, b.height + 49, 144, 49, N)
+      box(b.start + 127, b.height + 53, 136, 41, '#6c3958')
+      label('OCEAN   VIEW', b.start + 195, b.height + 82, 24, '#ffbc97', true, 'Title')
+      box(b.start + 137, b.height + 87, 114, 2, T)
+    }
+  }
   for (const l of LINKS) {
-    if (l.kind === 'climb') {
+    if (l.kind === 'vault') {
+      const x = l.start + 23,
+        y = l.from
+      if (y === GROUND) {
+        for (let k of [0, 36]) {
+          box(x + k, y - 33, 5, 33, N)
+          box(x + k - 4, y - 3, 14, 3, N)
+          box(x + k, y - 35, 5, 5, Y)
+          glow(x + k, y - 35, 12, '#ff992c99')
+        }
+      } else {
+        acUnit(x, y - 1, 45)
+        for (let j = 0; j < 3; j++) box(x + 15, y - 6 - j * 4, 24, 2, '#424058')
+      }
+      box(x - 4, y - 30, 54, 12, N)
+      for (let i = 0; i < 4; i++)
+        poly(
+          Y,
+          x - 2 + i * 12,
+          y - 20,
+          x + 3 + i * 12,
+          y - 28,
+          x + 10 + i * 12,
+          y - 28,
+          x + 5 + i * 12,
+          y - 20,
+        )
+    } else if (l.kind === 'climb') {
       // La escalera ocupa el muro lateral del siguiente edificio.
       box(l.start + 16, l.to, l.end - l.start - 16, l.from - l.to, '#64546a')
       box(l.start + 18, l.to, l.end - l.start - 18, 4, '#d5a58b')
@@ -641,16 +684,24 @@ export function street(camera: number, t: number) {
     }
   }
   for (const b of ROOFS) {
-    box(b.end - 22, b.height - 3, 22, 3, Y)
+    if (GAPS.some((g) => g.start === b.end)) {
+      box(b.end - 52, b.height - 3, 52, 3, Y)
+      for (let k = 0; k < 3; k++) {
+        const xx = b.end - 47 + k * 14,
+          yy = b.height + 15
+        poly('#39273e', xx - 3, yy - 8, xx + 13, yy, xx - 3, yy + 8)
+        poly(Y, xx, yy - 5, xx + 10, yy, xx, yy + 5)
+      }
+    }
     box(b.start, b.height, 16, 2, '#e9c78c')
-    acUnit(b.start + 90, b.height - 2, 51)
+    box(b.start + 87, b.height - 6, 62, 6, B)
     box(b.start + 169, b.height - 38, 5, 36, '#474158')
     box(b.start + 150, b.height - 34, 42, 2, '#a9838d')
     box(b.start + 156, b.height - 25, 30, 2, '#776a82')
   }
-  streetLamp(2134, GROUND, t)
-  box(2215, 242, 105, 17, '#343149')
-  label('AVENIDA   →', 2268, 254, 10, T, true)
+  streetLamp(3045, GROUND, t)
+  box(END - 150, 207, 105, 17, '#343149')
+  label('AVENIDA   →', END - 97, 219, 10, T, true)
   car(END + 34, GROUND + 4, t)
   car(END + 171, GROUND + 28, t + 0.2)
   actor('p38_0', END + 44, GROUND, 'aim', 1, t * 4)
@@ -666,4 +717,420 @@ export function alarm(t: number) {
     box(601, 50, 9, 5, '#ff5e72')
     glow(604, 53, 74, '#ff2a644c')
   }
+}
+
+// Foco rasante y helicóptero en un segundo plano, sin tapar la ruta.
+export function searchlight(player: number, camera: number, t: number) {
+  if (player < 400 || player > 3190) return
+  c.save()
+  c.globalAlpha = Math.min(1, (player - 400) / 300, (3190 - player) / 300)
+  const x = r(353 + Math.cos(t * 0.76) * 142),
+    y = r(64 + Math.sin(t * 1.7) * 8)
+  const focus = player - camera + 80 * Math.sin(t * 2.1)
+  poly('#fff5c321', x + 13, y + 7, x + 19, y + 7, focus + 69, 310, focus - 69, 310)
+  glow(focus, 204, 81, '#ffefc029')
+  c.translate(x, y)
+  // Fuselaje, rotor principal, patines y luz de posición.
+  for (let k of [-10, 10]) box(k, 7, 2, 6, N)
+  box(-19, 12, 41, 2, N)
+  poly(N, -53, -8, -15, -4, -8, -10, 10, -10, 20, -4, 25, 3, 22, 8, -13, 8, -19, 2, -53, -4)
+  poly(N, -53, -6, -57, -17, -53, -17, -46, -6)
+  poly('#514260', -15, -4, -7, -9, 8, -9, 19, -3, -12, -1)
+  poly('#fc9c99', 7, -8, 11, -8, 20, -1, 8, -1)
+  box(-2, -7, 7, 6, '#96729b')
+  box(-3, -15, 3, 6, N)
+  const span = 12 + Math.abs(Math.cos(t * 23)) * 32
+  box(-span - 2, -15, span * 2, 2, N)
+  box(-55, -13, 2, 13, B)
+  box(-60, -8, 13, 2, B)
+  if (t % 1 < 0.45) {
+    box(-56, -17, 3, 2, P)
+    glow(-55, -16, 11, '#ff436bbd')
+  }
+  box(13, 5, 6, 3, '#fffacc')
+  glow(16, 6, 18, '#ffffa6b5')
+  c.restore()
+}
+export function dust(x: number, y: number, k: number) {
+  for (let i = 0; i < 10; i++)
+    box(
+      x + (i % 2 ? 1 : -1) * (7 + i * 3 * k),
+      y - 2 - (i + 4) * Math.sin(Math.PI * k),
+      4 - k * 3,
+      2,
+      i % 2 ? '#ffdfae99' : '#eddcc5b3',
+    )
+}
+export function routeMeter(x: number, cop: number, pressure: number) {
+  const at = (pos: number) => 228 + Math.max(0, (pos - START) / (END - START)) * 184
+  box(216, 14, 208, 14, '#130e20cb')
+  box(228, 20, 184, 2, '#514860')
+  box(228, 20, at(x) - 228, 2, T)
+  for (const gap of GAPS) box(at(gap.start), 18, 3, 6, Y)
+  box(411, 16, 2, 10, F)
+  box(413, 16, 5, 4, F)
+  if (cop >= START) box(at(cop) - 2, 18, 5, 6, pressure > 0 ? '#ff3048' : P)
+  const px = at(x)
+  poly(T, px - 4, 21, px, 16, px + 4, 21, px, 26)
+}
+
+export function portrait(key: string, x: number, y: number, size: number) {
+  c.drawImage(images[key + 'face'], x, y, size, size)
+}
+
+// Encuentro frente al motel. El mismo atlas que usa el prólogo jugable.
+export function meeting(t: number) {
+  pier(t)
+  coupe()
+  menuActors(t)
+}
+export function pier(t: number) {
+  skyline(65 + Math.sin(t * 0.14) * 28, t)
+  box(0, 0, 640, 258, '#22155058')
+  // Luces de los apartamentos y el muelle.
+  for (let i = 0; i < 78; i++) {
+    const x = (i * 73 + 7) % 640
+    const y = 8 + ((i * 31) % 71)
+    box(x, y, 1 + (i % 2), 1, Math.sin(t + i) > 0.4 ? '#ffe6d7' : '#91689c')
+  }
+  box(0, 217, 640, 66, '#282340')
+  for (let j = 0; j < 180; j++) {
+    const x = (j * 53 + Math.floor(t * 4)) % 640
+    box(
+      x,
+      219 + ((j * 29) % 54),
+      3 + (j % 11),
+      1,
+      ['#71436a', '#e989745c', '#68e3ee69', '#4c416c'][j % 4],
+    )
+  }
+  palm(342, 247, 178)
+  palm(605, 256, 198)
+  palm(38, 250, 149)
+  // Neón del motel.
+  box(553, 82, 8, 162, N)
+  box(554, 82, 2, 160, '#815073')
+  box(517, 62, 78, 47, N)
+  box(519, 64, 74, 43, '#ed6093')
+  box(521, 66, 70, 39, '#411e46')
+  label('MOTEL', 556, 87, 21, '#ffb5b3', true, 'Title')
+  label('VACANCY', 556, 99, 8, Math.sin(t * 1.7) > 0.97 ? '#4e485b' : T, true)
+  glow(556, 84, 69, '#fb467e52')
+  box(0, 244, 640, 5, N)
+  for (let i = 0; i < 18; i++) box(i * 40, 245, 4, 29, N)
+  gradient(268, 92, ['#4b304c', '#241934', '#130f22'])
+  for (let i = 0; i < 190; i++)
+    box((i * 103) % 640, 268 + ((i * 43) % 92), 3 + (i % 17), 1, i % 2 ? '#f97f9630' : '#91a6ed26')
+}
+export function coupe() {
+  // Coupé, cristales con reflejos y llantas.
+  const paint = '#9f3055'
+  box(314, 281, 322, 9, '#0f0b1c')
+  poly(
+    N,
+    297,
+    267,
+    302,
+    230,
+    361,
+    219,
+    406,
+    177,
+    508,
+    177,
+    572,
+    209,
+    623,
+    221,
+    635,
+    258,
+    613,
+    272,
+    306,
+    272,
+  )
+  poly(
+    paint,
+    300,
+    260,
+    305,
+    232,
+    368,
+    221,
+    409,
+    180,
+    509,
+    180,
+    572,
+    211,
+    622,
+    223,
+    631,
+    255,
+    608,
+    265,
+    310,
+    265,
+  )
+  poly('#27213e', 375, 219, 413, 184, 506, 184, 562, 211)
+  poly('#5f4466', 387, 214, 416, 187, 458, 187, 446, 214)
+  poly('#83516d', 468, 187, 500, 187, 529, 205, 459, 211)
+  poly('#a06a86', 422, 187, 433, 187, 415, 214, 404, 214)
+  box(462, 184, 4, 32, N)
+  box(410, 179, 98, 3, '#ffa18c')
+  box(347, 231, 277, 2, '#ec786e')
+  box(306, 247, 320, 11, '#642346')
+  box(308, 259, 310, 4, '#422440')
+  box(309, 230, 35, 5, '#fff1bf')
+  box(598, 229, 27, 6, '#ff6d72')
+  box(500, 225, 17, 3, '#fcc4a5')
+  for (const x of [361, 571]) {
+    for (const [radius, color] of [
+      [27, '#110e20'],
+      [17, '#534463'],
+      [14, '#a78794'],
+      [11, '#332940'],
+      [4, '#8c6a85'],
+    ] as const) {
+      c.fillStyle = color
+      c.beginPath()
+      c.arc(x, 264, radius, 0, 7)
+      c.fill()
+    }
+  }
+  glow(319, 235, 68, '#ffc58978')
+  glow(619, 232, 53, '#ff326580')
+}
+function menuActors(t: number) {
+  const beat = t % 12
+  actor(
+    'p0_0',
+    419,
+    304,
+    beat < 3 ? 'use' : beat < 5 ? 'look' : beat < 8 ? 'talk' : 'listen',
+    beat < 3 ? 2 : 3,
+    t * 5,
+    2,
+  )
+  actor(
+    'p1_0',
+    516,
+    308,
+    beat < 4 ? 'look' : beat < 8 ? 'listen' : beat < 10 ? 'point' : 'talk',
+    1,
+    t * 5,
+    2,
+  )
+  // Luces de una patrulla que pasa fuera de campo.
+  const sweep = (t * 145) % 1760
+  glow(sweep - 220, 215, 248, Math.sin(t * 12) > 0 ? '#576eff55' : '#ff265548')
+}
+
+// Plano desde el parabrisas. Las luces del tráfico cruzan los asientos.
+export function cabin(t: number, speaker: string) {
+  skyline(205, t)
+  box(0, 0, 640, 360, '#130d30af')
+  for (let i = 0; i < 16; i++) {
+    const x = ((i * 127 + Math.floor(t * 48)) % 760) - 60
+    const col = i % 2 ? '#ffac75' : '#5ef9ce'
+    glow(x, 186, 38, col + '66')
+    box(x, 185, 10, 3, col)
+  }
+  poly('#181329', 0, 0, 640, 0, 640, 360, 552, 284, 510, 64, 130, 64, 88, 284, 0, 360)
+  box(0, 225, 640, 100, N)
+  for (const x of [181, 459]) {
+    box(x - 61, 105, 122, 181, '#181328')
+    box(x - 57, 101, 114, 86, '#522e48')
+    box(x - 53, 106, 106, 82, '#2b2036')
+    box(x - 59, 186, 118, 8, '#74405b')
+    box(x - 67, 195, 134, 108, '#452741')
+    for (let i = 0; i < 6; i++) box(x - 50 + i * 18, 198, 2, 90, '#24182e')
+  }
+  const duck =
+    t < 124 ? Math.min(1, Math.max(0, (t - 118) * 1.4)) : Math.max(0, 1 - (t - 124) * 1.25)
+  actor(
+    'jc',
+    204,
+    408 + duck * 110,
+    t < 117 ? 'point' : t < 123 ? 'sneak' : speaker === 'Jason' ? 'talk' : 'listen',
+    t < 122 || (t > 141 && t < 145) ? 0 : 3,
+    t * 5,
+    4,
+  )
+  actor(
+    'lc',
+    432,
+    399 + duck * 100,
+    t < 117 ? 'grab' : t < 123 ? 'sneak' : speaker === 'Lucía' ? 'talk' : 'listen',
+    t < 123 || t > 157.8 ? 0 : 1,
+    t * 5,
+    4,
+  )
+  // Espejo y volante.
+  box(314, 45, 12, 27, N)
+  box(267, 63, 106, 24, N)
+  box(273, 68, 94, 12, '#67405c')
+  box(281, 69, 32, 2, '#d57979')
+  for (const [width, col] of [
+    [22, N],
+    [11, '#63344a'],
+    [8, '#332139'],
+  ] as const) {
+    c.beginPath()
+    c.arc(443, 316, 76, Math.PI, 2 * Math.PI)
+    c.strokeStyle = col
+    c.lineWidth = width
+    c.stroke()
+  }
+  poly('#180f21', 0, 268, 160, 277, 228, 289, 354, 285, 395, 269, 640, 268, 640, 360, 0, 360)
+  poly('#2b1a36', 0, 272, 162, 282, 225, 295, 356, 289, 398, 274, 640, 272, 640, 360, 0, 360)
+  box(0, 0, 640, 300, '#53153129')
+  if (t >= 118 && t < 124) {
+    const light = 100 + (t - 118) * 83
+    glow(light, 143, 247, Math.sin(t * 14) > 0 ? '#3555ffaf' : '#ff274b8c')
+    box(light - 36, 183, 33, 4, '#ff396a')
+    box(light, 183, 33, 4, '#5788ff')
+  }
+  const x = ((t * 195) % 1200) - 220
+  glow(x, 155, 259, '#fe527660')
+  glow(620 - x, 259, 190, '#4c4fe744')
+  poly('#ffe5d610', 30, 14, 84, 14, 229, 290, 178, 285)
+}
+
+// Amanecer y pista de baile entre las tarjetas de créditos.
+export function morning(t: number) {
+  const seconds = t - 163
+  gradient(0, 190, ['#793e69', '#ff885d', '#ffe098'])
+  glow(412, 134, 155, '#fff7abaf')
+  for (let i = -43; i <= 43; i += 2) {
+    const width = Math.round(Math.sqrt(1849 - i * i))
+    box(412 - width, 136 + i, 2 * width, 2, '#fff8ca')
+  }
+  gradient(179, 181, ['#ca6362', '#fa9966', '#532c51'])
+  for (let i = 0; i < 560; i++) {
+    const x = ((i * 63 + Math.floor(t * (5 + (i % 8)))) % 680) - 40
+    const y = 180 + ((i * 103) % 143)
+    const sun = Math.abs(x - 405) < (y - 95) * 0.44
+    box(x, y, 3 + (i % 29), 1 + (i % 2), sun ? '#fff495a8' : '#883c5a6e')
+  }
+  for (const x of [21, 68, 121, 582, 624]) palm(x, 196, 68 + (x % 85))
+  for (const x of [145, 167, 469, 485, 513]) {
+    box(x, 161 + (x % 7), 8, 10, N)
+    box(x - 2, 171 + (x % 7), 12, 19, N)
+    box(x, 181 + (x % 7), 4, 20, N)
+    box(x + 6, 181 + (x % 7), 4, 20, N)
+  }
+  glow(426, 156, 200, '#ffad4dac')
+  for (const [key, x] of [
+    ['p0_0', 263],
+    ['p1_0', 361],
+  ] as const) {
+    actor(key, x, 311 - seconds * 7, 'walk', 2, t * 6, 2.48 - seconds * 0.09)
+  }
+  box(0, 20, 640, 320, '#a63e4824')
+  glow(401, 172, 113, '#ffd55770')
+}
+export function club(t: number) {
+  gradient(0, 360, ['#270e39', '#75234b', '#21102e'])
+  for (let x = 0; x < 640; x += 16) {
+    let h = 20 + Math.sin(x * 0.11 + t * 7) * 16 + Math.cos(x * 0.06 - t * 8) * 22
+    box(x, 193 - h, 11, h + 20, x % 32 ? P : T)
+  }
+  label('VICE', 320, 115, 90, '#ff87ad', true, 'Title')
+  for (let i = 0; i < 20; i++) {
+    const x = i * 34 - 5
+    const y = 151 + Math.sin(t * 4 + i) * 9
+    box(x - 14, y, 28, 38, '#23142e')
+    box(x - 19, y + 34, 38, 100, '#23142e')
+  }
+  for (const x of [59, 535]) {
+    const dx = Math.sin(t * 3 + x) * 198
+    poly('#ff82da49', x, 20, x + 14, 20, x + dx + 106, 340, x + dx - 90, 340)
+  }
+  actor('p0_0', t > 200 ? 156 : 232, 349, 'dance', 3, t * 9, 3.3)
+  actor('p1_0', t > 200 ? 484 : 410, 345, 'dance', 1, t * 9, 3.3)
+  box(0, 20, 640, 320, '#6e15404c')
+  glow(265 + Math.sin(t * 4) * 206, 212, 245, '#27bfff8c')
+  glow(442, 140, 198, '#ff307ac9')
+}
+export function apartment(t: number, speaker: string) {
+  walls(640, t, true)
+  // Persiana de la cocina y luz de la televisión.
+  box(22, 50, 182, 134, N)
+  gradientAt(29, 58, 168, 116, ['#664574', '#fc8c77'])
+  for (let i = 0; i < 14; i++) box(26, 56 + i * 9, 173, 6, '#322238')
+  box(36, 52, 2, 129, '#dba382')
+  box(190, 52, 2, 129, '#dba382')
+  box(280, 46, 145, 91, N)
+  gradientAt(287, 53, 131, 76, ['#70447a', '#f99b70'])
+  palm(307, 129, 46)
+  box(287, 118, 131, 11, '#32253c')
+  box(542, 90, 5, 155, N)
+  poly('#ffbd6b', 519, 65, 570, 65, 584, 109, 504, 109)
+  glow(542, 96, 148, '#ffae58af')
+  box(0, 228, 640, 132, '#392137')
+  box(82, 155, 426, 122, N)
+  for (let x = 86; x < 500; x += 140) {
+    box(x, 159, 137, 84, '#884054')
+    box(x, 160, 137, 4, '#be6a60')
+    box(x, 221, 137, 21, '#682942')
+    box(x + 3, 225, 131, 4, '#985163')
+  }
+  box(67, 208, 42, 62, '#5c2840')
+  box(484, 208, 42, 62, '#5c2840')
+  const leaving = t > 202.62
+  const lx =
+    t < 195
+      ? Math.max(390, 598 - (t - 191) * 65)
+      : t < 202.62
+        ? 390
+        : 390 + Math.min(104, (t - 202.62) * 61) + Math.min(70, Math.max(0, t - 220.12) * 32)
+  const rising = t >= 222
+  actor(
+    'jh',
+    222 + Math.max(0, t - 223) * 56,
+    rising ? 285 : t >= 196 && speaker !== 'Jason' ? 288 : 318,
+    rising
+      ? t > 223
+        ? 'walk'
+        : 'rise'
+      : t < 196
+        ? 'drink'
+        : speaker === 'Jason'
+          ? t > 216
+            ? 'point'
+            : 'talk'
+          : 'sit',
+    3,
+    rising && t < 223 ? (t - 222) * 7 : !rising && speaker !== 'Jason' && t >= 196 ? 6 : t * 6,
+    2.8,
+  )
+  const walking = t < 194.2 || (t > 220.12 && t < 222.3) || (t >= 202.62 && t < 204.35)
+  const action = walking
+    ? 'walk'
+    : t < 195
+      ? 'sit'
+      : t >= 201.9 && t <= 202.62
+        ? 'rise'
+        : speaker === 'Lucía'
+          ? 'talk'
+          : 'listen'
+  actor(
+    'lh',
+    lx,
+    leaving || walking || action === 'sit' || action === 'rise' ? 288 : 318,
+    action,
+    (t >= 220.12 && t < 222.3) || (t >= 202.62 && t < 204.35) ? 3 : 1,
+    action === 'sit' ? Math.min(7, (t - 194.2) * 10) : action === 'rise' ? (t - 201.9) * 10 : t * 7,
+    2.7,
+  )
+  box(84, 272, 468, 28, N)
+  box(84, 272, 468, 6, '#864554')
+  box(172, 247, 16, 25, '#b03251')
+  box(172, 247, 16, 3, '#fff7cc')
+  box(172, 256, 16, 6, '#ffe199')
+  mug(375, 264, t)
+  box(0, 14, 640, 286, '#1e134747')
+  glow(80, 260, 210, Math.sin(t * 15) > 0.4 ? '#65aafe66' : '#5c90ed46')
+  glow(551, 107, 161, '#ffa04550')
 }

@@ -366,3 +366,37 @@ nav button.active:before {
     0 1px 2px #130d20,
     0 1px 4px #130d20;
 }
+
+.cinema #skip {
+  top: 4%;
+  left: 2.5%;
+  right: auto;
+  bottom: auto;
+  padding: 0.65cqw 0.9cqw;
+  border-left: 0.24cqw solid #ff7c9c;
+}
+.cinema #tools,
+.cinema #skip {
+  opacity: 0.58;
+  transition: opacity 150ms;
+}
+.cinema #tools:hover,
+.cinema #skip:hover,
+.cinema:has(#menu:not([hidden])) #tools {
+  opacity: 1;
+}
+.compact nav:has(button:nth-child(9)) {
+  gap: 0.18cqw;
+}
+.compact nav:has(button:nth-child(9)) button {
+  padding-block: 0.46cqw;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cinema.hide-cinema-tools { cursor: none; }
+  .cinema.hide-cinema-tools #tools,
+  .cinema.hide-cinema-tools #skip {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

@@ -64,5 +64,125 @@
     "idle",
     "talk",
     "point"
+  ],
+  "p0_0": [
+    "idle",
+    "walk",
+    "look",
+    "talk",
+    "listen",
+    "use",
+    "point",
+    "dance",
+    "drive",
+    "drink"
+  ],
+  "p1_0": [
+    "idle",
+    "walk",
+    "look",
+    "talk",
+    "listen",
+    "use",
+    "point",
+    "dance",
+    "drink"
+  ],
+  "jc": [
+    "idle",
+    "walk",
+    "look",
+    "talk",
+    "listen",
+    "use",
+    "point",
+    "grab",
+    "hit",
+    "panic",
+    "punch",
+    "fall",
+    "run",
+    "enter",
+    "wound",
+    "sneak"
+  ],
+  "lc": [
+    "idle",
+    "walk",
+    "look",
+    "talk",
+    "listen",
+    "use",
+    "point",
+    "grab",
+    "panic",
+    "punch",
+    "run",
+    "enter",
+    "sneak"
+  ],
+  "jh": [
+    "sit",
+    "talk",
+    "listen",
+    "drink",
+    "point",
+    "rise",
+    "walk",
+    "phone",
+    "fly",
+    "helm"
+  ],
+  "lh": [
+    "sit",
+    "walk",
+    "talk",
+    "listen",
+    "pick",
+    "point",
+    "use",
+    "rise",
+    "idle"
+  ],
+  "cop": [
+    "idle",
+    "walk",
+    "aim",
+    "fall",
+    "grab",
+    "talk",
+    "hit",
+    "run",
+    "point"
+  ],
+  "extra2": [
+    "talk",
+    "fly",
+    "helm"
+  ],
+  "extra3": [
+    "drink",
+    "talk"
+  ],
+  "extra6": [
+    "walk",
+    "talk"
+  ],
+  "extra17": [
+    "phone",
+    "walk"
+  ],
+  "extra24": [
+    "dive"
+  ],
+  "extra36": [
+    "idle",
+    "talk"
+  ],
+  "extra47": [
+    "dance"
+  ],
+  "extra41": [
+    "serve"
   ]
 }

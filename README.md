@@ -1,14 +1,25 @@
-# Just Like Paradise · Prólogo 0.1
+# Just Like Paradise · Prólogo · Vice City y Hamlet
 
-Prototipo jugable de la secuencia 01 del capítulo 1. Adaptación en pixel art a partir del guion, el documento maestro y el atlas de personajes aportados al proyecto.
+La partida nueva comienza dos años antes de Hamlet, cuando se conocen Jason y Lucía. La apertura dura 5 min 17 s y enlaza con la presentación de la prisión y el prólogo jugable.
 
-## Jugar en Windows
+## Instalar el parche y jugar en Windows
 
-1. Haz clic derecho sobre el ZIP y elige **Extraer todo**.
-2. Abre la carpeta Prologo y haz doble clic en **JUGAR.html**. Puedes abrirlo con Chrome o Edge. Funciona sin conexión.
-3. Pulsa Enter en **Iniciar prólogo**. La apertura dura unos 11 segundos. El sonido comienza tras interactuar con el menú.
+1. Descomprimí el parche **dentro de la carpeta donde ya está JUGAR.html**. Aceptá reemplazar los archivos con el mismo nombre. Conservá la estructura de carpetas.
+2. Abrí **JUGAR.html** en Chrome o Edge. El juego funciona sin conexión. La carpeta `public` debe quedar junto al HTML.
+3. Elegí **Iniciar prólogo**. Si ya tenés una partida, usá **Menú de pruebas → 00 Jason y Lucía** para ver la apertura sin afectar el guardado. **Continuar** retoma la escena guardada.
 
-Si el navegador restringe el acceso a archivos locales, usa el servidor de desarrollo descrito más abajo. Para probar una escena aislada elige **Menú de pruebas**. Ese modo protege la partida principal.
+Si instalaste el parche anterior, podés borrar el archivo viejo `public/cine/encuentro.webm`. Esta versión funciona sin él.
+
+## Apertura en pixel art
+
+La escena se dibuja en tiempo real con sprites, escenarios, cámaras y láminas de doble exposición. Los diálogos aparecen en español, sin doblaje. Las ilustraciones se muestran sin nombres de créditos. Al mover el mouse aparecen los controles.
+
+| Pista | Entrada | Archivo |
+| --- | --- | --- |
+| Searching · Change | 00:12,65 | `public/musica/01-vice-city.mp3` |
+| Starting From Zero · Justice con Michael McDonald | 02:00,00 | `public/musica/02-desde-cero.mp3` |
+
+Los dos MP3 contienen cortes y fundidos de las canciones aportadas, ajustados al montaje. Conservan el canto original. Si una pista no está disponible, la apertura sigue con los diálogos escritos. El juego no necesita archivos de video.
 
 ## Controles
 
@@ -20,6 +31,7 @@ Si el navegador restringe el acceso a archivos locales, usa el servidor de desar
 | Apuntar en la tienda | Mantener E o clic derecho cerca del mostrador |
 | Soltarse | Pulsar E o espacio cinco veces antes de que termine la cuenta |
 | Saltar, trepar y bajar | Espacio (cerca de una escalera, sube o desciende) |
+| Adelantar o retroceder 10 segundos en la apertura | → o ← |
 | Omitir cinemática | Esc cuando se indique |
 | Pausar y reintentar el tramo | P |
 | Silenciar o activar sonido | M |
@@ -33,13 +45,13 @@ En pantallas táctiles usa la orientación horizontal. Toca el cuadro de diálog
 - **Entrevista**. Los diálogos con Stefanie avanzan solos. Puedes adelantarlos con E.
 - **Café y avenida**. Sal del café con E, recorre la acera y entra en Payday Loan con E.
 - **Payday Loan**. Acércate al empleado, llena el medidor de intimidación, suelta E y vuelve a pulsarla delante de los billetes. Supera el forcejeo y sal por la derecha.
-- **Persecución**. Avanza a la derecha, salta antes de los bordes amarillos y trepa por las escaleras con Espacio y baja por la escalera de emergencia con la misma tecla. Si la policía se acerca demasiado, la barra roja te avisa y el tramo vuelve al último punto seguro. El desenlace está fijado por el guion. El regreso a la oficina cierra el prototipo.
+- **Persecución**. Avanza a la derecha. Usa Espacio para trepar, pasar los obstáculos y bajar por la escalera de emergencia. En los tres huecos espera el aviso de salto y mantén la dirección hasta aterrizar. Si la policía se acerca demasiado, la barra roja te avisa y el tramo vuelve al último punto seguro. El desenlace está fijado por el guion. El regreso a la oficina cierra el prototipo.
 
-El progreso se guarda por escena en localStorage bajo la clave paradise.prologo.1. Las caídas te devuelven a un punto seguro de la misma persecución. Al cerrar y volver a abrir se retoma desde el inicio del tramo. Mover el HTML, cambiar de navegador o bloquear el almacenamiento puede dejar el guardado fuera de alcance.
+El progreso se guarda por escena en localStorage bajo la clave paradise.prologo.1. Las caídas te devuelven a un punto seguro de la misma persecución. Al cerrar y volver a abrir, Continuar recupera el último punto seguro de la persecución. La apertura se reanuda desde el principio de la escena. Mover el HTML, cambiar de navegador o bloquear el almacenamiento puede dejar el guardado fuera de alcance.
 
 ## Desarrollo
 
-Abre la carpeta Prologo en Visual Studio Code. Usa Node.js 22 y npm. Desde la terminal de esa carpeta ejecuta los siguientes comandos. La instalación inicial requiere conexión.
+Abre la carpeta del proyecto en Visual Studio Code. Usa Node.js 22 y npm. Desde la terminal de esa carpeta ejecuta los siguientes comandos. La instalación inicial requiere conexión.
 
 ```sh
 npm ci
@@ -50,6 +62,11 @@ Abre la dirección local que muestra Vite. Para comprobar los tipos y regenerar 
 
 | Archivo | Qué editar |
 | --- | --- |
+| src/apertura.ts | Reproductor, tiempos de entrada de las canciones y composición de los planos |
+| src/planos.ts | Encuadres y coreografía del encuentro, el auto y el departamento |
+| src/laminas.ts | Siluetas, paletas, paisajes interiores y tiempos de las láminas |
+| src/montaje.ts | Escenas musicales de Leonida |
+| src/subtitulos.ts | Diálogos, hablantes y tiempos en segundos |
 | src/main.ts | Estados Phase, transiciones goto, controles, objetivos, cámara y guardado |
 | src/ruta.ts | Geometría de la persecución y transiciones de altura |
 | src/arte.ts | Escenarios, personajes, efectos de luz y dibujo a 640 × 360 |
@@ -60,10 +77,10 @@ Abre la dirección local que muestra Vite. Para comprobar los tipos y regenerar 
 | index.html y src/style.css | Menús, controles táctiles y cuadros de diálogo |
 | offline.mjs | Empaquetado de la versión autónoma tras compilar |
 
-Cada hoja contiene ocho columnas de fotogramas de 96 × 96 píxeles. Cada animación ocupa cuatro filas en orden de frente, izquierda, espalda y derecha. p1_1 corresponde a Lucía en prisión y p1_2 al recuerdo. Para cambiar el ritmo de la apertura busca el estado intro en update y render. Mantén sincronizados los cortes, sonidos y la transición a cell.
+Cada hoja contiene ocho columnas de fotogramas de 96 × 96 píxeles. Cada animación ocupa cuatro filas en orden de frente, izquierda, espalda y derecha. p1_1 corresponde a Lucía en prisión y p1_2 al recuerdo. El encuentro usa jc y lc. Las escenas del departamento usan jh y lh. Las hojas extra corresponden al reparto del montaje final. El estado opening da paso a intro, que presenta Hamlet. Mantén sincronizados los cortes, sonidos y la transición a cell.
 
 Para ampliar el juego, añade el siguiente estado a Phase y conecta el final de return con esa escena. Actualiza también read, record y el menú de pruebas si quieres iniciar desde allí. El ZIP solo cubre el prólogo. La policía sigue una ruta guionizada.
 
 ## Materiales
 
-Proyecto de fans no oficial. Las cinemáticas se reproducen en tiempo real. El exterior de Hamlet se generó para este prototipo. Los interiores y la calle se dibujan por código. Los sprites y retratos proceden de la adaptación HTML del proyecto. Hay líneas adicionales para enlazar las escenas. El audio incluye efectos y ambiente sin voces ni música. Las licencias de Phaser y las tipografías están en licenses.
+Proyecto de fans no oficial. La referencia audiovisual sirvió para reconstruir los ángulos y el ritmo de la apertura. Los escenarios animados de Vice City, los interiores y la calle se dibujan por código. Los sprites y retratos proceden del atlas HTML del proyecto. Las licencias de Phaser y las tipografías están en licenses.
