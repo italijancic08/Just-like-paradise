@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <title>Just Like Paradise · Prólogo</title>
+  </head>
+  <body>
+    <main id="game">
+      <div id="menu">
+        <div class="shade"></div>
+        <div id="front">
+          <div class="flag">GTA <b>VI</b> <i></i> CAPÍTULO 01</div>
+          <h1>JUST LIKE<br /><em>PARADISE</em></h1>
+          <div class="intro">PRÓLOGO <span>/</span> HAMLET CORRECTIONAL</div>
+          <nav id="options"></nav>
+        </div>
+        <div class="credit">LEONIDA &nbsp; / &nbsp; EDICIÓN EN PIXEL ART</div>
+      </div>
+      <div id="hud" hidden>
+        <div id="objective"></div>
+        <div id="message"></div>
+        <div id="meter" hidden><div></div></div>
+      </div>
+      <div id="dialog" hidden>
+        <img id="portrait" alt="" />
+        <div>
+          <b id="who"></b>
+          <p id="line"></p>
+        </div>
+        <small>↵</small>
+      </div>
+      <div id="skip" hidden>ESC &nbsp; · &nbsp; OMITIR</div>
+      <div id="touch" hidden>
+        <div class="pad">
+          <button data-k="arrowup">▲</button><button data-k="arrowleft">◀</button
+          ><button data-k="arrowright">▶</button><button data-k="arrowdown">▼</button>
+        </div>
+        <div class="buttons">
+          <button data-k="shift">Correr</button
+          ><button data-k=" " title="Saltar, trepar o bajar">Espacio</button
+          ><button data-k="e">Acción</button>
+        </div>
+      </div>
+      <div id="tools">
+        <button id="sound" title="Sonido (M)">♫</button
+        ><button id="fs" title="Pantalla completa (F)">⛶</button
+        ><button id="pause" hidden title="Pausa (P)">Ⅱ</button>
+      </div>
+      <div id="loading">Cargando Leonida…</div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

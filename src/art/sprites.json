@@ -1,0 +1,68 @@
+{
+  "p1_1": [
+    "idle",
+    "walk",
+    "run",
+    "talk",
+    "listen",
+    "sit",
+    "look",
+    "cuffs"
+  ],
+  "p1_2": [
+    "idle",
+    "walk",
+    "run",
+    "aim",
+    "pick",
+    "grab",
+    "escape",
+    "jump",
+    "climb",
+    "cuffs",
+    "fall"
+  ],
+  "p12_0": [
+    "idle",
+    "talk",
+    "sit",
+    "note"
+  ],
+  "p13_0": [
+    "idle",
+    "walk",
+    "key",
+    "point",
+    "talk"
+  ],
+  "p19_0": [
+    "idle",
+    "talk",
+    "look",
+    "walk"
+  ],
+  "p20_0": [
+    "idle",
+    "panic",
+    "money"
+  ],
+  "p21_0": [
+    "idle",
+    "walk",
+    "grab",
+    "hit"
+  ],
+  "p38_0": [
+    "idle",
+    "run",
+    "aim",
+    "walk",
+    "jump",
+    "climb"
+  ],
+  "p39_0": [
+    "idle",
+    "talk",
+    "point"
+  ]
+}
