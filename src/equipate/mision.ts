@@ -1,3 +1,4 @@
+import * as saves from '../partidas'
 import { itemChange } from '../objetos'
 import type { Fallen } from './impactos'
 import { actor, box as b, label as l } from '../arte'
@@ -10,7 +11,6 @@ import { vitals, tip } from '../pesca/hud'
 import { goal, lot, storeRoom, dialogue, catalog, marker, shotgun } from './local'
 import { Fight, Walker, distance, type Keys } from './pelea'
 
-const storage = 'paradise.equipate.v1'
 const checkpoints = [
   'inicio',
   'ruta',
@@ -58,7 +58,7 @@ const initial = (): Save => ({
 })
 function read() {
   try {
-    const q = JSON.parse(localStorage.getItem(storage) ?? 'null')
+    const q = JSON.parse(saves.checkpoint('gear') ?? 'null')
     if (!q || !checkpoints.includes(q.stage) || !Number.isFinite(q.cash)) return initial()
     if (q.stage === 'regreso' && (!Array.isArray(q.lot?.foes) || q.lot.foes.length !== 3)) {
       q.stage = 'pelea'
@@ -72,6 +72,7 @@ function read() {
   return initial()
 }
 let saved = read()
+export function refreshSave() { saved = read() }
 export const balance = () => saved.cash
 export const progress = () => saved.stage
 export const names: Record<Checkpoint, string> = {
@@ -148,7 +149,12 @@ export class Gear {
     at?: Checkpoint,
   ) {
     this.save = at ? initial() : { ...saved }
-    if (at && ['salida', 'pelea', 'llamada'].includes(at)) this.purchase()
+    if (at && ['salida', 'pelea', 'regreso', 'llamada'].includes(at)) this.purchase()
+    if (test && at === 'regreso') {
+      const f = new Fight(this.hero, this.capacity)
+      this.save.lot = { x: 230, y: 271, hp: f.hp,
+        foes: f.foes.map(({ x, y, dir, injury }) => ({ x, y, dir, injury: { ...injury } })) }
+    }
     this.plus = this.save.plus
     this.enter(at ?? this.save.stage)
   }
@@ -185,9 +191,7 @@ export class Gear {
     this.save.stage = stage
     if (this.test) return
     saved = { ...this.save }
-    try {
-      localStorage.setItem(storage, JSON.stringify(saved))
-    } catch {}
+    saves.write('gear', JSON.stringify(saved))
   }
   private enter(stage: Stage): void {
     this.t = this.line = this.age = 0
@@ -298,14 +302,14 @@ export class Gear {
         : s === 'inicio' || s === 'casa'
           ? 'dawn'
           : s === 'ruta'
-            ? 'bridge'
+            ? this.route!.roadPlace
             : 'street',
       this.clock,
     )
     if (this.cinematic) {
       if ((s === 'llamada' || s === 'partida') && this.fight)
         for (const e of this.fight.foes) e.age += dt
-      if (s === 'partida' && this.t >= getOffTime) motor('ruta', limit((this.t - getOffTime) * 0.9))
+      if (s === 'partida' && this.t >= getOffTime) motor('moto', limit((this.t - getOffTime) * 0.9))
       if (s === 'llegada' || s === 'partida') {
         for (const at of [0.33, 0.89, 1.28, 1.54]) {
           const cue = s === 'llegada' ? stopTime + at : getOffTime - at
@@ -314,7 +318,7 @@ export class Gear {
       }
       if (s === 'llegada' || s === 'emboscada') {
         const at = s === 'llegada' ? stopTime : 1.16
-        if (this.t < at) motor('ruta', 1 - this.t / at)
+        if (this.t < at) motor(s === 'llegada' ? 'moto' : 'ruta', 1 - this.t / at)
         if (this.t >= at && this.t - dt < at) {
           motor('')
           fx(s === 'llegada' ? 'metal' : 'shut')
@@ -344,7 +348,7 @@ export class Gear {
     if (s === 'ruta') {
       const route = this.route!
       const result = route.step(dt, down)
-      motor('ruta', route.speed * 1.34)
+      motor(route.wrecked ? '' : 'moto', route.speed)
       if (result) this.enter(result === 'done' ? 'llegada' : 'choque')
       return
     }
@@ -401,7 +405,7 @@ export class Gear {
       line = seq?.[this.line]
     const speaker = line?.[0]
     if (s === 'inicio' || s === 'casa') {
-      homeDay(c, a)
+      homeDay(c, a, true)
       actor('ride', 154, 277, 'park', 3, 0, 1.69)
       actor(
         s === 'casa' ? 'ride' : 'duval',
@@ -507,7 +511,7 @@ export class Gear {
         b(0, 337, 640, 23, ink)
       }
     } else if (s === 'fin') {
-      homeDay(c, a)
+      homeDay(c, a, true)
       actor('ride', 154, 277, 'park', 3, 0, 1.69)
     } else {
       lot(c, a, 0)
@@ -527,7 +531,7 @@ export class Gear {
     }
     if (s === 'derrota' || s === 'choque') {
       b(0, 0, 640, 360, '#0a0818c9')
-      l(s === 'derrota' ? 'CAÍSTE' : 'MOTO DAÑADA', 320, 160, 42, pink, true, 'Title')
+      l(s === 'derrota' ? 'CAÍSTE' : 'MORISTE', 320, 160, 42, pink, true, 'Title')
       l('R   Reintentar tramo', 320, 200, 15, ice, true)
       if (s === 'derrota') l('C   Volver a casa y cerrar la misión', 320, 228, 12, gold, true)
     }

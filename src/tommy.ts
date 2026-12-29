@@ -162,7 +162,7 @@ export function aftermath(c: C, t: number, s: number) {
     b(38, 155, 516, 145, '#312638')
     b(61, 162, 456, 6, '#55415b')
     for (let i = 0; i < 9; i++) b(77 + i * 51, 177, 3, 109, ink)
-    actor('masked', x, close ? 418 : 328, 'idle', 3, t * 3, close ? 4.55 : 3.36)
+    actor('gray', x, close ? 418 : 328, 'cuffs', 3, t * 3, close ? 4.55 : 3.36)
     // Puerta y mampara
     b(0, 231, 640, 129, ink)
     b(0, 231, 640, 4, '#534962')

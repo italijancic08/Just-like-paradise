@@ -1,5 +1,5 @@
-import { actor, box as b, poly as p, glow } from '../arte'
-import { type C, disc, local, limit, ink, line, rnd } from './taller'
+import { actor, box as b, poly as p, glow, label as l } from '../arte'
+import { type C, disc, local, limit, ink, line, rnd, ice, truck } from './taller'
 
 export function ease(n: number) {
   const t = limit(n)
@@ -8,7 +8,52 @@ export function ease(n: number) {
 
 type Finish = { body: string; trim: string; light: string; dark: string }
 const silver = { body: '#8495a5', trim: '#dec69a', light: '#e2e2cf', dark: '#44526c' }
-const teal = { body: '#26636d', trim: '#497f82', light: '#83baba', dark: '#19344b' }
+export const colors = [
+  { name: 'Verde mar', body: '#268f87', light: '#9beac6', trim: '#64c7ab', dark: '#17435a' },
+  { name: 'Rojo cereza', body: '#b12e43', light: '#ff9a72', trim: '#ed5348', dark: '#571f34' },
+  { name: 'Azul bahía', body: '#2561ab', light: '#80d9ff', trim: '#398ed8', dark: '#192e60' },
+  { name: 'Amarillo sol', body: '#ea8d25', light: '#fff59b', trim: '#ffcd42', dark: '#904128' },
+  { name: 'Blanco perla', body: '#c7d6db', light: '#ffffec', trim: '#ebeddd', dark: '#60778e' },
+  { name: 'Negro grafito', body: '#272940', light: '#8890ab', trim: '#444b64', dark: '#101324' },
+]
+const old = { body: '#326978', trim: '#598d92', light: '#9dbabe', dark: '#233b51' }
+
+const lengthScale = 1.1, heightScale = 0.86
+export function proportions(c: C) {
+  c.scale(lengthScale, heightScale)
+}
+function finishSide(c: C, finish: Finish | undefined, door: number, move: boolean) {
+  if (!finish) {
+    for (const [cx, cy, w] of [
+      [-84, -61, 45],
+      [-55, -35, 24],
+      [86, -66, 26],
+      [117, -46, 13],
+      [17, -123, 12],
+      ...(door === 0 ? [[15, -42, 32]] : []),
+    ]) {
+      for (let i = 0; i < w; i++) {
+        const dx = Math.floor(rnd(i + cx) * w - w / 2),
+          dy = Math.floor(rnd(i + cy) * 10 - 5)
+        b(
+          cx + dx,
+          cy + dy,
+          2 + rnd(i) * 5,
+          2,
+          i % 3 === 0 ? '#bb6741' : i % 3 === 1 ? '#7e483a' : '#673f39',
+        )
+      }
+    }
+    for (let i = 0; i < 3; i++)
+      line(c, -114, -68 + i * 4, -62 + i * 6, -60 + i * 3, 1, i === 1 ? '#241d2a' : '#efd39f')
+    b(70, -80, 23, 3, '#352836')
+  } else {
+    b(-145, -58, 83, 2, finish.light)
+    b(-144, -55, 72, 1, finish.dark)
+    l('70', -62, -52, 11, ice, false, 'Title')
+    if (move) glow(135, -66, 34, '#ffffb370')
+  }
+}
 
 function wheel(c: C, x: number, roll: number) {
   disc(c, x, -24, 30, ink)
@@ -90,8 +135,9 @@ export function pickupSide(
   action = 'idle',
   finish?: Finish,
 ) {
-  const f = finish ?? (jason ? teal : silver)
+  const f = finish ?? (jason ? old : silver)
   local(c, x, y, z)
+  if (jason) proportions(c)
   p('#3626396b', -165, 6, -113, -10, 132, -8, 157, 2, 125, 12, -121, 12)
   b(-142, -37, 281, 19, ink)
   p(ink, -150, -84, -58, -84, -54, -127, 36, -127, 69, -83, 136, -78, 149, -68, 149, -24, -150, -24)
@@ -144,7 +190,12 @@ export function pickupSide(
   p('#507283', -46, -117, -25, -117, -46, -91)
   b(-40, -39, 89, 6, ink)
   b(-40, -37, 89, 2, '#859493')
-  for (const wx of [-98, 100]) wheel(c, wx, x / z)
+  for (const wx of [-98, 100]) {
+    local(c, wx, 0)
+    if (jason) c.scale(heightScale / lengthScale, 1)
+    wheel(c, 0, x / z)
+    c.restore()
+  }
 
   // La abertura permanece vacía salvo por el asiento, tablero y ocupante.
   p(ink, -19, -26, -19, -121, 34, -121, 60, -80, 60, -26)
@@ -166,7 +217,7 @@ export function pickupSide(
     const bx = 8 + exit * 11 + walk * (jason ? 115 : 170)
     // La Ganado tiene una ventanilla estrecha. Ajustar al asiento y volver a la
     // escala de pie a medida que sale, sin levantar el cuerpo sobre el techo.
-    const seated = finish ? 1 - ease(exit / 0.72) : 0
+    const seated = jason ? 1 - ease(exit / 0.72) : 0
     const by = 6 + exit * 13 + Math.sin(exit * Math.PI) * 5 - seated * 34
     if (!outside) {
       c.beginPath()
@@ -175,22 +226,16 @@ export function pickupSide(
     }
     // El pasajero va sentado, con las rodillas por encima del umbral.
     // Al salir se libera la mano y las piernas pasan delante del estribo.
+    // Mantener redondas las ruedas y las proporciones naturales del conductor.
+    if (jason) {
+      c.translate(bx, by)
+      c.scale(heightScale / lengthScale, 1)
+      c.translate(-bx, -by)
+    }
     const z = 1.45 + exit * 0.2 - seated * 0.36
     const reach = !step && walk === 0 && (exit < 0.25 || open > 0.06)
     if (reach && jason) {
       actor('jfight', bx, by, 'gunidle', 3, 0, z)
-      const shoulder = by + seated * 21,
-        hx = bx + 26 + open * 15,
-        hy = shoulder - 66 + open * 9
-      for (const [width, col] of [
-        [13, ink],
-        [10, '#e49261'],
-        [6, '#ffb575'],
-      ] as const) {
-        line(c, bx + 4, shoulder - 67, bx + 12, shoulder - 47, width, col)
-        line(c, bx + 12, shoulder - 47, hx, hy, width, col)
-      }
-      b(hx - 4, hy - 4, 9, 8, '#ffb575')
     } else {
       const pose =
         (walk > 0 && walk < 1) || step ? 'walk' : reach ? (open > 0.52 ? 'point' : 'talk') : action
@@ -227,10 +272,93 @@ export function pickupSide(
       b(bx - 8, h - 3, 26, 2, jason ? '#6387ac' : '#605969')
       b(bx + 20, h + 4, 11, 13, jason ? '#375879' : '#362e43')
     }
+    if (reach && jason) {
+      const shoulder = by - 43 * z
+      const hx = bx + 26 + open * 13, hy = shoulder + 2 + open * 12
+      for (const [width, col] of [[12, ink], [9, '#e49261'], [5, '#ffb575']] as const) {
+        line(c, bx - 4, shoulder, bx + 7, shoulder + 17, width, col)
+        line(c, bx + 7, shoulder + 17, hx, hy, width, col)
+      }
+      b(hx - 4, hy - 4, 8, 8, '#ffb575')
+    }
     c.restore()
   }
   if (!outside) person()
   panel(c, f, open)
+  if (jason) finishSide(c, finish, open, moving)
   if (outside) person()
+  c.restore()
+}
+
+// Vista trasera compartida entre marina, recorridos, buzón y entrada del taller.
+export function rearGanado(
+  c: C, x: number, y: number, z: number, t: number, brake = false,
+  damage = 0, moving = false, finish?: Finish,
+) {
+  const f = finish ?? old
+  local(c, x, y, z)
+  c.scale(1.04, 0.9)
+  truck(c, 0, 0, 1, f.body, true, brake)
+  b(-32, -65, 64, 3, f.light)
+  b(-33, -27, 66, 7, f.trim)
+  b(-31, -27, 61, 1, f.light)
+  b(-31, -21, 61, 1, f.dark)
+  l('V A P I D', 0, -22, 5, ink, true)
+  if (!finish) {
+    for (let i = 0; i < 42; i++) {
+      const cx = i < 20 ? -26 : 23, cy = i % 7 ? -22 : -63
+      b(cx + rnd(i) * 16 - 9, cy + (rnd(i + 3) - 0.5) * (cy === -63 ? 2 : 11),
+        1 + rnd(10 + i) * 5, 2, ['#9b5136', '#653a36', '#cd7950'][i % 3])
+    }
+    for (let i = 0; i < 3; i++) line(c, -31, -32 + i * 3, -14 + i, -29 + i * 3, 1, '#fad4a0')
+  }
+  if (damage >= 1) {
+    // Abolladura con metal expuesto y óptica astillada.
+    p('#452b37', 9, -31, 31, -29, 33, -17, 21, -20, 15, -18)
+    p('#797077', 13, -29, 29, -27, 25, -24, 29, -20, 20, -22)
+    line(c, 9, -31, 20, -22, 2, '#cac6b3')
+    b(35, -31, 7, 8, ink)
+    b(41, -28, 3, 5, '#a99384')
+    line(c, 13, -14, 42, -11, 3, '#aeaa9b')
+  }
+  if (damage >= 2) {
+    p(ink, -46, -37, -35, -31, -18, -25, -23, -11, -46, -7)
+    p('#625968', -45, -32, -32, -26, -22, -25, -31, -14, -42, -16)
+    line(c, -43, -9, -9, -14, 4, '#92878a')
+    for (const [u,v] of [[-30,-59],[-28,-45],[-13,-45],[-6,-58],[-24,-52]]) {
+      line(c, -20, -51, u, v, 1, '#d3eeee')
+    }
+    b(-50, -48, 10, 6, ink)
+    b(-51, -43, 7, 6, '#767484')
+  }
+  if (damage >= 3) {
+    p(ink, -38, -35, -17, -39, -5, -32, 30, -37, 42, -25, 29, -16, -22, -15)
+    for (let i = 0; i < 10; i++) b(-30 + i * 6, -34 + rnd(i) * 7, 5, 9, i % 3 ? f.dark : '#736168')
+    b(1, -60, 27, 15, '#0b1020')
+    p('#8eacb5', 2, -60, 17, -60, 10, -55, 6, -58, 2, -50)
+    line(c, -43, -13, 33, -2, 6, '#767588')
+    line(c, -43, -15, 33, -4, 2, '#c4bdac')
+    p('#cc964e', -8, -11, 8, -8, 6, -2, -10, -5)
+  }
+  if (moving && !finish) {
+    c.save()
+    for (let i = 0; i < 8; i++) {
+      const u = (i / 8 + t * 1.1) % 1
+      b(-31 - u * 15 + Math.sin(i * 4) * u * 12, -10 + u * 30, 5 + u * 12, 3 + u * 6, '#c8c1b654')
+    }
+    c.restore()
+  }
+  if (damage >= 2) {
+    c.save()
+    const alpha = c.globalAlpha
+    for (let i = 0; i < damage * 6; i++) {
+      const u = (t * 0.72 + i / (damage * 6)) % 1
+      c.globalAlpha = alpha * (1 - u) * (damage === 3 ? 0.8 : 0.47)
+      const size = 6 + 21 * u
+      b((i % 2 ? 31 : -34) + 14 * Math.sin(t + i) * u, -57 - u * 71, size, size * 0.8,
+        damage === 3 ? '#272434' : '#d2ccc9')
+    }
+    c.restore()
+  }
   c.restore()
 }

@@ -1,6 +1,57 @@
-// Ambiente sintético local. Ninguna grabación ni pista externa.
-let ac: AudioContext, master: GainNode, noise: AudioBuffer, hum: OscillatorNode
-export let muted = false
+import clips from './clips.json'
+
+// Recortes de los adjuntos, PCM mono de 16 bits a 24 kHz, incluidos en JUGAR.html.
+// Decodificación al primer uso para que incluso la primera pulsación suene a tiempo.
+type Clip = keyof typeof clips
+const buffers: Partial<Record<Clip, AudioBuffer>> = {}
+function sample(key: Clip, bus: AudioNode, offset = 0) {
+  let buffer = buffers[key]
+  if (!buffer) {
+    const bytes = atob(clips[key])
+    buffer = buffers[key] = ac.createBuffer(1, bytes.length / 2, 24000)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) {
+      const value = bytes.charCodeAt(i * 2) | (bytes.charCodeAt(i * 2 + 1) << 8)
+      data[i] = (value >= 32768 ? value - 65536 : value) / 32768
+    }
+  }
+  if (offset >= buffer.duration) return
+  const source = ac.createBufferSource()
+  source.buffer = buffer
+  source.connect(bus)
+  source.start(ac.currentTime, offset)
+  return source
+}
+
+// La confirmación debe terminar de sonar aunque el botón cambie de escena.
+export function menuSound(key: Exclude<Clip, 'ring'>) {
+  if (ac && !muted) sample(key, master)
+}
+
+let call: AudioBufferSourceNode | undefined
+export function ringtone(offset = 0) {
+  if (!ac) return
+  stopRing()
+  call = sample('ring', master, offset)
+}
+export function stopRing() {
+  call?.stop()
+  call = undefined
+}
+
+let ac: AudioContext, master: GainNode, noise: AudioBuffer
+function preference(key: string) {
+  try { return localStorage.getItem('paradise.' + key) === 'off' } catch { return false }
+}
+function remember(key: string, off: boolean) {
+  try { localStorage.setItem('paradise.' + key, off ? 'off' : 'on') } catch {}
+}
+export let muted = preference('sound')
+export let musicMuted = preference('music')
+export function toggleMusic() {
+  musicMuted = !musicMuted
+  remember('music', musicMuted)
+}
 export function wake() {
   if (!window.AudioContext) return
   if (!ac) {
@@ -13,41 +64,29 @@ export function wake() {
     limiter.attack.value = 0.002
     limiter.release.value = 0.13
     master.connect(limiter).connect(ac.destination)
-    noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+    noise = ac.createBuffer(1, ac.sampleRate * 5, ac.sampleRate)
     let d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-    const loop = ac.createBufferSource(),
-      filter = ac.createBiquadFilter(),
-      gain = ac.createGain()
-    loop.buffer = noise
-    loop.loop = true
-    filter.frequency.value = 380
-    gain.gain.value = 0.085
-    loop.connect(filter).connect(gain).connect(master)
-    loop.start()
-    hum = ac.createOscillator()
-    hum.frequency.value = 60
-    const low = ac.createGain()
-    low.gain.value = 0.023
-    hum.connect(low).connect(master)
-    hum.start()
   }
   ac.resume().catch(() => {})
   master.gain.value = muted ? 0 : 0.7
 }
 export function mute() {
   muted = !muted
+  remember('sound', muted)
   wake()
 }
 // Cambiar de plano desconecta las colas programadas, incluido el timbre.
 let effects: GainNode | undefined
 export function cutEffects() {
+  stopRing()
   if (!ac || !effects) return
   const old = effects
   old.gain.setTargetAtTime(0, ac.currentTime, 0.008)
   effects = undefined
 }
-export function fx(key: string, pan = 0) {
+export function fx(key: string, pan = 0, intensity = 1) {
+  if (key === 'ring') return ringtone()
   if (!ac || muted) return
   const t = ac.currentTime
   if (!effects) {
@@ -55,7 +94,7 @@ export function fx(key: string, pan = 0) {
     effects.connect(master)
   }
   let output: AudioNode = effects
-  if (pan) {
+  if (pan && key !== 'pass' && key !== 'overtake') {
     const stereo = ac.createStereoPanner()
     stereo.pan.value = Math.max(-1, Math.min(1, pan))
     stereo.connect(output)
@@ -123,12 +162,61 @@ export function fx(key: string, pan = 0) {
     pulse(690, 210, 2.3, 0.12, 0, true)
     pulse(2400, 570, 1.75, 0.073, 0.36, true)
   }
+  if (key === 'distantCup') {
+    const base = 1840 + 630 * Math.random()
+    pulse(base, base * 0.99, 0.17, 0.018)
+    pulse(base * 1.8, base * 1.79, 0.12, 0.008)
+    pulse(1350, 410, 0.14, 0.071, 0.04, true)
+    pulse(base * 1.33, base * 1.31, 0.14, 0.009, 0.084)
+  }
+  if (key === 'warningHorn') {
+    // Dos bocinas eléctricas, con una segunda pulsación corta.
+    const pitch = 0.94 + Math.random() * 0.1
+    for (const [delay, duration] of [[0, 0.28], [0.37, 0.16]]) {
+      const start = t + delay, stop = start + duration
+      for (const hz of [385, 491]) {
+        const src = ac.createOscillator(), level = ac.createGain()
+        src.setPeriodicWave(ac.createPeriodicWave(new Float32Array(6),
+          new Float32Array([0, 0.81, 0.65, 0.37, 0.19, 0.09])))
+        src.frequency.setValueAtTime(hz * pitch * 1.02, start)
+        src.frequency.linearRampToValueAtTime(hz * pitch * 0.962, stop)
+        level.gain.setValueAtTime(0, start)
+        level.gain.linearRampToValueAtTime(0.123, start + 0.021)
+        level.gain.setTargetAtTime(0, stop, 0.024)
+        src.connect(level).connect(output)
+        src.start(start)
+        src.stop(stop + 0.17)
+      }
+    }
+  }
   if (key === 'pass' || key === 'overtake') {
-    const fast = key === 'pass'
-    pulse(fast ? 244 : 145, 84, 0.63, 0.055, 0.085)
-    pulse(1950, 560, 0.8, 0.085, 0.13, true)
-    pulse(fast ? 168 : 119, 67, 0.46, 0.059)
-    pulse(fast ? 3300 : 1750, 460, 0.62, fast ? 0.185 : 0.092, 0, true)
+    // Rodadura y aire. El pico coincide con el cruce de los ejes de los dos coches.
+    const fast = Math.min(1, Math.max(0, intensity / 2.1))
+    const peak = t + 0.24, end = peak + 0.81 - 0.43 * fast
+    const side = Math.max(-0.95, Math.min(0.95, pan))
+    const stereo = ac.createStereoPanner()
+    stereo.pan.setValueAtTime(side * 0.32, t)
+    stereo.pan.linearRampToValueAtTime(side, peak)
+    stereo.pan.linearRampToValueAtTime(side * 0.43, end)
+    stereo.connect(output)
+    const pitch = 0.92 + Math.random() * 0.16
+    for (const [freq, volume, q] of [[175, 0.32, 1.2], [710, 0.17, 0.87], [2360, 0.058, 0.6]]) {
+      const src = ac.createBufferSource(), band = ac.createBiquadFilter(), env = ac.createGain()
+      const top = volume * (0.45 + fast * 0.67) * (1.11 - Math.abs(side) * 0.41)
+      src.buffer = noise
+      band.type = 'bandpass'
+      band.Q.value = q
+      band.frequency.setValueAtTime(freq * pitch * (1 + 0.14 * fast), t)
+      band.frequency.linearRampToValueAtTime(freq * pitch, peak)
+      band.frequency.exponentialRampToValueAtTime(freq * pitch * (0.81 - 0.16 * fast), end)
+      env.gain.setValueAtTime(0, t)
+      env.gain.linearRampToValueAtTime(top * 0.23, t + 0.11)
+      env.gain.linearRampToValueAtTime(top, peak)
+      env.gain.setTargetAtTime(0, peak + 0.012, (end - peak) * 0.18)
+      src.connect(band).connect(env).connect(stereo)
+      src.start(t, Math.random() * 3)
+      src.stop(end)
+    }
   }
   if (key === 'splash') {
     pulse(412, 96, 0.49, 0.37, 0, true)
@@ -145,7 +233,10 @@ export function fx(key: string, pan = 0) {
     for (let i = 0; i < 4; i++) pulse(4190, 3880, 0.048, 0.008, i * 0.062)
   }
   if (key === 'bird') {
-    for (let i = 0; i < 3; i++) pulse(2140 + i * 193, 3230, 0.121, 0.013, i * 0.143)
+    const pitch = 1600 + Math.random() * 850
+    pulse(pitch * 1.23, pitch, 0.18, 0.011)
+    pulse(pitch, pitch * 1.52, 0.13, 0.009, 0.148)
+    if (Math.random() > 0.42) pulse(pitch * 1.34, pitch * 1.05, 0.19, 0.007, 0.36)
   }
   if (key === 'frog') {
     pulse(481, 173, 0.25, 0.033)
@@ -196,18 +287,38 @@ export function fx(key: string, pan = 0) {
       pulse(472, 149, 0.089, 0.062, at)
     }
   }
-  if (key === 'damage' || key === 'crash') {
+  if (key === 'damage') {
     pulse(185, 31, 0.53, 0.36)
     pulse(1640, 317, 0.23, 0.33, 0, true)
-    if (key === 'crash') pulse(653, 88, 0.68, 0.38, 0.1, true)
+  }
+  if (key === 'crash' || key === 'bikeCrash') {
+    const bike = key === 'bikeCrash'
+    const severity = bike ? 0.86 : 0.53 + 0.16 * intensity
+    pulse(bike ? 142 : 104, 35, 0.47, 0.48 * severity)
+    pulse(875, 105, 0.62, 0.94 * severity, 0, true)
+    pulse(6430, 915, 0.18, 0.48 * severity, 0.008, true)
+    // Deformación y cristales. En moto se prolonga el roce contra el suelo.
+    for (let i = 0; i < (bike ? 14 : 7); i++) {
+      const u = i / (bike ? 14 : 7), at = 0.042 + u * (bike ? 0.87 : 0.29) + Math.random() * 0.029
+      const f = (bike ? 1360 : 430) * (0.84 + Math.random() * 1.5)
+      const scale = severity * (1 - 0.67 * u)
+      pulse(f * 2.7, f * 0.64, bike ? 0.31 : 0.21, scale * 0.32, at, true)
+      pulse(f, f * 0.83, 0.085, scale * 0.08, at)
+    }
+    if (bike || intensity > 1)
+      for (let i = 0; i < 11; i++) {
+        const at = 0.14 + Math.random() * 0.62, tone = 1850 + Math.random() * 3720
+        pulse(tone, tone * 0.9, 0.048 + Math.random() * 0.086, 0.044 * (1 - at), at)
+        pulse(7800, 2400, 0.075, 0.1 * (1 - at), at, true)
+      }
   }
   if (key === 'hit') {
     pulse(143, 38, 0.17, 0.28)
     pulse(1340, 234, 0.22, 0.27, 0.012, true)
     pulse(3400, 880, 0.08, 0.13, 0, true)
   }
-  if (key === 'ring' || key === 'shortRing')
-    for (const d of key === 'shortRing' ? [0, 0.23] : [0, 0.23, 0.88, 1.11]) {
+  if (key === 'shortRing')
+    for (const d of [0, 0.23]) {
       pulse(816, 816, 0.21, 0.065, d)
       pulse(1020, 1020, 0.21, 0.047, d)
     }
@@ -429,7 +540,8 @@ function passing(bus: GainNode, police: boolean) {
     tires.connect(band).connect(g).connect(level)
     tires.start(now)
     tires.stop(now + duration)
-    engine.type = 'triangle'
+    engine.setPeriodicWave(ac.createPeriodicWave(new Float32Array(8),
+      new Float32Array([0, 1, 0.61, 0.23, 0.28, 0.08, 0.12, 0.04])))
     engine.frequency.setValueAtTime(96 + Math.random() * 42, now)
     engine.frequency.linearRampToValueAtTime(82, now + duration)
     mix.gain.value = 0.032
@@ -467,6 +579,9 @@ function corridor(bus: GainNode, keys: boolean) {
 let city: GainNode,
   prison: GainNode,
   sirens: GainNode,
+  cafe: GainNode,
+  lobby: GainNode,
+  roomAt = 0,
   trafficAt = 0,
   patrolAt = 0,
   hallAt = 0,
@@ -489,11 +604,16 @@ export function ambience(phase: string, time: number) {
       : ['officeDoor', 'office', 'return'].includes(phase)
         ? 0.35
         : 0
+  const coffee = phase === 'cafe' || phase === 'flash' ||
+    (phase === 'arrest' && time >= 16.6 && time < 30.3)
+  const store = ['shop', 'grab', 'money', 'arrival', 'escape'].includes(phase)
   if (!city) {
-    if (!road && !inside) return
+    if (!road && !inside && !coffee && !store) return
     city = bed([98, 265, 980])
     prison = bed([164, 470, 1370])
     sirens = bed([])
+    cafe = bed([182, 348, 635, 1070, 2140])
+    lobby = bed([125, 280, 1440])
   }
   const now = ac.currentTime
   const state =
@@ -504,6 +624,8 @@ export function ambience(phase: string, time: number) {
     phase +
     (phase === 'arrest' && time >= 16.6 && time < 30.3 ? 'cafe' : '')
   if (last !== state) {
+    cafe.gain.setTargetAtTime(coffee ? 0.78 : 0, now, 0.14)
+    lobby.gain.setTargetAtTime(store ? 0.58 : 0, now, 0.12)
     city.gain.setTargetAtTime(road, now, road ? 0.26 : 0.055)
     prison.gain.setTargetAtTime(inside, now, inside ? 0.33 : 0.055)
     sirens.gain.setTargetAtTime(
@@ -514,6 +636,10 @@ export function ambience(phase: string, time: number) {
     last = state
   }
   if (muted) return
+  if ((coffee || (store && phase === 'shop')) && now >= roomAt) {
+    fx(coffee ? 'distantCup' : 'paper', 0.19 + Math.random() * 0.61)
+    roomAt = now + 3.8 + Math.random() * 3.4
+  }
   if (road && now >= trafficAt) {
     passing(city, false)
     trafficAt = now + 3.6 + Math.random() * 2.8
@@ -541,7 +667,8 @@ export function motor(mode: string, speed = 0) {
       filter = ac.createBiquadFilter(),
       buffer = ac.createBufferSource()
     gain.gain.value = wind.gain.value = 0
-    engine.type = 'triangle'
+    engine.setPeriodicWave(ac.createPeriodicWave(new Float32Array(8),
+      new Float32Array([0, 1, 0.61, 0.23, 0.28, 0.08, 0.12, 0.04])))
     engine.connect(gain).connect(master)
     engine.start()
     buffer.buffer = noise
@@ -552,18 +679,15 @@ export function motor(mode: string, speed = 0) {
   }
   const { engine, gain, wind, filter } = driveSound,
     t = ac.currentTime
-  engine.frequency.setTargetAtTime(
-    (mode === 'aire' ? 76 : mode === 'ruta' ? 45 : 59) * (1 + speed * 0.85) + 2 * Math.sin(t * 5),
-    t,
-    0.09,
-  )
-  gain.gain.setTargetAtTime(mode ? 0.106 : 0, t, 0.08)
-  filter.frequency.setTargetAtTime(
-    (mode === 'agua' ? 1800 : mode === 'aire' ? 920 : 540) * (speed + 0.2),
-    t,
-    0.11,
-  )
-  wind.gain.setTargetAtTime(mode ? 0.085 * speed : 0, t, 0.11)
+  const bike = mode === 'moto', road = bike || mode === 'ruta'
+  const rate = Math.max(0, Math.min(1.65, speed))
+  const idle = bike ? 64 : mode === 'ruta' ? 39 : mode === 'aire' ? 76 : 59
+  const rpm = idle * (1 + rate * (bike ? 1.03 : 0.85))
+  engine.frequency.setTargetAtTime(rpm + 1.1 * Math.sin(t * 6) + 0.65 * Math.sin(t * 11), t, 0.12)
+  gain.gain.setTargetAtTime(mode ? 0.088 + rate * 0.026 + 0.004 * Math.sin(t * 8) : 0, t, 0.08)
+  const cutoff = mode === 'agua' ? 1800 : mode === 'aire' ? 920 : bike ? 1080 : 760
+  filter.frequency.setTargetAtTime(cutoff * (rate + 0.22), t, 0.13)
+  wind.gain.setTargetAtTime(mode ? (road ? 0.103 : 0.085) * rate : 0, t, 0.12)
 }
 
 // Solo se crean tres fuentes continuas. Se interpolan frecuencia y nivel
@@ -577,7 +701,8 @@ const spaces = {
   flight: [149, 1080, 0.38, 0.105, ''],
   storm: [310, 4990, 0.36, 0.092, 'thunder'],
   bridge: [287, 2230, 0.26, 0.066, ''],
-  street: [146, 970, 0.23, 0.075, 'pass'],
+  suburb: [173, 1530, 0.16, 0.045, 'bird'],
+  street: [146, 970, 0.21, 0.064, ''],
   forest: [391, 2870, 0.147, 0.037, 'cricket'],
   night: [193, 1360, 0.153, 0.055, 'cricket'],
   dock: [215, 1105, 0.194, 0.057, 'metal'],
@@ -607,7 +732,9 @@ export function atmosphere(place: Place, time = 0) {
         src.buffer = noise
         src.playbackRate.value = 0.79 + i * 0.17
         src.loop = true
-        src.connect(filter).connect(level).connect(master)
+        const stereo = ac.createStereoPanner()
+        stereo.pan.value = [0, -0.42, 0.49][i]
+        src.connect(filter).connect(level).connect(stereo).connect(master)
         src.start(now, 0.2 * i)
         layers.push({ filter, level })
       }
@@ -624,7 +751,8 @@ export function atmosphere(place: Place, time = 0) {
   const [, , base, hiss, accent] = spaces[place]
   const waves = ['sea', 'marsh', 'night', 'dock', 'dawn'].includes(place)
   const surf = waves ? 0.66 + 0.31 * Math.sin(time * 1.6) + 0.09 * Math.sin(time * 3.9) : 1
-  const levels = [base, hiss * surf, base * (waves ? surf : 0.36)]
+  const breeze = 0.91 + 0.14 * Math.sin(time * 0.81) + 0.083 * Math.sin(time * 1.73)
+  const levels = [base * breeze, hiss * surf * breeze, base * (waves ? surf : 0.37 / breeze)]
   layers.forEach(({ level }, i) => level.gain.setTargetAtTime(levels[i], now, 0.129))
   if (accent && time > nextAccent && !muted) {
     fx(accent, (Math.random() - 0.5) * 1.45)

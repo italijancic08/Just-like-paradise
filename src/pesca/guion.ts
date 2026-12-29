@@ -33,7 +33,7 @@ export const script: Record<string, Shot[]> = {
   vigilia: [
     [3.5, 'caiman'],
     [3.2, 'mangle', 'Jason', '¿Qué hace en el pantano?'],
-    [3.5, 'prisma', 'Cal', 'Toma. Mira con esto.', 'cloth', [0.85, 'Binoculares', 1]],
+    [3.5, 'prisma', 'Cal', 'Toma. Mira con esto.', 'cloth'],
     [3.6, 'bino1', 'Jason', 'Veo el avión. Está amarrado al muelle.'],
     [3.5, 'bino2', 'Donnie', '¿Qué tal, muchachos? Aquí tienen el pedido.'],
     [4.3, 'bino3', 'Kingfisher', '¿Y el resto? Esto pesa menos de lo que acordamos.'],
@@ -45,8 +45,6 @@ export const script: Record<string, Shot[]> = {
       'jason',
       'Jason',
       'Son los Kingfishers. Hay que sacarlo de ahí.',
-      undefined,
-      [0.15, 'Binoculares', -1],
     ],
     [4.1, 'volante', 'Cal', '¿No podemos decirle a Brian que no vimos nada?'],
     [
@@ -57,7 +55,7 @@ export const script: Record<string, Shot[]> = {
       'cuffs',
       [0.87, 'Pistola', 1],
     ],
-    [3, 'camp', 'Cal', '¡Llámame en cuanto puedas!', undefined, [0.15, 'Paquetes ×3', -1]],
+    [3, 'camp', 'Cal', '¡Llámame en cuanto puedas!'],
     [2.5, 'entrada', 'Jason', 'Donnie, más vale que sigas vivo.'],
   ],
   rescate: [

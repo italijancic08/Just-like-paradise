@@ -1,4 +1,4 @@
-import { zone } from './cayos'
+import { zone, roadScale, roadWidth } from './cayos'
 import { box as b, poly as p, label } from '../arte'
 import { type C, roundedPath, disc, ice, gold, ink, limit, rnd } from './taller'
 // Un único marco para todos los modos del nivel.
@@ -87,15 +87,16 @@ export class Track {
                     [45, 52, -0.87],
                     [53, 63, 0.9],
                   ]
+    const road = !['lancha', 'vuelo', 'despegue'].includes(mode)
     for (let i = -200; i < 1500; i++) {
-      const d = i / 10,
+      const d = i / (road ? 10 * roadScale : 10),
         k = turns.reduce(
           (n, [a, z, f]) =>
             d > a && d < z ? n + f * Math.sin((Math.PI * (d - a)) / (z - a)) ** 2 : n,
           0,
         )
       this.points.push({ x, y, h, k })
-      h += k * 0.025
+      h += (k * 0.025) / (road ? roadScale : 1)
       x += Math.sin(h) * 0.86
       y -= Math.cos(h) * 0.86
     }
@@ -187,8 +188,11 @@ export class Track {
         }
       }
     if (road) {
-      route(d - 14, d + 14, 11, ink)
-      route(d - 14, d + 14, 9, '#d5d7de')
+      for (const border of [true, false])
+        for (let i = -14; i < 14; i++) {
+          const width = 2 + roadWidth(this.mode, d + i) / 34
+          route(d + i, d + i + 1, width + (border ? 2 : 0), border ? ink : '#d5d7de')
+        }
     }
     for (const [w, col] of [
       [6, '#4b1478'],

@@ -1,7 +1,8 @@
+import * as saves from '../partidas'
 import { itemChange, clearChanges } from '../objetos'
 import { struggleStep, struggleLimit } from '../forcejeo'
 import { actor, box as b, label as l } from '../arte'
-import { fx, motor, atmosphere, cutEffects, muted } from '../audio'
+import { fx, motor, atmosphere, cutEffects, muted, musicMuted } from '../audio'
 import { type C, limit, gold, ink, ice, mint, pink } from '../pesca/taller'
 import { Course } from '../pesca/recorrido'
 import { ease } from '../pesca/camioneta'
@@ -70,7 +71,6 @@ type Save = {
   stash: number
   bat: boolean
 }
-const key = 'paradise.labfees.v1'
 function initial(stage: Checkpoint, cash: number): Save {
   const i = Object.keys(names).indexOf(stage)
   return {
@@ -84,7 +84,7 @@ function initial(stage: Checkpoint, cash: number): Save {
 }
 function read(): Save | undefined {
   try {
-    const q = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const q = JSON.parse(saves.checkpoint('lab') ?? 'null')
     if (
       !q ||
       !Object.hasOwn(names, q.stage) ||
@@ -101,6 +101,7 @@ function read(): Save | undefined {
   }
 }
 let saved = read()
+export function refreshSave() { saved = read() }
 export const progress = () => saved?.stage
 const after: Partial<Record<Stage, Stage>> = {
   llegada: 'porche',
@@ -248,9 +249,7 @@ export class LabFees {
   private write() {
     if (this.test) return
     saved = { ...this.save }
-    try {
-      localStorage.setItem(key, JSON.stringify(saved))
-    } catch {}
+    saves.write('lab', JSON.stringify(saved))
   }
   private alert(message: string) {
     this.notice = message
@@ -266,7 +265,7 @@ export class LabFees {
   private mixRadio(dt: number) {
     const a = this.radio
     if (!a || a.error || !a.readyState) return
-    if (a.muted !== muted) a.muted = muted
+    a.muted = muted || musicMuted
     const volume = this.stage === 'aviso' ? 0.16 : 0.34
     if (a.volume !== volume) a.volume = limit(volume, a.volume - dt, a.volume + dt)
     if (!a.paused || this.clock < this.nextPlay) return
@@ -494,24 +493,24 @@ export class LabFees {
       return
     }
     if (s === 'ruta' || s === 'viaje') {
-      atmosphere('street', this.clock)
+      atmosphere(this.route!.roadPlace, this.clock)
       const r = this.route!,
         result = r.step(dt, down)
-      motor('ruta', r.speed * 1.3)
+      motor(r.wrecked ? '' : 'moto', r.speed)
       if (result) this.enter(result === 'fail' ? 'choque' : s === 'ruta' ? 'llegada' : 'muelle')
       return
     }
     atmosphere(env === 'street' ? 'street' : env === 'warehouse' ? 'dock' : 'hangar', this.clock)
     if (this.cinematic) {
       if (s === 'muelle' || s === 'llegada') {
-        if (t < 1.45) motor('ruta', 1 - t / 1.45)
+        if (t < 1.45) motor('moto', 1 - t / 1.45)
         if (cue(1.45)) {
           motor('')
           fx('metal')
         }
         if (cue(2.42) || cue(2.88)) fx('gravel')
       }
-      if (s === 'montar' && t > 1.68) motor('ruta', limit(t - 1.68))
+      if (s === 'montar' && t > 1.68) motor('moto', limit(t - 1.68))
       if (s === 'entrega') {
         if (cue(1.53)) fx('cloth')
         if (cue(1.74)) {
@@ -1018,7 +1017,7 @@ export class LabFees {
     }
     if (s === 'choque' || (s === 'golpe' && t > 0.3)) {
       b(0, 0, 640, 360, '#180e23c9')
-      l(s === 'choque' ? 'MOTO DAÑADA' : 'CAÍSTE', 320, 165, 40, pink, true, 'Title')
+      l(s === 'choque' ? 'MORISTE' : 'CAÍSTE', 320, 165, 40, pink, true, 'Title')
       l('R   Reintentar tramo', 320, 206, 14, ice, true)
     }
     if (this.fade > 0) b(0, 0, 640, 360, 'rgba(10,8,20,' + this.fade / 0.27 + ')')

@@ -598,7 +598,7 @@ export function bills() {
     box(201 + i * 5, 224 - i * 3, 4, 5, F)
   }
 }
-export function shop(t: number) {
+export function shop(t: number, panic = false, reaction = 1) {
   walls(640, t, true)
   win(426, 91, 113, 97)
   glassDoor(14, 109, 52, 121, '#728593', 'ENTRADA')
@@ -623,12 +623,57 @@ export function shop(t: number) {
     box(289, 196 + j * 11, 37, 5, j === 1 ? '#c9c8a5' : '#a8a998')
     box(299, 197 + j * 11, 12, 2, '#697281')
   }
-  for (let i = 0; i < 5; i++) box(400, 296 + i * 8, 117, 3, '#976067')
-  for (let x of [390, 535]) {
+  // Caja auxiliar, archivador y panel de turnos.
+  box(91, 190, 79, 37, B)
+  for (let j = 0; j < 12; j++) {
+    const y = 193 + (j * 7) % 8
+    box(94 + j * 6, y, 5, 223 - y, ['#bc8060', '#7ca699', '#c3b28b'][j % 3])
+    box(95 + j * 6, y + 4, 3, 6, F)
+  }
+  box(440, 54, 64, 29, N)
+  label('TURNO', 457, 71, 8, F, true)
+  label('28', 488, 76, 21, '#ff896c', true, 'Title')
+  for (let i = 0; i < 2; i++) {
+    const x = 206 + i * 63
+    box(x, 121, 25, 15, N)
+    label('0' + (i + 1), x + 12, 132, 10, T, true)
+  }
+  actor('andrew', 298, 233, panic ? 'idle' : 'talk', panic ? 1 : 0, t * 3, 0.86)
+  box(269, 206, 41, 19, N)
+  box(271, 208, 37, 14, '#516078')
+  box(286, 224, 6, 4, B)
+  box(311, 215, 19, 11, '#adc0b2')
+  box(315, 218, 11, 3, N)
+  // Sala de espera, sendero de salida libre en primer plano.
+  box(418, 207, 127, 32, N)
+  for (let i = 0; i < 3; i++) {
+    box(420 + 42 * i, 209, 39, 25, '#367176')
+    box(420 + 42 * i, 209, 39, 3, '#77ada0')
+    box(424 + 42 * i, 239, 4, 8, B)
+  }
+  for (let i = 0; i < 4; i++) box(399, 296 + i * 8, 117, 3, '#976067')
+  const k = panic ? reaction : 0
+  actor('alex', 461 + 25 * k, 254, panic ? 'idle' : 'phone', panic ? 1 : 0, t * 3, 0.94)
+  actor('jen', 512 + 20 * k, 249, panic ? 'walk' : 'talk', panic && k < 1 ? 3 : 1,
+    panic ? k * 7 : t * 4, 0.92)
+  actor('luis', 420 + 24 * k, 259, panic ? 'idle' : 'talk', panic ? 1 : 3, t * 3.4, 0.95)
+  for (const x of [12, 552]) {
+    box(x, 264, 70, 24, '#61344b')
+    for (let j = 0; j < 5; j++) box(x + 3, 267 + j * 4, 64, 1, '#a05d56')
+  }
+  box(11, 60, 56, 17, '#31384a')
+  label('24 HRS', 39, 72, 10, '#ffbf8f', true)
+  for (let i = 0; i < 4; i++) {
+    box(99 + i * 66, 65, 48, 2, '#ffb075')
+    box(99 + i * 66, 110, 48, 2, '#ffb075')
+  }
+  glow(201, 88, 129, '#ff966420')
+  poly('#ffbd8130', 427, 188, 538, 188, 603, 323, 539, 323)
+  for (let x of [397, 548]) {
     box(x, 225, 4, 39, '#a9a1a6')
     box(x - 4, 262, 12, 3, '#523f50')
   }
-  box(390, 235, 149, 2, '#ba6271')
+  box(397, 235, 151, 2, '#ba6271')
 }
 export function counter() {
   box(85, 232, 282, 44, '#482341')
@@ -636,6 +681,15 @@ export function counter() {
   for (let x = 105; x < 355; x += 21) box(x, 241, 3, 26, '#733748')
   box(81, 227, 290, 10, '#4a2b40')
   box(81, 227, 290, 3, '#ffbd83')
+  box(88, 270, 275, 5, '#291f33')
+  for (const x of [173, 252, 338]) {
+    box(x, 127, 3, 100, '#3d465a')
+    box(x, 128, 1, 96, '#b4babc')
+  }
+  poly('#a7ebff21', 176, 128, 201, 128, 181, 196, 176, 196)
+  box(255, 128, 83, 97, '#beffff10')
+  box(260, 242, 82, 22, '#352b42')
+  label('MONEY ORDERS', 301, 257, 10, Y, true, 'Title')
   box(184, 226, 55, 3, '#956e5d')
   box(187, 227, 49, 2, '#3a2637')
   box(342, 211, 9, 16, B)
@@ -643,7 +697,7 @@ export function counter() {
   box(347, 206, 2, 9, P)
   box(110, 205, 44, 22, B)
   box(114, 209, 36, 10, T)
-  label('0.00', 145, 217, 8, N, true)
+  label('0.00', 132, 217, 8, N, true)
 }
 export function palm(x: number, y: number, h: number) {
   for (let i = 0; i < h; i++) box(x + Math.sin((i / h) * 2) * 7, y - i, 5, 2, N)
@@ -668,10 +722,20 @@ function glassDoor(x: number, y: number, w: number, h: number, col: string, sign
 }
 function openWindow(x: number, y: number, w: number, h: number) {
   box(x - 5, y - 4, w + 10, h + 8, N)
-  gradientAt(x, y, w, h, ['#6a738d', '#f09877', '#ffcf98'])
-  for (let i = 0; i < w; i += 17)
-    box(x + i, y + h - 18 - ((i * 7) % 29), 13, 18 + ((i * 7) % 29), '#725470')
-  poly('#fff2c744', x + 9, y, x + 23, y, x + w - 5, y + h - 12, x + w - 16, y + h - 12)
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  gradientAt(x, y, w, h, ['#54618b', '#ee8270', '#ffce8c'])
+  // Las dos hojas comparten el horizonte. Recortar incluso la última fachada.
+  for (let i = 0; i < w; i += 17) {
+    const height = 13 + ((i * 7 + x) % 28)
+    box(x + i, y + h - height, 16, height, '#63506c')
+    for (let j = 5; j < height; j += 9)
+      box(x + i + (j % 2 ? 3 : 8), y + h - j, 4, 3, '#ffba77')
+  }
+  poly('#fff2c73d', x + 9, y, x + 23, y, x + w - 5, y + h, x + w - 16, y + h)
+  c.restore()
   box(x + w / 2 - 2, y, 4, h, '#3f3449')
   box(x, y + h * 0.58, w, 3, '#3f3449')
   box(x - 6, y + h, w + 12, 5, '#cdb39f')
@@ -727,7 +791,11 @@ export function cafe(t: number, busy = true) {
   }
   box(0, 146, 640, 7, '#dfba87')
   box(0, 153, 640, 48, '#60565a')
-  for (let x of [27, 191]) openWindow(x, 62, 145, 86)
+  for (let x of [27, 191]) {
+    openWindow(x, 62, 145, 86)
+    box(x - 5, 57, 155, 6, '#552e40')
+    for (let j = 0; j < 3; j++) box(x, 63 + j * 4, 145, 2, '#d6a179')
+  }
   box(362, 60, 163, 68, '#2e2237')
   box(366, 64, 155, 60, '#31494c')
   label(cafeName.toUpperCase(), 443, 81, 14, Y, true, 'Title')

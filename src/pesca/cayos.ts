@@ -3,6 +3,7 @@ import { palm } from '../costa'
 import { type C, line, disc, ice, ink, gold, pink, mint, limit, local, rnd, truck } from './taller'
 
 // Las distancias se comparten entre perspectiva, radar y audio.
+export const roadScale = 1.55
 const stops = {
   taller: [
     [0, 'Barrio del Faro'],
@@ -51,7 +52,8 @@ const stops = {
     [55, 'Barrio del Faro'],
   ],
 } as const
-export function zone(mode: string, d: number) {
+export function zone(mode: string, distance: number) {
+  const d = distance / roadScale
   const route =
     mode === 'taller' ||
     mode === 'boutique' ||
@@ -67,7 +69,30 @@ export function zone(mode: string, d: number) {
   const suburb = ['Casa de Cal', 'Barrio del Faro'].includes(name)
   const marina = name === 'Marina de Brian'
   const street = !bridge && !woods && !marina
-  return { name, bridge, woods, suburb, marina, street }
+  const downtown = ['Key Lento', 'Bahía Coral', 'Los Cayos', 'Moonstone'].includes(name)
+  return { name, bridge, woods, suburb, marina, street, downtown }
+}
+// Semiancho en píxeles en el plano del jugador. La transición también desplaza
+// vehículos, bordillos y señales, que se proyectan desde las mismas coordenadas.
+const section = (mode: string, d: number) => {
+  const area = zone(mode, d)
+  if (area.suburb || area.name === 'Depósito de Brian') return 134
+  if (area.woods || area.name === 'Canal Norte' || area.name === 'Moonstone' || area.name.startsWith('Chuck')) return 159
+  return 241
+}
+export function roadWidth(mode: string, d: number) {
+  const a = section(mode, d - 1.6), z = section(mode, d + 1.6)
+  if (a === z) return a
+  const change = stops[mode as keyof typeof stops]?.find(([n]) =>
+    n * roadScale > d - 1.6 && n * roadScale <= d + 1.6)
+  if (!change) return section(mode, d)
+  const u = limit(0.5 + (d - change[0] * roadScale) / 3.2)
+  return a + (z - a) * u * u * (3 - 2 * u)
+}
+export function trafficLane(mode: string, d: number, outside: boolean) {
+  const width = roadWidth(mode, d)
+  const split = limit((width - 159) / 82)
+  return (width * 0.5 + (outside ? 1 : -1) * 0.25 * width * split) / 185
 }
 const junction = (d: number) => Math.abs(d - 1 - 5 * Math.round((d - 1) / 5))
 const colors = ['#ad4254', '#c99445', '#448e94', '#76628d', '#94a6b8', '#dbccad']
@@ -158,7 +183,7 @@ function sail(c: C, n: number, t: number) {
   b(-38, y + 6, 86, 3, '#8bb8cd65')
   glow(0, y - 148, 10, pink)
 }
-function light(c: C, side: number, signal: boolean) {
+function light(c: C, side: number, signal: boolean, t: number) {
   const u = -side * 45
   b(-3, -200, 7, 202, ink)
   b(-2, -200, 2, 202, '#68738c')
@@ -166,12 +191,91 @@ function light(c: C, side: number, signal: boolean) {
   b(u - 13, -197, 26, 5, '#fff4c4')
   glow(u, -192, 73, '#ffc5729f')
   if (signal) {
-    b(u - 10, -188, 20, 52, ink)
-    for (let i = 0; i < 3; i++) disc(c, u, -179 + 15 * i, 6, i === 2 ? mint : '#534055')
-    glow(u, -149, 21, '#00ffad91')
+    // Semáforo principal y señal peatonal transversal.
+    const arm = -side * 117
+    b(Math.min(0, arm), -183, 120, 6, '#344154')
+    b(arm - 16, -188, 32, 73, gold)
+    b(arm - 14, -186, 28, 69, ink)
+    const lamp = t % 10 > 8.6 ? 1 : 2
+    for (let i = 0; i < 3; i++) {
+      const col = i === lamp ? (i === 2 ? mint : gold) : ['#632d3b', '#68503b', '#1d4c4b'][i]
+      disc(c, arm, -174 + 22 * i, 8, col)
+      if (i === lamp) glow(arm, -174 + 22 * i, 25, col + 'ac')
+    }
+    b(-14, -104, 29, 30, ink)
+    b(-5, -97, 11, 16, '#ff674a')
+    b(-9, -91, 5, 6, '#ff674a')
+    for (let j = 0; j < 3; j++) b(j * 4 - 5, -101, 2, 5, '#ff674a')
   }
 }
-type Car = { d: number; x: number; id: number; done: boolean; velocity: number }
+type Car = { d: number; x: number; id: number; done: boolean; velocity: number; warnAt?: number }
+
+function horizon(c: C, mode: string, d: number, night: boolean, curve: number) {
+  // Mezclar perfiles al entrar en otra zona. La deriva del fondo es menor que la de la calzada.
+  const at = Math.floor(d / 3) * 3 + 2
+  const here = zone(mode, at), next = zone(mode, at + 3)
+  const mix = here.name === next.name ? 0 : (d / 3) % 1
+  for (let j = 0; j < (mix > 0 ? 2 : 1); j++) {
+    const area = j ? next : here
+    c.save()
+    c.globalAlpha = j ? mix : 1 - mix
+    const shift = curve * 0.31 - d * 1.6
+    for (let i = -4; i < 47; i++) {
+      const x = (i * 21 + shift + 924) % 924 - 68
+      const h = Math.floor((area.downtown ? 77 : area.suburb ? 19 : area.woods ? 20 : 33) * rnd(i)) + 7
+      if (area.woods) {
+        b(x - 4, 121 - h, 32, h, night ? '#123743' : '#4c8982')
+        b(x, 118 - h, 18, 5, night ? '#225254' : '#67a87e')
+      } else if (area.suburb) {
+        b(x, 121 - h, 22, h, night ? '#342e46' : '#b9948c')
+        p(night ? '#2a233b' : '#95575a', x - 3, 122 - h, x + 10, 113 - h, x + 24, 122 - h)
+        b(x + 4, 125 - h, 5, 5, night ? gold : '#4b7080')
+      } else {
+        const col = night ? i % 2 ? '#262643' : '#363253' : i % 2 ? '#789cb2' : '#83b9c0'
+        b(x, 121 - h, 23, h, col)
+        b(x + 3, 118 - h, 13, 4, col)
+        b(x, 121 - h, 3, h, '#e6e2cc50')
+        if (h > 45 && i % 3 === 1) {
+          b(x + 8, 109 - h, 2, 11, col)
+          b(x + 8, 108 - h, 2, 2, pink)
+        }
+        for (let u = 6; u < h; u += 7)
+          b(x + 5, 121 - h + u, i % 3 ? 13 : 6, 2, night ? u % 3 ? '#fdc27d99' : '#a8d8ed75' : '#dbe5db8a')
+      }
+    }
+    c.restore()
+  }
+}
+
+function roadside(c: C, seed: number, side: number, home: boolean) {
+  if (home) {
+    b(-2, -41, 5, 42, '#633948')
+    b(-12, -46, 24, 14, ink)
+    b(-10, -45, 20, 11, '#7f99a3')
+    b(1, -56, 3, 16, '#b73439')
+    b(1, -56, 8, 5, pink)
+    return
+  }
+  if (seed % 2) {
+    // Marquesina de colectivo, asiento y cuadro de horarios.
+    b(-46, -93, 92, 92, '#1433498f')
+    b(-44, -92, 89, 5, mint)
+    for (const x of [-47, 40]) b(x, -97, 6, 98, ink)
+    b(-52, -107, 104, 13, ink)
+    b(-51, -106, 102, 4, '#48bbbc')
+    b(-37, -80, 33, 39, ice)
+    for (let j = 0; j < 6; j++) b(-34, -76 + j * 5, 25, 2, j % 3 ? '#548695' : '#cc5357')
+    b(-42, -25, 81, 7, '#aa6347')
+    for (const x of [-38, 32]) b(x, -18, 5, 19, ink)
+    actor('guest', 14, 2, 'talk', side > 0 ? 1 : 3, 3, 0.81)
+  } else {
+    b(-10, -33, 20, 33, '#b73040')
+    b(-12, -35, 24, 6, '#fc8758')
+    b(-15, -22, 31, 7, '#c24b3e')
+    b(-6, -39, 12, 4, '#ead6a5')
+    b(-12, -4, 24, 4, ink)
+  }
+}
 export function highway(
   c: C,
   mode: string,
@@ -182,17 +286,19 @@ export function highway(
   player: number,
   curvature: (s: number) => number,
 ) {
+  const daylight = mode !== 'cal' && mode !== 'casa'
+  horizon(c, mode, d, !daylight, center(0.08) - 320)
   // Distancia inversa de la misma proyección que usan coches y objetos.
   for (let y = 122; y < 360; y++) {
     const q = (y - 121) / 173,
       s = d + (1 / q - 1) / 1.26,
       x = center(q),
-      w = 241 * q
-    const daylight =
-      mode === 'taller' || mode === 'moto' || mode === 'boutique' || mode === 'deposito'
-    const { bridge, woods, street, marina } = zone(mode, s)
+      width = roadWidth(mode, s),
+      w = width * q
+    const { bridge, woods, street, marina, suburb } = zone(mode, s)
     const band = Math.floor(s * 5) % 2
     const cross = street && junction(s) < 0.43
+    const pavement = daylight ? (band ? '#676073' : '#686376') : band ? '#35364d' : '#34354b'
     b(
       0,
       y,
@@ -207,10 +313,10 @@ export function highway(
             ? '#113133'
             : '#122e34'
           : cross
-            ? '#414057'
-            : band
-              ? '#56526a'
-              : '#535067',
+            ? pavement
+            : suburb
+              ? daylight ? '#65985f' : '#28434b'
+              : daylight ? band ? '#baab9c' : '#c4b39c' : band ? '#56526a' : '#535067',
     )
     if (woods) {
       for (const side of [-1, 1]) {
@@ -241,13 +347,13 @@ export function highway(
           b(u, y, 3 + q * 22, 1, Math.abs(u - 460) < q * 65 ? '#b0cdee88' : '#538bb754')
       }
     }
-    b(x - w - 23 * q, y, 2 * w + 46 * q, 1, cross ? '#414057' : woods ? '#504449' : '#898292')
+    b(x - w - 23 * q, y, 2 * w + 46 * q, 1, cross ? pavement : woods ? '#504449' : '#898292')
     b(
       x - w,
       y,
       2 * w,
       1,
-      cross ? '#414057' : daylight ? (band ? '#676073' : '#686376') : band ? '#35364d' : '#34354b',
+      pavement,
     )
     if (q > 0.13) {
       const n = Math.floor(s * 13)
@@ -261,19 +367,38 @@ export function highway(
         )
       if (mode === 'casa' && band) b(x + q * (Math.sin(n) * 12 + 57), y, q * 31, 1, '#fbbdb72d')
     }
-    if (cross) continue
+    if (cross) {
+      for (const side of [-1, 1]) {
+        const start = x + side * (w + q * 38)
+        if (junction(s) < 0.025) b(start, y, side * 640, 1, gold)
+        if (junction(s) > 0.393) b(start, y, side * 640, 1, ice)
+        if (Math.floor(junction(s) * 26) % 2 === 0) b(start, y, side * 33 * q, 1, '#e2dec9')
+        b(x + side * (w - q * 6), y, 3 * q, 1, '#fffcf84a')
+      }
+      continue
+    }
+    if (street && junction(s) < 0.65 && junction(s) > 0.43) {
+      const count = Math.floor(width / 26)
+      for (let i = -count; i < count; i++) b(x + i * 26 * q, y, 17 * q, 1, '#f3ead2')
+      continue
+    }
+    if (street && junction(s) > 0.68 && junction(s) < 0.72)
+      b(x - w + 5 * q, y, w * 2 - 10 * q, 1, ice)
     for (const side of [-1, 1]) {
       b(x + side * (w - 6 * q), y, Math.max(1, 3 * q), 1, ice)
-      if (band) b(x + (side * w) / 2, y, Math.max(1, 4 * q), 1, '#ebe5d6')
-      b(x + side * 5 * q, y, Math.max(1, 3 * q), 1, gold)
+      if (width > 179 && band) b(x + side * 0.5 * w, y, Math.max(1, 4 * q), 1, '#ebe5d6')
+      if (width > 145) b(x + side * 5 * q, y, Math.max(1, 3 * q), 1, gold)
+      else if (band && side === 1) b(x - 2 * q, y, Math.max(1, 4 * q), 1, '#ffe08c')
+      if (street) {
+        b(x + side * (w + 28 * q), y, 48 * q * side, 1, daylight ? '#ddd0bb' : '#706777')
+        b(x + side * (w + 22 * q), y, 7 * q * side, 1, band ? gold : ice)
+      }
       if (bridge) {
-        const u = x + side * 258 * q
+        const u = x + side * (width + 17) * q
         b(u - 9 * q, y - 21 * q, 18 * q + 1, 2, '#adbed3')
         b(u - 9 * q, y - 8 * q, 18 * q + 1, 9 * q + 1, '#565e78')
       }
     }
-    if (street && junction(s) < 0.62)
-      for (let i = -9; i <= 8; i++) b(x + i * 26 * q, y, 16 * q, 1, '#ddd4c7')
   }
   // La huella de cada faro se estrecha y sigue el asfalto en las curvas.
   for (let y = 155; y < 263; y++) {
@@ -312,11 +437,12 @@ export function highway(
   for (let i = Math.floor(d) - 1; i <= d + 20; i++) {
     const { bridge, woods, marina, suburb, street } = zone(mode, i)
     for (const side of [-1, 1]) {
+      const edge = roadWidth(mode, i)
       const seed = i * 17 + side * 5 + (mode === 'cal' ? 8 : 0)
       const r = rnd(seed)
       const turn = curvature(i + 1.4)
       if (Math.abs(turn) > 0.48 && turn * side < 0) {
-        add(i, side * 254, () => {
+        add(i, side * (edge + 13), () => {
           b(-3, -67, 6, 68, '#aeaabe')
           b(-20, -81, 40, 39, ink)
           b(-18, -79, 36, 35, '#ffc847')
@@ -326,20 +452,27 @@ export function highway(
       }
 
       if (bridge) {
-        add(i, side * 258, () => {
+        add(i, side * (edge + 17), () => {
           b(-4, -23, 9, 24, '#7c8da4')
           b(-4, -21, 9, 6, i % 2 ? pink : ice)
         })
-        if (i % 4 === 0) add(i, side * (510 + r * 360), () => sail(c, i, t))
+        if (i % 3 === 0) add(i, side * (485 + r * 360), () => sail(c, i, t))
+        if (i % 5 === 0) add(i, side * (edge + 19), () => {
+          b(-9, -292, 18, 294, ink)
+          b(-6, -287, 8, 287, '#7c91aa')
+          for (let j = 0; j < 6; j++) line(c, 0, -282 + j * 29, side * 105, -15, 2, '#a8b4c6')
+          b(-9, -293, 18, 4, pink)
+          glow(0, -290, 18, '#ff516499')
+        })
       } else if (woods) {
         // Abrir claros hacia el agua en orillas alternadas.
         const open = lagoon(i, side)
         add(i, side * (open ? 980 : 570), () => mangrove(c, seed))
         if (!open) add(i + 0.38, side * 406, () => mangrove(c, seed + 3))
         if (!open || r > 0.47)
-          add(i + 0.18, side * (314 + r * 47), () => palm(0, 0, 124 + r * 124, seed))
+          add(i + 0.18, side * (edge + 57 + r * 47), () => palm(0, 0, 124 + r * 124, seed))
         if (r < 0.46) add(i + 0.57, side * 337, () => palm(0, 0, 96 + r * 100, seed + 1))
-        add(i, side * 272, () => {
+        add(i, side * (edge + 22), () => {
           b(-3, -29, 6, 29, ice)
           b(-3, -27, 6, 9, gold)
         })
@@ -350,16 +483,17 @@ export function highway(
           b(-6, -44, 12, 6, ice)
         })
       } else if (!street || junction(i) > 0.6) {
-        add(i, side * 486, () => facade(c, seed, suburb, false))
-        add(i + 0.34, side * 735, () => facade(c, seed + 1, suburb, true))
-        if (r > 0.51 || suburb) add(i + 0.12, side * 355, () => palm(0, 0, 133 + r * 85, seed))
+        add(i, side * (edge + 218), () => facade(c, seed, suburb, false))
+        if (i % 3 === 1 || suburb) add(i - 0.23, side * (edge + 80), () => roadside(c, seed, side, suburb))
+        add(i + 0.34, side * (edge + 464), () => facade(c, seed + 1, suburb, true))
+        if (r > 0.51 || suburb) add(i + 0.12, side * (edge + 119), () => palm(0, 0, 133 + r * 85, seed))
         if (r > 0.64)
-          add(i + 0.31, side * 300, () =>
+          add(i + 0.31, side * (edge + 55), () =>
             truck(c, 0, 0, 0.75, colors[Math.abs(seed) % 6], false, false, side < 0),
           )
-        if ((!suburb || r < 0.56) && r <= 0.64) {
+        if (r <= 0.64) {
           const direction = seed % 3 ? 1 : -1
-          add(i + 0.23 + 0.19 * Math.sin(t * 0.8 + seed), side * 298, () => {
+          add(i + 0.23 + 0.19 * Math.sin(t * 0.8 + seed), side * (edge + 46), () => {
             actor(
               ['nico', 'coral', 'mara', 'jen'][Math.abs(seed) % 4],
               0,
@@ -375,14 +509,14 @@ export function highway(
       }
       if (street && junction(i) > 0.6) {
         if (i % 3 === 0)
-          add(i + 0.34, side * 292, () => {
+          add(i + 0.34, side * (edge + 37), () => {
             b(-10, -35, 20, 34, ink)
             b(-8, -32, 16, 28, '#467878')
             b(-12, -34, 24, 4, '#92aaa3')
             b(-9, -18, 18, 3, gold)
           })
         else
-          add(i + 0.41, side * 325, () => {
+          add(i + 0.41, side * (edge + 93), () => {
             for (let j = -4; j < 5; j++) {
               b(j * 14, -38, 9, 38, '#c6a081')
               b(j * 14, -38, 9, 5, '#f5c78e')
@@ -397,7 +531,15 @@ export function highway(
           })
       }
       if (!woods && (i % 2 === 0 || (street && junction(i) === 0)))
-        add(i, side * 277, () => light(c, side, street && junction(i) === 0))
+        add(i, side * (edge + 32), () => light(c, side, street && junction(i) === 0, t + i))
+      if (street && junction(i) === 0) {
+        add(i + 0.63, side * (edge + 48), () => {
+          actor(side > 0 ? 'mara' : 'alex', 0, 0, 'idle', side > 0 ? 1 : 3, t * 3, 0.93)
+          b(-12, -111, 24, 24, '#15607c')
+          b(-2, -87, 4, 87, '#58627a')
+          label('P', 0, -92, 20, ice, true, 'Title')
+        })
+      }
     }
   }
   for (const car of cars) {
@@ -412,6 +554,16 @@ export function highway(
           c.restore()
         }
       truck(c, 0, 0, 0.96, colors[car.id % colors.length], car.id % 3 === 0, false, front)
+      const elapsed = t - (car.warnAt ?? -10)
+      if (front && (elapsed < 0.16 || (elapsed > 0.26 && elapsed < 0.48))) {
+        for (const side of [-1, 1]) {
+          const x = side * 38
+          p('#fcffc849', x - 5, -29, x + 6, -29, x + 40, 32, x - 40, 32)
+          glow(x, -26, 64, '#fff8cced')
+          b(x - 7, -31, 14, 11, '#ffffff')
+          b(x - 25, -27, 50, 2, '#ffffffdf')
+        }
+      }
       if (car.id % 5 === 3) {
         b(-33, -79, 66, 17, ink)
         b(-31, -77, 62, 14, colors[car.id % colors.length])

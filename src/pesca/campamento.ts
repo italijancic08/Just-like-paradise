@@ -1,3 +1,4 @@
+import { caravan, scrub, festoon } from './sunrise'
 import { Focus } from '../habilidad'
 import { sightMark } from '../miras'
 import { armed } from './manos'
@@ -42,14 +43,23 @@ export const blocks: Obstacle[] = [
   [675, 162, 123, 62, 'shed'],
   [746, 319, 57, 102, 'car'],
   [851, 461, 48, 46, 'crate'],
-  [943, 452, 119, 77, 'trailer'],
+  [943, 452, 143, 77, 'trailer'],
+  [1195, 531, 203, 94, 'trailer'],
+  [1150, 190, 194, 82, 'trailer'],
+  [1130, 373, 52, 46, 'crate'],
+  [1275, 336, 60, 94, 'car'],
+  [1362, 466, 64, 38, 'drums'],
+  [97, 641, 183, 81, 'trailer'],
+  [425, 668, 98, 51, 'boat'],
+  [706, 648, 164, 81, 'trailer'],
+  [1023, 682, 56, 42, 'drums'],
   [953, 303, 86, 39, 'drums'],
   [855, 209, 40, 52, 'crate'],
 ]
 const dock = { x: 980, y: 104 },
-  don = { x: 953, y: 557 },
-  W = 1130,
-  H = 676
+  don = { x: 1292, y: 658 },
+  W = 1510,
+  H = 826
 const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y)
 function blocked(x: number, y: number, r = 0) {
   if (
@@ -112,19 +122,18 @@ function obstacle(c: C, [x, y, w, h, k]: Obstacle) {
     for (const s of [1, -1])
       line(c, x + 3, y + (s === 1 ? 3 : h - 3), x + w - 3, y + (s === 1 ? h - 3 : 3), 4, '#edb972')
     b(x, y, w, 3, '#ffe4a2')
-  } else if (k === 'trailer' || k === 'shed') {
-    const shed = k === 'shed'
-    b(x, y, w, h, shed ? '#436273' : '#bcb5a0')
+  } else if (k === 'shed') {
+    b(x, y, w, h, '#436273')
     for (let j = 2; j < w - 2; j += 6) {
-      b(x + j, y + 1, 2, h - 2, shed ? '#587e8a' : '#dbd4b7')
+      b(x + j, y + 1, 2, h - 2, '#587e8a')
       if (rnd(j + x) > 0.65) b(x + j, y + 3, 3, rnd(j) * h * 0.7, '#a45e4370')
     }
-    b(x, y + 1, w, 4, shed ? '#79989e' : '#f8edce')
-    b(x, y + h - 9, w, 8, shed ? '#254257' : '#a95e48')
+    b(x, y + 1, w, 4, '#79989e')
+    b(x, y + h - 9, w, 8, '#254257')
     for (const u of [x + 19, x + w - 54]) {
       b(u + 3, y + 20, 35, 26, '#1c263667')
       b(u, y + 17, 34, 23, ink)
-      b(u + 2, y + 19, 30, 19, shed ? '#8598a1' : '#ece8ce')
+      b(u + 2, y + 19, 30, 19, '#8598a1')
       for (let j = 0; j < 6; j++) b(u + 5 + j * 4, y + 22, 2, 13, '#576570')
     }
     b(x + w * 0.46, y + h - 8, 28, 8, ink)
@@ -143,7 +152,10 @@ function cover(c: C, block: Obstacle) {
   const top = z - height
   b(x, ground(y), w, h * depth, '#573a413b')
   b(x + 3, z - 3, w + 6, 6, '#34203270')
-  if (k === 'drums') {
+  if (k === 'trailer') {
+    caravan(c, x, z - 4, w, height, x === 1195 ? 12 : 3 + Math.floor(x / 180))
+    for (const v of [x + 8, x + w - 9]) scrub(c, v, z + 4, v, 0.67)
+  } else if (k === 'drums') {
     const n = Math.floor(w / 23)
     for (let i = 0; i < n; i++) {
       const u = x + (w * i) / n,
@@ -162,26 +174,32 @@ function cover(c: C, block: Obstacle) {
     b(x + 3, z - 7, 10, 8, ink)
     b(x + w - 13, z - 7, 10, 8, ink)
     b(x + 5, z - 19, 9, 4, gold)
+    b(x + 4, z - 11, w - 8, 3, '#a09885')
+    b(x + w / 2 - 9, z - 21, 18, 8, ink)
+    b(x + w / 2 - 6, z - 13, 12, 4, '#e7cd8c')
+    for (let i = 0; i < 3; i++) b(x + w / 2 - 7, z - 20 + 2 * i, 14, 1, '#637989')
     b(x + w - 14, z - 19, 9, 4, gold)
   } else if (k === 'boat') {
     p('#623846', x, z - 27, x + w, z - 34, x + w - 19, z, x + 4, z)
     p('#e9dabc', x + 2, z - 26, x + w - 3, z - 32, x + w - 18, z - 10, x + 5, z - 7)
     b(x + 23, z - 38, 33, 9, '#385265')
+    line(c, x + 5, z - 14, x + w - 14, z - 18, 4, '#367a86')
+    b(x + 5, z - 35, 12, 25, ink)
+    b(x + 3, z - 36, 16, 8, '#c25844')
+    for (let i = 0; i < 3; i++) b(x + 30 + 14 * i, z - 26, 8, 4, '#27435a')
   } else if (k === 'fence') {
     for (let i = 0; i < h * depth; i += 9) b(x, top + i, w, 8, '#805646')
     b(x, top, w, 4, ice)
   } else {
     obstacle(c, [x, top, w, height, k])
-    if (k === 'trailer' || k === 'shed') {
+    if (k === 'shed') {
       b(x - 3, top - 3, w + 6, 5, '#fbe2ae')
       b(x + w * 0.46, top + 9, 23, height - 9, ink)
       b(x + w * 0.46 + 2, top + 12, 19, height - 14, '#775d4b')
       b(x + w * 0.46 + 4, top + 22, 14, 11, '#8bb8bf')
-      if (k === 'trailer')
-        for (const u of [x + 20, x + w - 18]) {
-          disc(c, u, z, 8, ink)
-          disc(c, u, z, 4, '#6d7c89')
-        }
+      b(x + 4, top - 7, w - 8, 4, '#674543')
+      b(x + 14, top - 12, 26, 6, ink)
+      for (let j = 0; j < 3; j++) b(x + 17, top - 11 + j * 2, 20, 1, '#90a0a1')
     }
   }
 }
@@ -345,28 +363,66 @@ function map(c: C) {
     if (i % 3 === 1) palm(x, 132, rnd(i + 2) * 76 + 43, i)
   }
   b(0, 165, W, H, '#946949')
-  b(40, 168, W - 79, ground(633) - 168, '#bd955f')
-  for (let i = 0; i < 2000; i++) {
-    const x = rnd(i) * 1056 + 36,
-      y = rnd(i + 2) * 270 + 168
+  const south = ground(H - 39)
+  b(40, 168, W - 79, south - 168, '#c79e69')
+  // Caminos y huellas sin relieve. Las coberturas físicas se dibujan por profundidad.
+  for (const y of [298, 429]) {
+    b(40, y - 15, W - 79, 32, '#d7ad77')
+    for (const side of [-1, 1]) {
+      b(40, y + side * 9, W - 79, 4, '#b28555')
+      for (let x = 40; x < W - 40; x += 9) b(x, y + side * 9, 4, 4, '#ac7e4c')
+    }
+  }
+  for (const x of [305, 820, 1091]) {
+    b(x, 169, 29, south - 169, '#efd79f48')
+    for (let y = 171; y < south; y += 9) b(x + 4, y, 19, 3, '#95613d30')
+  }
+  for (let i = 0; i < 3700; i++) {
+    const x = rnd(i) * (W - 76) + 36,
+      y = rnd(i + 2) * (south - 168) + 168
     b(x, y, 3 + rnd(i * 7) * 11, 1 + (i % 2), i % 3 ? '#76493941' : '#f1d29681')
   }
   for (let i = 0; i < 10; i++) b(916, 126 + 5 * i, 129, 4, '#b2794e')
+  for (let i = 0; i < 5; i++) {
+    const x = 921 + 30 * i
+    b(x, 119, 7, 55, '#65433e')
+    b(x, 118, 7, 4, ice)
+    if (i < 4) line(c, x, 126, x + 30, 126, 2, '#f4bf86')
+  }
   plane(c, 959, 100, 1, 0, 0, true)
-  for (let i = 0; i < 85; i++) {
+  for (const x of [43, 280, 707, 1090, 1310]) {
+    caravan(c, x, 154, 124, 53, x % 9)
+    b(x + 135, 68, 4, 90, '#6b4941')
+    festoon(c, x - 38, 70, 176, 0)
+  }
+  for (let i = 0; i < W / 14; i++) {
     const x = i * 14
     if (x > 904 && x < 1061) continue
     b(x, 137, 12, 30, '#755444')
     b(x, 137, 12, 4, '#ae865f')
     disc(c, x, 164, 10, '#475933')
+    if (i % 2 === 1) scrub(c, x, 167, i)
+    b(x + 2, 145, 2, 2, '#41313c')
   }
   b(452, 102, 173, 31, ink)
   label('SUNRISE  RV  PARK', 538, 125, 21, gold, true, 'Title')
   for (const x of [459, 612]) b(x, 133, 6, 35, '#693d37')
-  for (let i = 0; i < 65; i++) {
-    const x = i * 18
-    disc(c, x, 452, 15, '#315345')
-    disc(c, x, 446, 9, '#527447')
+  b(452, 102, 173, 3, '#ef7340')
+  b(452, 130, 173, 3, '#ef7340')
+  for (let x = 0; x < W; x += 18) {
+    disc(c, x, south + 10, 17, '#315345')
+    disc(c, x, south + 4, 11, '#527447')
+    scrub(c, x, south + 6, x)
+  }
+  for (let y = 180; y < south + 30; y += 19) {
+    disc(c, W - 23, y, 21, '#315345')
+    scrub(c, W - 26, y, y, 1.5)
+  }
+  for (const [x, y, col] of [[362, 259, '#c1513e'], [794, 214, '#228686'], [1174, 422, '#ac6147']] as const) {
+    b(x, y, 25, 13, ink)
+    b(x + 2, y + 2, 21, 9, col)
+    b(x - 1, y, 27, 3, ice)
+    b(x + 9, y + 4, 6, 2, gold)
   }
   local(c, -shore, 0)
   gradient(0, 153, ['#476e83', '#8aaca1', '#fbc484'], shore)
@@ -376,7 +432,7 @@ function map(c: C) {
       y = 119 + rnd(j) * 370
     b(x, y, 6 + rnd(j + 17) * 14, 2, j % 2 ? '#7bb3a6' : '#30726f')
   }
-  for (let j = 0; j < 24; j++) {
+  for (let j = 0; j < 29; j++) {
     const y = 164 + j * 15
     b(shore - 5, y, 40, 16, '#946949')
     b(shore - 12, y, 14, 14, '#855637')
@@ -429,13 +485,13 @@ export class Camp {
         this.blood = previous.blood.map((a) => ({ ...a, time: -2 }))
         this.enemies = previous.enemies.filter((e) => e.hp <= 0).map((e) => ({ ...e, fell: -2 }))
       }
-      this.hero = { x: 902, y: 554 }
+      this.hero = { x: don.x - 46, y: don.y }
     }
     const points = rescued
       ? [
           [1071, 389],
           [910, 274],
-          [767, 270],
+          [1213, 301],
         ]
       : [
           [272, 531],
@@ -445,9 +501,9 @@ export class Camp {
           [580, 568],
           [685, 276],
           [828, 395],
-          [794, 564],
-          [984, 408],
-          [1068, 284],
+          [909, 696],
+          [1150, 506],
+          [1366, 286],
         ]
     points.forEach(([x, y], i) =>
       this.enemies.push({
@@ -465,7 +521,7 @@ export class Camp {
   get cam() {
     return {
       x: limit(Math.round(this.hero.x - 320), -shore, W - 640),
-      y: limit(Math.round(chest(this.hero.y) - 189), 0, 119),
+      y: limit(Math.round(chest(this.hero.y) - 189), 0, ground(H - 39) - 318),
     }
   }
   get goal() {
@@ -770,8 +826,6 @@ export class Camp {
           1,
           limit(1 - this.reload / 0.93),
         )
-        b(h.x - 16, chest(h.y) - 38, 32, 4, ink)
-        b(h.x - 15, chest(h.y) - 37, 30 * (1 - this.reload / 0.93), 2, gold)
       } else body(c, h, this.angle, 0, t, this.walk, this.flash > 0, this.safe > 0.36, this.running)
     })
     layers.sort((a, b) => a.y - b.y).forEach((l) => l.paint())
@@ -822,14 +876,15 @@ export class Camp {
     c.save()
     if (overlaps(mouse.x, mouse.y) || overlaps(h.x - x, chest(h.y) - y)) c.globalAlpha = 0.31
     mapBase(c)
-    const mx = (x: number) => radar.x + 6 + x * 0.101
-    const my = (y: number) => radar.y + 11 + y * 0.111
-    b(12, my(142) - 4, 125, 77, '#42705a')
-    b(mx(37), my(142), 106, 55, '#464955')
-    b(mx(927), my(79), 11, 10, '#9294a4')
-    b(mx(37), my(416), 106, 3, '#868b99')
-    b(mx(310), my(278), 3, 40, '#868b99')
-    for (const [u, v, w, j] of blocks) b(mx(u), my(v), Math.max(1, w * 0.101), j * 0.111, '#20273a')
+    const sx = (radar.w - 12) / W, sy = (radar.h - 11) / H
+    const mx = (x: number) => radar.x + 6 + x * sx
+    const my = (y: number) => radar.y + 6 + y * sy
+    b(12, my(142) - 4, 125, (H - 142) * sy + 10, '#42705a')
+    b(mx(37), my(142), (W - 75) * sx, (H - 181) * sy, '#464955')
+    b(mx(927), my(79), 107 * sx, 66 * sy, '#9294a4')
+    for (const y of [379, 613]) b(mx(37), my(y), (W - 75) * sx, 3, '#868b99')
+    for (const x of [319, 834, 1105]) b(mx(x), my(142), 2, (H - 181) * sy, '#868b99')
+    for (const [u, v, w, j] of blocks) b(mx(u), my(v), Math.max(1, w * sx), j * sy, '#20273a')
     const marker = (point: XY, color: string, size: number) => {
       disc(c, mx(point.x), my(point.y), size + 1.3, ink)
       disc(c, mx(point.x), my(point.y), size, color)

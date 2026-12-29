@@ -1,3 +1,5 @@
+import { rearGanado } from './camioneta'
+import { caravan, scrub, festoon } from './sunrise'
 import { carWindow, recording } from './fauna'
 import { armed, binoculars, lenses } from './manos'
 import { cockpit } from './avion'
@@ -84,20 +86,19 @@ function trailer(c: C, t: number) {
   b(0, 215, 640, 145, '#b59565')
   for (let j = 0; j < 380; j++)
     b(rnd(j) * 640, 221 + rnd(j + 1) * 138, 3 + (j % 13), 2, '#72534244')
-  b(67, 90, 496, 139, ink)
-  b(71, 94, 488, 121, '#e1c49b')
-  b(74, 171, 485, 20, '#c4543a')
-  for (let j = 0; j < 34; j++) b(81 + 14 * j, 98, 3, 115, '#a2775e42')
-  for (const u of [105, 405]) {
-    b(u, 111, 112, 56, ink)
-    b(u + 4, 116, 103, 46, '#394057')
-    b(u + 53, 113, 4, 51, '#ceb791')
-    disc(c, u + 44, 223, 19, ink)
-    disc(c, u + 44, 223, 8, '#92604c')
+  for (const x of [-51, 430]) caravan(c, x, 211, 216, 85, x < 0 ? 5 : 8)
+  caravan(c, 68, 227, 488, 141, 12)
+  for (const x of [48, 367, 593]) b(x, 32, 5, 210, wood)
+  festoon(c, 50, 34, 318, t)
+  festoon(c, 369, 34, 226, t)
+  for (const x of [13, 54, 189, 537, 583, 620]) scrub(c, x, 248, x, 1.8)
+  for (const x of [26, 57, 605]) {
+    b(x, 249, 24, 40, '#263d53')
+    b(x + 3, 249, 10, 40, '#427f89')
+    for (const y of [249, 261, 277, 286]) b(x - 2, y, 28, 3, '#91afb3')
   }
-  b(262, 101, 83, 127, '#58323e')
-  b(268, 107, 71, 122, ink)
-  for (let j = 0; j < 3; j++) b(253 - j * 5, 218 + j * 7, 95 + 10 * j, 6, wood)
+  for (let i = 0; i < 20; i++) scrub(c, 33 * i, 367, i, 1.5 + rnd(i))
+
 }
 // La luz fría entra desde el muelle. Las luminarias del taller quedan a contraluz.
 function hangar(c: C, t: number) {
@@ -1045,12 +1046,12 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         b(x - 6, 187, 18, 9, ice)
         b(x, 216, 180, 5, wood)
       }
-      truck(c, 725 - 223 * u, 250, 1.94)
+      rearGanado(c, 725 - 223 * u, 250, 1.94, t)
       j(216 + 35 * u, 314, 2.94, 1, 'anda')
       cal(64 + 35 * u, 323, 2.72, 1, 'anda')
     } else if (is('espera', 'parking', 'parking2', 'pickup')) {
       street(c, t)
-      truck(c, id === 'espera' ? 725 : 502, 250, 1.94)
+      rearGanado(c, id === 'espera' ? 725 : 502, 250, 1.94, t)
       const off = id === 'pickup' ? u * 205 : id === 'espera' ? -35 : 0
       j(251 + off, 314, 2.94, id === 'pickup' ? 1 : -1, id === 'pickup' ? 'anda' : undefined)
       cal(99 + off, 323, 2.72, 1, id === 'pickup' ? 'anda' : undefined)
@@ -1154,8 +1155,16 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       b(208, 36, 432, 14, '#477e81')
       b(237, 50, 403, 5, '#adc4ae')
       b(568, 55, 18, 208, '#305760')
-      b(0, 223, 640, 108, '#246368')
-      b(0, 224, 640, 8, '#82aba3')
+      b(0, 223, 640, 108, '#326978')
+      b(0, 224, 640, 8, '#9dbabe')
+      b(0, 286, 640, 26, '#598d92')
+      b(0, 287, 640, 4, '#9dbabe')
+      for (let i = 0; i < 58; i++) {
+        const x = 347 + rnd(i + 20) * 138
+        const y = 289 - Math.sin((x - 347) * 0.031) * 6 + rnd(i + 13) * 14
+        b(x, y, 5 + rnd(i) * 15, 4, ['#9b5136', '#653a36', '#cd7950'][i % 3])
+      }
+      for (let i = 0; i < 8; i++) b(250 + rnd(i + 3) * 58, 225 + rnd(i) * 6, 10, 3, '#814836')
       b(0, 234, 640, 6, ink)
       b(486, 255, 63, 15, ink)
       b(493, 256, 52, 7, '#9bb1b9')
@@ -1173,15 +1182,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         )
     } else {
       const roll = id === 'calle' ? (1 - limit(u * 1.2)) ** 2 : 0
-      truck(
-        c,
-        310,
-        302 + 173 * roll,
-        2.59 + 2.43 * roll,
-        '#296269',
-        true,
-        id === 'calle' && u > 0.41,
-      )
+      rearGanado(c, 310, 302 + 173 * roll, 2.59 + 2.43 * roll, t, id === 'calle' && u > 0.41)
       if (id === 'baja') cal(444 + u * 82, 307, 2.4, 1, 'anda')
     }
   } else if (is('hamlet', 'lu', 'cola', 'vecina', 'central')) {
@@ -1254,7 +1255,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     if (!day) b(0, 0, 640, 360, '#13153a20')
   } else if (is('sms', 'buzon', 'cobro')) {
     street(c, t, true)
-    truck(c, 113, 242, 1.73)
+    rearGanado(c, 113, 242, 1.73, t)
     const read = id === 'sms',
       paid = id === 'cobro'
     b(455, 195, 16, 103, '#593640')

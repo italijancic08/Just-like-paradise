@@ -212,9 +212,10 @@ function shore(c: C, t: number) {
   b(0, 313, 640, 3, '#fff0b4')
 }
 
-export function homeDay(c: C, t: number) {
+export function homeDay(c: C, t: number, parked = false) {
   shore(c, t)
   yard(c, t, false, false)
+  if (parked) pickupSide(c, 148, 229, 0.64, t, true, 0, 0, 0, false, 'empty')
 }
 function yard(c: C, t: number, working: boolean, onRoof = true) {
   p('#613f4645', 330, 212, 630, 217, 640, 281, 459, 279, 376, 256)
@@ -279,33 +280,33 @@ function yard(c: C, t: number, working: boolean, onRoof = true) {
 export function driveway(c: C, t: number, id: string, u: number) {
   const q = id === 'alba' ? 0 : id === 'llegadaBrian' ? u : 1
   const approach = 1 - limit(q / 0.43)
-  const x = 172 - 350 * approach ** 2
+  const x = 154 - 278 * approach ** 2
   const door = ease((q - 0.44) / 0.1) - ease((q - 0.67) / 0.09)
   const exit = ease((q - 0.53) / 0.13)
   const walk = ease((q - 0.755) / 0.245)
   const close = id === 'encargo'
-  const cut = id === 'llegadaBrian' && q >= 0.43 && q < 0.77
+  const cut = id === 'llegadaBrian' ? ease((q - 0.34) / 0.14) - ease((q - 0.72) / 0.19) : 0
   c.save()
   if (cut || close) {
-    const focus = close ? 364 : 215 + walk * 170
-    c.translate(320, 165)
-    const zoom = close ? 1.93 + u * 0.1 : 1.52 + 0.08 * exit
+    const focus = close ? 303 : 320 - 85 * cut
+    c.translate(320, 180)
+    const zoom = close ? 1.36 + u * 0.06 : 1 + 0.32 * cut
     c.scale(zoom, zoom)
-    c.translate(-focus, -(close ? 206 : 202))
+    c.translate(-focus, -(close ? 166 : 180 + 12 * cut))
   }
   shore(c, t)
   yard(c, t, q < 0.85)
   if (approach > 0) {
     for (let i = 0; i < 24; i++) {
       const v = (t * 1.7 + rnd(i)) % 1
-      b(x - 92 - v * 88, 246 - v * rnd(i + 1) * 38, 6 + v * 17, 4 + v * 5, '#ffe3af88')
+      b(x - 56 - v * 88, 246 - v * rnd(i + 1) * 38, 6 + v * 17, 4 + v * 5, '#ffe3af88')
     }
   }
   pickupSide(
     c,
     x,
     258,
-    1,
+    0.63,
     t,
     false,
     door,

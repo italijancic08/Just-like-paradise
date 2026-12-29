@@ -2,7 +2,9 @@ import { itemChange } from '../objetos'
 import { vitals, objective, tip } from './hud'
 import { Track } from './gps'
 import { actor, box as b, poly as p, gradient, glow, label } from '../arte'
-import { highway, channel } from './cayos'
+import { fall, fragments } from './accidente'
+import { rearGanado } from './camioneta'
+import { highway, channel, roadScale, roadWidth, trafficLane, zone } from './cayos'
 import { fx } from '../audio'
 import {
   type C,
@@ -21,7 +23,6 @@ import {
   keyIsland,
   plane,
   rain,
-  truck,
 } from './taller'
 type Mode = 'moto' | 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa' | 'ganado'
 const errands = {
@@ -61,6 +62,8 @@ type Target = {
   done: boolean
   velocity: number
   passed?: boolean
+  outside?: boolean
+  warnAt?: number
 }
 const routes = {
   ganado: ['VE A COASTAL AUTO CARE', 20],
@@ -186,6 +189,17 @@ export class Course {
   speed = 0
   score = 0
   damage = 0
+  wreckTime = 0
+  private impactSide = 1
+  private nextHorn = 0
+  private oncoming = false
+  get wrecked() {
+    return this.road && this.damage >= (this.mode === 'moto' ? 1 : 3)
+  }
+  get roadPlace() {
+    const area = zone(this.track.mode, this.distance)
+    return area.bridge ? 'bridge' : area.woods ? 'forest' : area.marina ? 'dock' : area.suburb ? 'suburb' : 'street'
+  }
   hit = 0
   msg = ''
   notice = 0
@@ -198,11 +212,12 @@ export class Course {
     private cargo?: (c: C) => void,
   ) {
     this.mode = mode
-    this.track = new Track(destination ?? mode)
+    this.track = new Track(destination ?? (mode === 'ganado' ? 'taller' : mode))
     this.goal = destination ? errands[destination].goal : routes[mode][1]
     this.h = mode === 'vuelo' ? 0.53 : 0
     if (this.road) {
-      this.x = 0.34
+      this.goal *= roadScale
+      this.x = trafficLane(this.track.mode, 0, false)
       this.spawn(3.7, false)
       this.spawn(5.4, true)
       this.spawn(8.3, false)
@@ -229,14 +244,27 @@ export class Course {
     }
   }
   private spawn(d: number, oncoming: boolean) {
-    const n = this.targets.length,
-      seed = n + this.goal
+    // En las calles de dos carriles debe quedar tiempo para volver de un adelantamiento.
+    // Escoger la separación al crear el tráfico, sin mover autos ya visibles.
     const sign = oncoming ? -1 : 1
-    let x = sign * (rnd(seed) > 0.5 ? 0.33 : 0.96)
-    const busy = (x: number) =>
-      this.targets.some((e) => !e.done && e.x === x && Math.abs(e.d - d) < 2.4)
-    if (busy(x)) x = sign * (Math.abs(x) < 0.5 ? 0.96 : 0.33)
-    if (!busy(x)) this.add(d, x, 0, sign * (oncoming ? 0.56 : 0.44))
+    const speed = Math.max(0.63, this.speed || (this.mode === 'moto' ? 0.91 : 1))
+    const velocity = oncoming ? -0.56 : 0.44
+    const outside = rnd(this.targets.length + this.goal) > 0.5
+    const free = (pos: number) => {
+      const meet = (pos - this.distance) / (speed - velocity)
+      const width = roadWidth(this.track.mode, this.distance + meet * speed)
+      return this.targets.every(e => {
+        if (e.done) return true
+        if (e.velocity * sign > 0) return Math.abs(e.d - pos) > 1.12
+        const other = (e.d - this.distance) / (speed - e.velocity)
+        const separation = width < 212 ? (this.mode === 'moto' ? 0.66 : 1.05) : 0.42
+        return Math.abs(meet - other) >= separation
+      })
+    }
+    const pos = [0, 0.73, 1.41, -0.82, 2.23, 3.16, 4.12].map(n => d + n).find(free)
+    if (pos === undefined) return
+    this.add(pos, sign * trafficLane(this.track.mode, pos, outside), 0, velocity)
+    this.targets[this.targets.length - 1].outside = outside
   }
   private spawnIn = 1.45
   add(d: number, x: number, h: number, velocity = 0) {
@@ -265,6 +293,12 @@ export class Course {
   step(dt: number, down: (...k: string[]) => boolean) {
     this.time += dt
     this.hit -= dt
+    if (this.wrecked) {
+      this.wreckTime += dt
+      this.speed *= Math.exp(-dt * 7)
+      this.vx = 0
+      return this.wreckTime >= (this.mode === 'moto' ? 1.52 : 1.25) ? 'fail' : ''
+    }
     this.notice -= dt
     const dir = +down('d', 'arrowright') - +down('a', 'arrowleft'),
       up = +down('w', 'arrowup') - +down('s', 'arrowdown')
@@ -288,15 +322,28 @@ export class Course {
     if (this.road) {
       this.spawnIn -= dt
       if (this.spawnIn <= 0 && this.distance < this.goal - 5) {
-        this.spawn(this.distance + 10.8, this.targets.length % 2 === 0)
-        this.spawnIn = 1.03 + rnd(this.targets.length + this.goal) * 0.58
+        this.spawn(this.distance + (this.oncoming ? 10.8 : 8.5), this.oncoming)
+        this.oncoming = !this.oncoming
+        this.spawnIn = 0.86 + rnd(this.time + this.goal) * 0.48
       }
       for (const e of this.targets)
         if (!e.done) {
           e.d += e.velocity * dt
-          if (!e.passed && e.d - this.distance < 0.38) {
+          if (e.outside !== undefined)
+            e.x = Math.sign(e.velocity) * trafficLane(this.track.mode, e.d, e.outside)
+          const gap = e.d - this.distance
+          if (e.velocity < 0 && this.x < -0.04 && e.warnAt === undefined && gap > 0 && gap < 2.45) {
+            e.warnAt = this.time
+            if (this.time >= this.nextHorn) {
+              fx('warningHorn', (e.x - this.x) * 0.7)
+              this.nextHorn = this.time + 0.85
+            }
+          }
+          const relative = this.speed - e.velocity
+          if (!e.passed && relative > 0 && gap < 0.24 * relative &&
+              Math.abs(e.x - this.x) > (bike ? 0.31 : 0.52)) {
             e.passed = true
-            fx(e.velocity < 0 ? 'pass' : 'overtake', (e.x - this.x) * 0.55)
+            fx(e.velocity < 0 ? 'pass' : 'overtake', (e.x - this.x) * 0.68, relative)
           }
         }
     }
@@ -311,10 +358,11 @@ export class Course {
     this.planeX +=
       ((this.targets.find((e) => this.time < 17 + 20 * e.id)?.x ?? 0) - this.planeX) * dt * 2.5
     this.vx += (dir * 1.47 - this.vx) * dt * 7.4
+    const edge = this.road ? (roadWidth(this.track.mode, this.distance) - (bike ? 23 : 50)) / 185 : 1.13
     this.x = limit(
       this.x + dt * (this.vx - this.bend * this.speed * (this.road ? 0.28 : 0.14)),
-      -1.13,
-      1.13,
+      -edge,
+      edge,
     )
     if (this.air) {
       this.vh += (up * 0.68 - this.vh) * dt * 6
@@ -324,18 +372,19 @@ export class Course {
       if (e.done || (this.mode === 'lancha' && this.time < 15 + 20 * e.id)) continue
       const dz = e.d - this.distance,
         hit =
-          Math.abs(this.x - e.x) < (bike ? 0.275 : this.road ? 0.52 : this.air ? 0.49 : 0.39) &&
+          Math.abs(this.x - e.x) < (bike ? 0.31 : this.road ? 0.52 : this.air ? 0.49 : 0.39) &&
           (!this.air || Math.abs(this.h - e.h) < 0.29)
       if (dz < 0.14 && (!this.road || dz > -0.09) && hit) {
         e.done = true
         if (this.road) {
-          if (this.hit <= 0) {
-            this.damage++
-            this.hit = 1.16
-            this.notice = 1.2
-            this.msg = '¡Impacto!   ' + (4 - this.damage) + ' de resistencia'
-            fx('crash')
-          }
+          // El coche golpeado ya quedó marcado. Cada vehículo distinto cuenta una vez.
+          this.damage++
+          this.hit = 1.16
+          this.notice = 1.2
+          this.impactSide = e.x < this.x ? -1 : 1
+          this.msg = 'Impactos   ' + this.damage + ' / 3'
+          fx(bike ? 'bikeCrash' : 'crash', this.impactSide * 0.24, this.damage)
+          if (this.wrecked) return ''
         } else {
           this.score++
           if (this.air) {
@@ -356,7 +405,6 @@ export class Course {
         }
       }
     }
-    if (this.damage >= 4) return 'fail'
     if (this.air && this.distance > this.goal - 1.5 && this.score < this.needs) {
       // Extender la aproximación si se perdió un aro.
       this.add(this.goal + 3, Math.sin(this.goal) * 0.74, 0.32)
@@ -431,7 +479,7 @@ export class Course {
     } else
       highway(
         c,
-        this.destination ?? this.mode,
+        this.track.mode,
         d,
         t,
         center,
@@ -589,19 +637,21 @@ export class Course {
                 [28, 'ISLA MANGLE'],
                 [43, 'KEY LENTO'],
               ]) as [number, string][]) {
-        const dz = at - d
+        const dz = at * roadScale - d
         if (dz < -0.17 || dz > 19) continue
         const q = scale(dz)
         local(c, center(q), py(q), q)
         c.globalAlpha = limit((19 - dz) / 10)
-        for (const side of [-1, 1]) b(side * 265 - 4, -226, 9, 228, '#9297ad')
-        b(-270, -223, 540, 12, '#768898')
+        const span = roadWidth(this.track.mode, at * roadScale) + 24
+        for (const side of [-1, 1]) b(side * span - 4, -226, 9, 228, '#9297ad')
+        b(-span - 5, -223, span * 2 + 10, 12, '#768898')
         b(-151, -258, 302, 68, ice)
         b(-147, -254, 294, 60, '#14645f')
         label(title + '  ↑', 0, -214, 26, ice, true, 'Title')
         c.restore()
       }
-      if (this.mode === 'moto') {
+      if (this.mode === 'moto' && this.wrecked) fall(c, player, this.wreckTime, this.impactSide)
+      else if (this.mode === 'moto') {
         const lean = limit(this.vx * 0.093 + a * 0.045, -0.18, 0.18)
         const posture = lean < -0.065 ? 'leanLeft' : lean > 0.065 ? 'leanRight' : 'moto'
         // A la profundidad del jugador los autos miden 63 px de alto.
@@ -611,28 +661,11 @@ export class Course {
         this.cargo?.(c)
         if (this.speed < 0.7) glow(0, -24, 15, '#ff3311c0')
         c.restore()
-      } else if (this.mode === 'ganado') {
-        const y = 304 + Math.sin(t * 24)
-        truck(c, player, y, 1.12, '#326978', true, this.hit > 0 || this.speed < 0.83)
-        local(c, player, y, 1.12)
-        for (let i = 0; i < 15; i++)
-          b(-35 + rnd(i) * 61, -24 + rnd(i + 9) * 5, 2 + rnd(i + 3) * 5, 2, '#924a36')
-        for (let i = 0; i < 8; i++) {
-          const u = (i / 8 + t * 1.1) % 1
-          c.globalAlpha = 0.43 * (1 - u)
-          b(-31 - u * 15 + Math.sin(i * 4) * u * 12, -10 + u * 30, 5 + u * 15, 4 + u * 9, '#9e9894')
-        }
-        c.restore()
-      } else
-        truck(
-          c,
-          player,
-          304 + Math.sin(t * 24),
-          1.12,
-          '#296269',
-          true,
-          this.hit > 0 || this.speed < 0.83,
-        )
+      } else {
+        const y = 304 + (this.wrecked ? 0 : Math.sin(t * 24))
+        rearGanado(c, player, y, 1.12, t, this.hit > 0 || this.speed < 0.83, this.damage, !this.wrecked)
+        if (this.hit > 0.39) fragments(c, player, 1.16 - this.hit, this.impactSide)
+      }
       if (this.mode === 'casa') {
         b(0, 0, 640, 360, '#4974ab15')
         for (let i = 0; i < 148; i++) {
@@ -642,12 +675,13 @@ export class Course {
         }
       }
     } else if (air) {
-      plane(c, player, 220 - this.h * 127, 0.69, 0.24 * this.vx, t)
+      plane(c, player, 220 - this.h * 127, 0.69, 0.24 * this.vx, t, false, this.vh / 0.68)
       if (last && storm > 0.36) rain(c, t, limit((storm - 0.36) * 1.4) * 0.87)
     } else boat(c, player, 298, t, 0.043 * this.vx)
     c.restore()
     if (this.hit > 0.89) b(0, 0, 640, 360, '#ff514841')
-    vitals(this.mode === 'moto' || this.mode === 'ganado' ? 100 - this.damage * 25 : 100)
+    if (this.wrecked) return
+    vitals(road ? 100 * (1 - this.damage / 3) : 100)
     objective(c, this.destination ? errands[this.destination].title : routes[this.mode][0])
     if (!road) {
       const next = this.next

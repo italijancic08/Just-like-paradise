@@ -381,8 +381,11 @@ export function diner(c: C, s: number) {
   } else if (s < 9.52) {
     focus(c, 305, 180, 1 + 0.13 * ease((s - 2.6) / 1.35))
     gradient(0, 360, ['#573048', '#ce7863', '#622f4c'])
-    avenue(198, t)
-    b(0, 0, 640, 220, '#68244242')
+    avenue(395, t)
+    b(0, 0, 640, 235, '#68244242')
+    b(0, 235, 640, 125, '#513343')
+    b(0, 232, 640, 7, '#bb795b')
+    p('#fff1cc24', 442, 0, 482, 0, 375, 232, 341, 232)
     for (const x of [22, 327, 572]) {
       b(x, 0, 14, 235, ink)
       b(x + 3, 0, 4, 235, '#a66051')
@@ -397,7 +400,8 @@ export function diner(c: C, s: number) {
   } else if (s < CAFE_CUT) {
     focus(c, 344, 151, 1.18 + 0.19 * ease((s - 9.52) / 2.48))
     avenue(434, t)
-    b(0, 0, 640, 360, '#fcbc721c')
+    b(0, 0, 640, 249, '#fcbc721c')
+    b(0, 256, 640, 104, '#553348')
     p('#fff4df33', 315, 40, 356, 40, 232, 285, 191, 285)
     b(179, 0, 14, 340, ink)
     b(0, 249, 640, 12, ink)
@@ -526,6 +530,8 @@ function reverseCounter(c: C, t: number, fill: number) {
   b(450, 176, 90, 9, ink)
   b(467, 37, 56, 20, '#356358')
   label('SALIDA', 495, 52, 11, paper, true)
+  actor('alex', 31, 241, 'idle', 3, t * 3, 1.36)
+  actor('jen', 192, 249, 'talk', 3, t * 4, 1.43)
   actor('client', 116, 269, 'idle', fill > 0.78 ? 3 : 0, t * 3, 1.75)
   actor('masked', 282, 343, 'aim', 0, 2, 3.58 + 0.26 * fill)
   b(0, 240, 640, 120, '#5a3444')
@@ -579,8 +585,8 @@ export function robbery(
       s < 0.83 ? 2.24 : 1.48 + 0.55 * ease((s - 0.83) / 1.22) + 0.55 * ease(fill) + 0.035 * push,
     )
   if (release) focus(c, 244, 228, 1 + 1.03 * (1 - ease(s / FREED)))
-  shop(t)
   const panic = paid || taking || release || aim
+  shop(t, panic, aim ? ease(fill / 0.38) : 1)
   actor(
     'clerk',
     211,
@@ -649,7 +655,25 @@ export function robbery(
   if (taking && s >= 0.81 && s < STRUGGLE) line(c, 'CLIENTE', '¡Eh! ¡Suéltalo!')
   if (release && s < FREED) line(c, 'LUCÍA', '¡Suéltame!')
 }
-export function custody(c: C, t: number, s: number, x: number, from: number) {
+function detainedInside(c: C, t: number, s: number) {
+  const enter = ease(s / 1.58), free = ease((s - 1.39) / 0.73)
+  c.save()
+  focus(c, 212, 221, 2.03 - 0.57 * Math.sin(Math.PI * s / 2.35))
+  shop(t, true)
+  actor('clerk', 211, 238, 'panic', 0, 5)
+  counter()
+  actor(free ? 'client' : 'struggleC', 243 + 63 * free, 287,
+    free ? 'walk' : 'grab', free ? 3 : 1, free ? free * 7 : t * 3)
+  actor(free ? 'masked' : 'struggleL', 217, 284, free ? 'cuffs' : 'trapped',
+    free ? 1 : 3, free ? 0 : t * 3)
+  actor('p38_0', 39 + 143 * enter, 251 + 38 * enter,
+    enter < 1 ? 'run' : 'aim', 3, enter * 14)
+  alarm(t)
+  c.restore()
+  line(c, 'POLICÍA', s < 1.4 ? '¡Policía! ¡Quietos!' : '¡Manos atrás!')
+}
+export function custody(c: C, t: number, s: number, x: number, from: number, inShop = false) {
+  if (inShop && s < 2.35) return detainedInside(c, t, s)
   if (s >= 7.8) return aftermath(c, t, s)
   const cam = round(max(0, min(WORLD - 640, x - 220))),
     px = x - cam,
@@ -734,7 +758,7 @@ export function custody(c: C, t: number, s: number, x: number, from: number) {
     for (let i = 0; i < 20; i++) b(i * 33, 0, 12, 340, '#22192a50')
     const u = ease((s - 2.37) / 0.72),
       release = ease((s - 3.24) / 0.87)
-    actor('masked', 343, 369, 'cuffs', 2, 1, 6.1)
+    actor(s < 3.05 ? 'masked' : 'gray', 343, 369, 'cuffs', 2, 1, 6.1)
     const dx = 332 * (1 - u + release)
     for (const d of [-1, 1]) {
       c.save()
@@ -761,7 +785,20 @@ export function custody(c: C, t: number, s: number, x: number, from: number) {
     b(0, 0, 640, 360, '#27173683')
     lateral(c, 416, 296, 1.25, true, t)
     actor('p38_0', 104 + 143 * a, 318, 'walk', 3, a * 13, 2.35)
-    actor('escort', 186 + 143 * a, 319, 'cuffs', 3, a * 13, 2.35)
+    // Conservar la marcha esposada y reemplazar la cabeza con la variante sin gafas.
+    const lx = 186 + 143 * a
+    c.save()
+    c.beginPath()
+    c.rect(0, 211, 640, 149)
+    c.clip()
+    actor('escort', lx, 319, 'cuffs', 3, a * 13, 2.35)
+    c.restore()
+    c.save()
+    c.beginPath()
+    c.rect(0, 0, 640, 211)
+    c.clip()
+    actor('gray', lx, 319, 'cuffs', 3, a * 13, 2.35)
+    c.restore()
     glow(410, 164, 239, sin(t * 15) > 0 ? '#4579ff6c' : '#fb324f61')
   }
   c.restore()

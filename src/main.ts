@@ -1,8 +1,15 @@
+import * as saves from './partidas'
+import * as ui from './menu'
+import type { Choice } from './menu'
+import { menuMusic, syncMenuMusic } from './musicaMenu'
+import { cover, titles, type Chapter } from './portadas'
 import {
   Scratch,
   names as scratchNames,
   progress as scratchProgress,
   paint,
+  paintIndex,
+  refreshSave as refreshScratch,
   type Point as ScratchPoint,
 } from './scratch/mision'
 import { itemChange, clearChanges, drawChanges, tickChanges } from './objetos'
@@ -10,12 +17,14 @@ import { struggleStep, struggleLimit } from './forcejeo'
 import { prologueMix, silence } from './sonidoPrologo'
 import {
   LabFees,
+  refreshSave as refreshLab,
   names as labNames,
   progress as labProgress,
   type Checkpoint as LabPoint,
 } from './lab/mision'
 import {
   Gear,
+  refreshSave as refreshGear,
   balance as gearBalance,
   names as gearNames,
   progress as gearProgress,
@@ -29,7 +38,7 @@ import Phaser from 'phaser'
 import './style.css'
 import * as opening from './apertura'
 import * as art from './arte'
-import { ambience, fx, wake, mute, muted } from './audio'
+import { ambience, fx, wake, mute, muted, musicMuted, toggleMusic } from './audio'
 import interview from './art/entrevista.json'
 import {
   GROUND,
@@ -97,12 +106,12 @@ type Save = {
   done: boolean
   roof?: number
   arrestAt?: number
+  inShop?: boolean
 }
-const storage = 'paradise.prologo.1'
 const initial = (): Save => ({ checkpoint: 'opening', friend: false, cash: false, done: false })
 function read(): Save | null {
   try {
-    let s = JSON.parse(localStorage.getItem(storage) || 'null')
+    let s = JSON.parse(saves.checkpoint('prologo') || 'null')
     return s &&
       [
         'opening',
@@ -130,8 +139,7 @@ function read(): Save | null {
 }
 let save = read(),
   progress = initial(),
-  sandbox = false,
-  canSave = true
+  sandbox = false
 let phase: Phase = 'menu',
   paused = false,
   clock = 0,
@@ -160,9 +168,7 @@ let step = 0,
   grace = 0,
   landing = 0,
   fail = 0,
-  startInAlley = false,
-  menuIndex = 0,
-  choices: HTMLButtonElement[] = []
+  startInAlley = false
 let scratch: Scratch
 let lab: LabFees
 let gear: Gear
@@ -190,11 +196,7 @@ function record(p: Phase) {
   if (sandbox) return
   progress.checkpoint = p
   save = { ...progress }
-  try {
-    localStorage.setItem(storage, JSON.stringify(save))
-  } catch {
-    canSave = false
-  }
+  saves.write('prologo', JSON.stringify(save))
 }
 let hideTimer = 0
 function revealCinemaControls() {
@@ -241,6 +243,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   if (phase === 'opening') opening.stop()
   if (phase === 'fishing' && p !== 'fishing') fishing.stop()
   $('game').classList.toggle('cinema', p === 'opening')
+  menuMusic(p === 'menu' ? 'inicio' : null)
   phase = p
   time = 0
   step = 0
@@ -257,7 +260,10 @@ function goto(p: Phase, fromCheckpoint = false) {
   show('hud', false)
   show('touch', false)
   show('skip', false)
-  if (p === 'street') delete progress.arrestAt
+  if (p === 'street' || p === 'shop') {
+    delete progress.arrestAt
+    delete progress.inShop
+  }
   if (p === 'shop') {
     progress.cash = false
     delete progress.roof
@@ -369,6 +375,10 @@ function goto(p: Phase, fromCheckpoint = false) {
       jump = jumpBuffer = fail = pressure = grace = landing = 0
       break
     case 'arrest':
+      if (progress.inShop) {
+        record('arrest')
+        break
+      }
       if (progress.arrestAt !== undefined) {
         x = clamp(progress.arrestAt, 50, END)
         copX = x - 26
@@ -383,13 +393,8 @@ function goto(p: Phase, fromCheckpoint = false) {
     case 'end':
       progress.done = true
       record('end')
-      if (!sandbox) {
-        const saved = fishing.saved()
-        blendTo(() => fishAt(saved > 0 && saved < fishing.chapters.length - 1 ? saved : 0))
-      } else {
-        paused = true
-        finish()
-      }
+      // El enlace siempre arranca en el primer plano. Solo «Continuar» salta escenas.
+      blendTo(() => fishAt(0, sandbox, true))
       break
   }
 }
@@ -589,7 +594,7 @@ function update(dt: number) {
         'Día de pesca<br><em>completada</em>',
         sandbox ? 'FIN DE LA PRUEBA' : 'CAPÍTULO 01  /  LEÓNIDA',
         [
-          ['Seguir con Equípate', () => (sandbox ? gearAt(true, 'inicio') : chooseGear())],
+          ['Seguir con Equípate', () => gearAt(true, 'inicio')],
           ['Volver al menú', home],
           ['Repetir misión', () => fishAt(0, sandbox)],
         ],
@@ -715,7 +720,7 @@ function update(dt: number) {
     case 'trunk':
       for (const [at, key] of trunk.sounds) if (time >= at && time - dt < at) fx(key)
       if (time >= 4.22 && time - dt < 4.22) itemChange('Gafas de sol')
-      if (time >= trunk.pistolGrip && time - dt < trunk.pistolGrip) itemChange('Pistola')
+      if (time >= trunk.pistolGrip && time - dt < trunk.pistolGrip) itemChange('Nipper 380')
       if (time >= trunk.duration) skip()
       break
     case 'walkshop': {
@@ -801,10 +806,9 @@ function update(dt: number) {
         fx('scuff')
         goto('escape')
       } else if (elapsed >= struggleLimit) {
-        time = scenes.STRUGGLE
-        lastPush = -1
-        effort = fill = 0
-        fx('cut')
+        progress.inShop = true
+        fx('radio', -0.6)
+        goto('arrest')
       }
       break
     }
@@ -823,8 +827,16 @@ function update(dt: number) {
       runRoute(dt)
       break
     case 'arrest':
-      if (time >= scenes.SHOCK && time - dt < scenes.SHOCK) fx('shock')
-      if (time >= 1.74 && time - dt < 1.74) fx('land')
+      if (progress.inShop) {
+        if (time >= 0.36 && time - dt < 0.36) fx('bell', -0.7)
+        if (time >= 1.74 && time - dt < 1.74) {
+          fx('metal')
+          itemChange('Nipper 380', -1)
+        }
+      } else {
+        if (time >= scenes.SHOCK && time - dt < scenes.SHOCK) fx('shock')
+        if (time >= 1.74 && time - dt < 1.74) fx('land')
+      }
       if (time > 3.05 && time - dt <= 3.05) {
         fx('cuffs')
         if (progress.cash) itemChange('Fajo de billetes', -1)
@@ -901,7 +913,7 @@ function runRoute(dt: number) {
   if (startInAlley && time < scenes.RUN) {
     if (time >= scenes.DROP && time - dt < scenes.DROP) {
       fx('duct')
-      itemChange('Pistola', -1)
+      itemChange('Nipper 380', -1)
     }
     return
   }
@@ -1063,7 +1075,6 @@ function render() {
   if (phase === 'gear') gear.draw(ctx, fishing.mouse)
   if (phase === 'fishing') fishing.draw(ctx)
   if (phase === 'opening') opening.draw(ctx)
-  if (phase === 'menu') art.meeting(t)
   if (phase === 'end') {
     art.exterior(t, 1.01 + Math.sin(t * 0.16) * 0.01)
   }
@@ -1196,7 +1207,7 @@ function render() {
     art.routeMeter(x, copX, pressure)
   }
   if (phase === 'arrest') {
-    scenes.custody(ctx, t, s, x, copX)
+    scenes.custody(ctx, t, s, x, copX, progress.inShop)
     film()
     fade((s - scenes.ARREST_TIME + 0.83) / 0.83)
   }
@@ -1212,211 +1223,235 @@ function render() {
   }
   ctx.restore()
 }
-type Choice = [string, () => void]
-function select(i: number) {
-  menuIndex = (i + choices.length) % choices.length
-  choices.forEach((el, j) => el.classList.toggle('active', j === menuIndex))
-}
-function panel(title: string, tag: string, items: Choice[], compact = true) {
+function freeze() {
   paused = true
   held.clear()
   taps.clear()
   pendingAdvances = 0
-  show('menu')
-  show('tools')
-  show('pause', false)
-  show('touch', false)
-  show('skip', false)
-  $('front').classList.toggle('compact', compact)
-  $('front').querySelector('h1')!.innerHTML = title
-  $('front').querySelector('.intro')!.innerHTML = tag
-  $('options').replaceChildren()
-  choices = items.map(([txt, fn], i) => {
-    const b = document.createElement('button')
-    b.textContent = txt
-    b.onmouseenter = () => select(i)
-    b.onclick = () => {
-      wake()
-      fx('ui')
-      b.blur()
-      fn()
-    }
-    $('options').append(b)
-    return b
-  })
-  select(0)
+}
+function panel(title: string, tag: string, items: Choice[]) {
+  freeze()
+  ui.dialog({
+    title: title.replace(/<br>/g, ' ').replace(/<\/?em>/g, ''),
+    summary: tag, actions: items,
+  }, home)
 }
 function openAt(p: Phase, test: boolean = false, resume = false) {
   clearChanges()
   sandbox = test
   progress = resume && save ? { ...save } : initial()
   if (test && p === 'arrest') progress.arrestAt = END
-  progress.cash = ['street', 'arrest', 'return', 'end'].includes(p)
+  if (test && (p === 'money' || p === 'grab')) {
+    x = 212
+    y = 284
+    dir = 2
+  }
+  if (!resume) progress.cash = ['escape', 'street', 'arrest', 'return', 'end'].includes(p)
   paused = false
   show('menu', false)
   goto(p)
+  show('pause')
 }
-function fishAt(n: number, test = false) {
+function fishAt(n: number, test = false, preserve = false) {
   openAt('fishing', test)
-  fishing.start(n, test)
-}
-function chooseFish() {
-  const n = fishing.saved()
-  if (n < 1 || n === fishing.chapters.length - 1) return fishAt(0)
-  panel('Día de <em>pesca</em>', 'CAPÍTULO 01  /  LOS CAYOS', [
-    ['Continuar   ·   ' + fishing.chapters[n], () => fishAt(n)],
-    [
-      'Reiniciar misión',
-      () =>
-        panel('Reiniciar', 'Se reemplazará el punto de control de Día de pesca.', [
-          ['Volver', chooseFish],
-          ['Empezar', () => fishAt(0)],
-        ]),
-    ],
-    ['Volver', home],
-  ])
-}
-function fishTests(second = false) {
-  const n = second ? 8 : 0
-  panel('Día de pesca', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
-    ...fishing.chapters.slice(n, n + 8).map((name, i): Choice => [name, () => fishAt(i + n, true)]),
-    [second ? 'Primera parte' : 'Segunda parte', () => fishTests(!second)],
-    ['Volver', home],
-  ])
+  fishing.start(n, test, preserve)
 }
 function gearAt(test = false, at?: keyof typeof gearNames) {
   openAt('gear', test)
   gear = new Gear(test, at)
 }
-function chooseGear() {
-  const at = gearProgress()
-  if (at === 'inicio') return gearAt()
-  if (at === 'fin') return gearAt(true, 'inicio')
-  panel('Equípate', 'MISIÓN 03   /   KEY LENTO', [
-    ['Continuar   ·   ' + gearNames[at], () => gearAt()],
-    ['Jugar desde el inicio sin guardar', () => gearAt(true, 'inicio')],
-    ['Volver', home],
-  ])
-}
-function gearTests() {
-  panel('Equípate', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
-    ...(['inicio', 'ruta', 'afuera', 'tienda', 'salida', 'pelea', 'llamada'] as const).map(
-      (at): Choice => [gearNames[at], () => gearAt(true, at)],
-    ),
-    ['Volver', home],
-  ])
-}
 function labAt(test = false, at?: LabPoint, cash = gearProgress() === 'fin' ? gearBalance() : 197) {
   openAt('lab', test)
   lab = new LabFees(test, cash, at)
-}
-function chooseLab() {
-  const at = labProgress()
-  if (!at || at === 'ruta') return labAt()
-  if (at === 'fin') return labAt(true, 'ruta')
-  panel('Lab Fees', 'MISIÓN 04   /   KEY LENTO', [
-    ['Continuar   ·   ' + labNames[at], () => labAt()],
-    ['Jugar desde el inicio sin guardar', () => labAt(true, 'ruta')],
-    ['Volver', home],
-  ])
-}
-function labTests() {
-  panel('Lab Fees', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
-    ...(['ruta', 'porche', 'tienda', 'sala', 'lab', 'moto', 'viaje', 'reja', 'caja'] as const).map(
-      (at): Choice => [labNames[at], () => labAt(true, at)],
-    ),
-    ['Volver', home],
-  ])
 }
 function scratchAt(test = false, at?: ScratchPoint) {
   openAt('scratch', test)
   scratch = new Scratch(test, at)
 }
-function chooseScratch() {
-  const at = scratchProgress()
-  if (!at || at === 'inicio') return scratchAt()
-  panel('Just a Scratch', at === 'fin' ? 'GANADO   /   ' + paint() : 'MISIÓN 05   /   KEY LENTO', [
-    ...(at !== 'fin' ? [['Continuar   ·   ' + scratchNames[at], () => scratchAt()] as Choice] : []),
-    ['Jugar desde el inicio sin guardar', () => scratchAt(true, 'inicio')],
-    ['Volver', home],
-  ])
+const prologueNames: Partial<Record<Phase, string>> = {
+  opening: 'Jason y Lucía', rositas: 'Rosita’s', intro: 'Hamlet', cell: 'Celda',
+  hall: 'Zona común', office: 'Entrevista', flash: 'Café y avenida', cafe: 'Rosita’s Cuban Cafe',
+  trunk: 'El maletero', walkshop: 'Camino a Payday Loan', arrival: 'Payday Loan',
+  shop: 'El atraco', money: 'El dinero', grab: 'Forcejeo', escape: 'La salida',
+  street: 'Persecución', arrest: 'Arresto y Tommy', return: 'Regreso a Hamlet',
 }
-function scratchTests() {
-  panel('Just a Scratch', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
-    ...(['inicio', 'ruta', 'patio', 'entrar', 'reparar', 'motor', 'pintura', 'salir'] as const).map(
-      (at): Choice => [scratchNames[at], () => scratchAt(true, at)],
-    ),
-    ['Volver', home],
-  ])
+function currentChapter(): Chapter {
+  return phase === 'fishing' || phase === 'lab' || phase === 'gear' || phase === 'scratch'
+    ? phase : 'prologo'
 }
+function checkpointLabel() {
+  switch (saves.active()) {
+    case 'scratch': return scratchNames[scratchProgress() ?? 'inicio']
+    case 'lab': return labNames[labProgress() ?? 'ruta']
+    case 'gear': return gearNames[gearProgress()]
+    case 'fishing': return fishing.chapters[Math.max(0, fishing.saved())]
+    default: return prologueNames[save?.checkpoint ?? 'opening'] ?? 'Hamlet'
+  }
+}
+function continueGame() {
+  switch (saves.active()) {
+    case 'scratch':
+      if (scratchProgress() === 'fin') {
+        ui.page({ title: 'Capítulo completado', summary: 'Ganado · ' + paint(), actions: [
+          ['Repetir Just a Scratch en pruebas', () => scratchAt(true, 'inicio')],
+          ['Cargar partida', () => slots(false)],
+          ['Volver', ui.closePage],
+        ] })
+        return
+      }
+      return scratchAt()
+    case 'lab': return labProgress() === 'fin' ? scratchAt() : labAt()
+    case 'gear': return gearProgress() === 'fin' ? labAt() : gearAt()
+    case 'fishing':
+      return fishing.saved() === fishing.chapters.length - 1
+        ? gearAt() : fishAt(Math.max(0, fishing.saved()))
+    default:
+      if (save?.done || save?.checkpoint === 'end') return fishAt(Math.max(0, fishing.saved()))
+      return openAt(save?.checkpoint ?? 'opening', false, !!save)
+  }
+}
+function confirmAction(title: string, summary: string, action: () => void, back = ui.closePage) {
+  ui.page({ title, summary, actions: [['Cancelar', back], ['Confirmar', action]], back })
+}
+function errorPage(back: () => void) {
+  ui.page({ title: 'Guardado no disponible', summary: 'Revisa el espacio y los permisos de almacenamiento del navegador.',
+    actions: [['Volver', back]], back })
+}
+function replaceGame(n?: number) {
+  const data = n === undefined ? undefined : saves.slot(n)
+  if ((n !== undefined && !data) || !saves.restore(data)) return errorPage(ui.closePage)
+  save = read()
+  fishing.refreshSave()
+  refreshGear()
+  refreshLab()
+  refreshScratch()
+  if (data) continueGame()
+  else openAt('opening')
+}
+function newGame() {
+  if (!saves.active()) return replaceGame()
+  confirmAction('Nuevo juego', 'Se reemplazará el autoguardado. Las partidas manuales se conservarán.', () => replaceGame())
+}
+function slots(writing: boolean, notice = '') {
+  const back = phase === 'menu' ? ui.closePage : gameSaves
+  const items = [1, 2, 3].map((n): Choice => {
+    const data = saves.slot(n)
+    const label = data ? data.name : 'Vacío'
+    const cancel = () => slots(writing)
+    const commit = () => {
+      if (!writing) return replaceGame(n)
+      const chapter = saves.active()
+      if (!chapter || !saves.store(n, titles[chapter] + ' · ' + checkpointLabel())) return errorPage(cancel)
+      slots(true, 'Partida guardada en el espacio ' + n + '.')
+    }
+    return [label, () => {
+      if (!data && writing) return commit()
+      confirmAction((writing ? 'Sobrescribir' : 'Cargar') + ' partida',
+        (writing ? 'Se reemplazará el espacio ' + n : 'Se reemplazará el autoguardado') + '. ' + label, commit, cancel)
+    }, '0' + n + (data ? '  ·  ' + data.date : ''), !writing && !data]
+  })
+  ui.page({ title: writing ? 'Guardar partida' : 'Cargar partida', actions: [...items, ['Volver', back]],
+    summary: notice || (writing ? 'Se guarda el último punto de control.' : 'Selecciona una partida manual.'), back })
+}
+function gameSaves() {
+  const id = saves.active()
+  const status = id ? titles[id] + ' · ' + checkpointLabel() : 'Sin partida guardada'
+  ui.page({ title: 'Juego',
+    summary: sandbox ? 'Las pruebas no modifican tus guardados.' : saves.temporary
+      ? 'El autoguardado solo está disponible durante esta sesión.' : 'Autoguardado · ' + status,
+    actions: [
+      ['Guardar partida', () => slots(true), '', sandbox || !id],
+      ['Cargar partida', () => slots(false)],
+      ['Volver', ui.closePage],
+    ] })
+}
+function tests() {
+  const ids = Object.keys(titles) as Chapter[]
+  ui.page({ title: 'Menú de pruebas', summary: 'Elige una misión. Tu partida se conserva.',
+    actions: [...ids.map((id, i): Choice => [titles[id], () => parts(id), '0' + (i + 1)]),
+      ['Volver', ui.closePage]] })
+}
+function parts(id: Chapter) {
+  function rows<T extends string>(names: Record<T, string>, start: (at: T) => void): Choice[] {
+    return (Object.keys(names) as T[]).filter(k => k !== 'fin').map(k => [names[k], () => start(k)])
+  }
+  let steps: Choice[]
+  switch (id) {
+    case 'fishing':
+      steps = fishing.chapters.slice(0, -1).map((name, i) => [name, () => fishAt(i, true)])
+      break
+    case 'gear': steps = rows(gearNames, at => gearAt(true, at)); break
+    case 'lab': steps = rows(labNames, at => labAt(true, at)); break
+    case 'scratch': steps = rows(scratchNames, at => scratchAt(true, at)); break
+    default:
+      steps = (Object.keys(prologueNames) as Phase[]).map(at => [prologueNames[at]!, () => openAt(at, true)])
+  }
+  steps.forEach((row, i) => { row[2] = i === 0 ? 'Inicio' : String(i + 1).padStart(2, '0') })
+  ui.page({ title: titles[id], summary: 'Pruebas · Elige un tramo',
+    actions: [...steps, ['Volver', tests]], back: tests })
+}
+function help() {
+  const detail = {
+    prologo: 'Sigue los objetivos de Lucía. En Payday Loan, mantén E para intimidar y suéltala antes de recoger el dinero. Pulsa E varias veces para liberarte.',
+    fishing: 'Recoge los tres paquetes en la lancha. En el campamento, busca cobertura, libera a Donnie y acompáñalo al muelle. En vuelo, atraviesa los aros.',
+    gear: 'Ve a la armería, habla con Andrew y compra la Moreland. Busca cobertura en el estacionamiento y vuelve a la moto.',
+    lab: 'Cobra el alquiler en Moonstone, revisa la trastienda y lleva la bolsa al depósito de Brian.',
+    scratch: 'Lleva la Ganado al taller. Habla con Joey, alinea la camioneta y elige cómo repararla y pintarla.',
+  }
+  ui.page({ title: 'Ayuda', summary: titles[currentChapter()],
+    info: detail[currentChapter()] + '\n\nReintentar vuelve al último punto de control. Reiniciar vuelve al comienzo de la misión.' +
+      (sandbox ? '\nEstás en una prueba. El progreso no se guarda.' : '\nEn Juego puedes guardar una copia del punto de control.'),
+    actions: [['Volver', ui.closePage]] })
+}
+function controls() {
+  const back = () => settings(3)
+  ui.page({ title: 'Controles', summary: 'Teclado y mouse', back,
+    info: [
+      'WASD o flechas   ·   Moverse      Mayús   ·   Correr',
+      'E   ·   Interactuar, comprar o avanzar el diálogo',
+      'Espacio   ·   Saltar, trepar o esquivar',
+      'Forcejeo   ·   Pulsar E o espacio repetidamente',
+      'Mouse   ·   Apuntar      Clic   ·   Disparar o golpear',
+      'Tienda   ·   Mantener E o clic derecho para apuntar',
+      'Q   ·   Cambiar arma o puños      R   ·   Recargar',
+      'Clic derecho   ·   Bloqueo o cámara lenta con arma',
+      'A / D   ·   Girar      W / S   ·   Velocidad o altura',
+      'P   ·   Pausa      Esc   ·   Omitir, pausar o volver',
+      'Apertura   ·   ← / → para desplazarse 10 segundos',
+      'F   ·   Pantalla completa      M   ·   Sonido general',
+    ].join('\n'), actions: [['Volver', back]] })
+}
+function settings(index = 0, notice = '') {
+  const full = !!document.fullscreenElement
+  ui.page({ title: 'Configuración', summary: notice, selected: index,
+    actions: [
+      ['Pantalla completa', fullscreen, full ? 'Activada' : 'Desactivada'],
+      ['Música', () => { toggleMusic(); syncMenuMusic(); settings(1) }, musicMuted ? 'Desactivada' : 'Activada'],
+      ['Sonido general', () => { toggleSound() }, muted ? 'Desactivado' : 'Activado'],
+      ['Controles', controls],
+      ['Volver', ui.closePage],
+    ] })
+}
+let landscape: Chapter = 'prologo', coverPaint = -1, menuTime = 0, nextFrame = 0
 function home() {
   goto('menu')
   sandbox = false
-  const items: Choice[] = []
-  if (save && !save.done) items.push(['Continuar', () => openAt(save!.checkpoint, false, true)])
-  items.push(
-    [
-      save ? 'Reiniciar prólogo' : 'Iniciar prólogo',
-      () => {
-        if (save && !save.done)
-          panel('Nueva partida', 'Se reemplazará el punto de control.', [
-            ['Volver', home],
-            ['Reiniciar', () => openAt('opening')],
-          ])
-        else openAt('opening')
-      },
-    ],
-    ['Día de pesca', chooseFish],
-    ['Equípate', chooseGear],
-    ['Lab Fees', chooseLab],
-    ['Just a Scratch', chooseScratch],
-    ['Controles', help],
-    [
-      'Menú de pruebas',
-      () =>
-        panel('Pruebas', 'SELECCIONA UNA SECUENCIA', [
-          ['Prólogo', tests],
-          ['Día de pesca', () => fishTests()],
-          ['Equípate', gearTests],
-          ['Lab Fees', labTests],
-          ['Just a Scratch', scratchTests],
-          ['Volver', home],
-        ]),
-    ],
-  )
-  panel(
-    'JUST LIKE<br><em>PARADISE</em>',
-    'VICE CITY <span>/</span> HAMLET <span>/</span> LOS CAYOS',
-    items,
-    false,
-  )
-}
-function tests() {
-  const jumps: [string, Phase][] = [
-    ['00   Jason y Lucía', 'opening'],
-    ['00B   Rosita’s', 'rositas'],
-    ['01   Hamlet', 'intro'],
-    ['02   Celda', 'cell'],
-    ['03   Zona común', 'hall'],
-    ['04   Entrevista', 'office'],
-    ['05   Café y avenida', 'flash'],
-    ['06   Payday Loan', 'arrival'],
-    ['07   Persecución', 'street'],
-    ['08   Arresto y Tommy', 'arrest'],
-  ]
-  panel('Escenas', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
-    ...jumps.map(([n, p]): Choice => [n, () => openAt(p, true)]),
-    ['Volver', home],
-  ])
-}
-function help() {
-  panel('Controles', 'TECLADO Y RATÓN', [['Volver', phase === 'menu' ? home : pauseGame]])
-  $('options').insertAdjacentHTML(
-    'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp;  Mayús · Correr<br>E · Interactuar, comprar o avanzar el diálogo<br>Espacio · Saltar, trepar o esquivar<br>Forcejeo · Pulsa E repetidamente<br>Ratón · Apuntar &nbsp;  Clic · Disparar o golpear<br>Tienda · Mantén E o clic derecho para apuntar<br>Q · Arma o puños &nbsp; R · Recargar &nbsp; Clic der. · Bloquear<br>Cámara lenta con arma · Clic derecho o X<br>Vehículos · A/D Girar &nbsp;  W/S Velocidad o altura<br>Esc · Omitir o pausar &nbsp;  P · Pausa<br>Inicio · ←/→ Avanzar o retroceder 10 s<br>M · Sonido &nbsp;  F · Pantalla completa</p>',
-  )
+  freeze()
+  const id = saves.active()
+  landscape = id ?? 'prologo'
+  coverPaint = paintIndex()
+  menuTime = 0
+  nextFrame = 1 / 30
+  cover(ctx, landscape, coverPaint, menuTime)
+  ui.showMenu([
+    ['Nuevo juego', newGame, '', false, 'new'],
+    ['Continuar', continueGame, '', !id, 'continue'],
+    ['Configuración', () => settings(), '', false, 'settings'],
+    ['Menú de pruebas', tests, '', false, 'tests'],
+  ], undefined, id ? 1 : 0)
 }
 function resume() {
+  menuMusic(null)
   if (phase === 'fishing') fishing.resume()
   held.clear()
   taps.clear()
@@ -1427,9 +1462,30 @@ function resume() {
   }
   show('menu', false)
   show('pause')
-  show('touch', !lines.length && !$('hud').hidden)
+}
+function retryCheckpoint() {
+  clearChanges()
+  resume()
+  if (phase === 'scratch') return scratch.retry()
+  if (phase === 'lab') return lab.retry()
+  if (phase === 'gear') return gear.retry()
+  if (phase === 'fishing') return fishing.retry()
+  const point: Partial<Record<Phase, Phase>> = {
+    money: 'shop', grab: 'shop', escape: 'shop', control: 'hall', officeDoor: 'hall', gate: 'cell',
+  }
+  goto(point[phase] ?? phase, true)
+}
+function restartMission() {
+  switch (phase) {
+    case 'scratch': return scratchAt(sandbox, 'inicio')
+    case 'lab': return labAt(sandbox, 'ruta')
+    case 'gear': return gearAt(sandbox, 'inicio')
+    case 'fishing': return fishAt(0, sandbox)
+    default: return openAt('opening', sandbox)
+  }
 }
 function pauseGame() {
+  if (paused || phase === 'menu') return
   silence()
   if (phase === 'scratch') scratch.pause()
   if (phase === 'lab') lab.pause()
@@ -1437,99 +1493,44 @@ function pauseGame() {
   if (phase === 'fishing') fishing.pause()
   $('game').classList.remove('hide-cinema-tools')
   if (phase === 'opening') opening.pause()
-  panel(
-    'Pausa',
-    sandbox
-      ? 'MODO DE PRUEBAS'
-      : phase === 'scratch'
-        ? 'JUST A SCRATCH   /   ' + scratch.name
-        : phase === 'lab'
-          ? 'LAB FEES   /   ' + lab.name
-          : phase === 'gear'
-            ? 'EQUÍPATE   /   ' + gear.name
-            : phase === 'fishing'
-              ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
-              : 'CAPÍTULO 01  /  PRÓLOGO',
-    [
-      ['Reanudar', resume],
-      ...(phase === 'opening'
-        ? [
-            [
-              'Ir a Hamlet',
-              () => {
-                resume()
-                skip()
-              },
-            ] as Choice,
-          ]
-        : []),
-      ['Controles', help],
-      [
-        'Reintentar tramo',
-        () => {
-          clearChanges()
-          if (phase === 'scratch') {
-            resume()
-            scratch.retry()
-            return
-          }
-          if (phase === 'lab') {
-            resume()
-            lab.retry()
-            return
-          }
-          if (phase === 'gear') {
-            resume()
-            gear.retry()
-            return
-          }
-          if (phase === 'fishing') {
-            resume()
-            fishing.retry()
-            return
-          }
-          let p: Phase = ['money', 'grab', 'escape'].includes(phase)
-            ? 'shop'
-            : phase === 'control' || phase === 'officeDoor'
-              ? 'hall'
-              : phase === 'gate'
-                ? 'cell'
-                : phase === 'arrest'
-                  ? 'street'
-                  : phase
-          resume()
-          goto(p, true)
-        },
-      ],
-      ['Menú principal', home],
+  freeze()
+  menuMusic('pausa')
+  const title = titles[currentChapter()]
+  ui.showMenu([
+    ['Reanudar', resume, '', false, 'play'],
+    ['Juego', gameSaves, '', false, 'game'],
+    ['Ayuda', help, '', false, 'help'],
+    ['Configuraciones', () => settings(), '', false, 'settings'],
+    ['Menú principal', home, '', false, 'home'],
+  ], {
+    title,
+    actions: [
+      ['Reintentar punto de control', retryCheckpoint],
+      ['Reiniciar misión', () => confirmAction('Reiniciar misión',
+        'Volverás al inicio de ' + title + (sandbox ? '. La partida guardada se conserva.' : '. El punto de control se reemplazará.'), restartMission)],
     ],
-  )
+    back: resume,
+  })
 }
-function finish() {
-  panel(
-    'Prólogo<br><em>completado</em>',
-    sandbox
-      ? 'FIN DE LA PRUEBA'
-      : canSave
-        ? 'PROGRESO GUARDADO  /  FIN DE LA SECUENCIA 01'
-        : 'FIN DE LA SECUENCIA 01  /  SOLO ESTA SESIÓN',
-    [
-      ['Día de pesca', chooseFish],
-      ['Volver al menú', home],
-      ['Repetir', () => openAt('opening', sandbox)],
-    ],
-  )
+function atSettings() {
+  return paused && $('heading').textContent === 'Configuración'
 }
 function toggleSound() {
   mute()
-  $('sound').textContent = muted ? '×' : '♫'
-  $('sound').blur()
+  syncMenuMusic()
+  if (atSettings()) settings(2)
 }
-function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen()
-  else document.documentElement.requestFullscreen?.().catch(() => {})
-  $('fs').blur()
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    if (atSettings()) settings(0, 'El navegador no permite activar la pantalla completa.')
+  }
 }
+document.addEventListener('fullscreenchange', () => {
+  if (atSettings()) settings(0)
+})
 function press(k: string) {
   if ($('loading').hidden === false) return
   wake()
@@ -1542,21 +1543,7 @@ function press(k: string) {
     return
   }
   if (paused) {
-    if (k === 'arrowdown' || k === 's') select(menuIndex + 1)
-    if (k === 'arrowup' || k === 'w') select(menuIndex - 1)
-    if (k === 'enter' || k === ' ') choices[menuIndex]?.click()
-    if (k === 'escape' || k === 'p') {
-      if (
-        phase !== 'menu' &&
-        phase !== 'end' &&
-        !(phase === 'gear' && gear.finished) &&
-        !(phase === 'lab' && lab.finished) &&
-        !(phase === 'scratch' && scratch.finished) &&
-        !(phase === 'fishing' && fishing.done())
-      )
-        resume()
-      else home()
-    }
+    ui.navigate(k)
     return
   }
   if (phase === 'opening' && (k === 'arrowright' || k === 'arrowleft')) {
@@ -1593,10 +1580,12 @@ function press(k: string) {
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   const k = e.key.toLowerCase()
+  if (paused && (k === 'enter' || k === ' ') &&
+      (e.target === $('back') || e.target === $('accept'))) return
   if (
     k.startsWith('arrow') ||
     [' ', 'enter', 'escape'].includes(k) ||
-    ((k === 'e' || k === 'backspace') && !paused)
+    k === 'e' || k === 'backspace'
   )
     e.preventDefault()
   if (!e.repeat) press(k)
@@ -1668,8 +1657,6 @@ window.addEventListener('pointercancel', () => {
   held.delete('mouse')
 })
 $('pause').onclick = pauseGame
-$('fs').onclick = fullscreen
-$('sound').onclick = toggleSound
 $('skip').onclick = skip
 $('dialog').onclick = () => {
   if (!paused && lines.length) pendingAdvances++
@@ -1708,7 +1695,14 @@ class Prologue extends Phaser.Scene {
       if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch')
         prologueMix(phase, time, dt, anim === 'aim', startInAlley)
       ambience(paused || document.hidden ? 'menu' : phase, time)
-      render()
+      // La pausa conserva el último fotograma completo, incluso al abrir submenús.
+      if (phase === 'menu' && !document.hidden) {
+        menuTime += dt
+        if (menuTime >= nextFrame) {
+          cover(ctx, landscape, coverPaint, menuTime)
+          nextFrame = (Math.floor(menuTime * 30) + 1) / 30
+        }
+      } else if (!paused) render()
       this.buffer.refresh()
       this.retryFrame = false
     } catch (error) {
@@ -1749,7 +1743,7 @@ class Prologue extends Phaser.Scene {
       const detail = document.createElement('p')
       detail.className = 'help'
       detail.textContent = String(error).slice(0, 160)
-      $('options').append(detail)
+      $('info').append(detail)
     } finally {
       taps.clear()
     }

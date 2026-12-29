@@ -1,4 +1,4 @@
-import { fx, muted } from './audio'
+import { fx, muted, musicMuted } from './audio'
 import { pistolGrip } from './maletero'
 
 const base =
@@ -25,7 +25,7 @@ type Track = typeof tracks.song
 function mix(track: Track, level: number, dt: number) {
   const a = track.audio
   if (a.error) return
-  a.muted = muted
+  a.muted = muted || (musicMuted && (track === tracks.song || track === tracks.score))
   if (level && !track.on) {
     track.on = true
     a.currentTime = track.offset

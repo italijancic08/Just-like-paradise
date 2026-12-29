@@ -1,12 +1,24 @@
 # Just Like Paradise · Capítulo 01
 
-## Día de pesca · Los Cayos
+## Menús y partidas
 
 Para jugar en Windows, extrae el ZIP completo y abre **JUGAR.html** en Chrome o Edge. Mantén la carpeta **public** junto al HTML para conservar el audio. También puedes abrir el proyecto en Visual Studio Code y usar los comandos de la sección Desarrollo.
 
 Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche requiere el proyecto que incluye Día de pesca.
 
-Elige **Día de pesca** en el menú principal. Para probar escenas sin cambiar tu progreso, entra en **Menú de pruebas → Día de pesca**.
+**Nuevo juego** comienza en el prólogo. Si ya existe una campaña, confirma antes de reemplazar el autoguardado. **Continuar** recupera el punto de control de la misión en curso. El menú de inicio muestra un paisaje animado de la misión guardada. Si todavía no hay partida, se ve la prisión de Hamlet.
+
+En el inicio suena Section Plays (`public/musica/menu-inicio.mp3`). Al pausar, KianChopper (`public/musica/menu-pausa.mp3`) incluye el efecto de apertura una sola vez por pausa. Si el navegador bloquea el audio al cargar, pulsa una flecha o haz clic en el fondo para habilitarlo. Las dos pistas respetan **Música** y **Sonido general**.
+
+- Pulsa **P** para pausar incluso durante una cinemática. Usa las flechas o WASD para moverte entre las columnas y **Enter** para elegir. **Esc** vuelve un nivel o reanuda si estás en la pantalla de pausa. También puedes usar el mouse o tocar los botones.
+- En **Juego** puedes guardar el último punto de control en tres espacios manuales o cargar una partida. Estos espacios sobreviven al iniciar un juego nuevo. Se guardan en el navegador junto al autoguardado.
+- A la derecha de la pausa puedes **Reintentar punto de control** o **Reiniciar misión**. Reiniciar requiere confirmación.
+- **Configuración** agrupa pantalla completa, música, sonido general y la guía de controles. Desactivar la música conserva los efectos y el ambiente.
+- **Menú de pruebas** permite elegir la misión y el tramo sin cambiar el autoguardado. El primer tramo de cada lista empieza al inicio de la misión.
+
+## Día de pesca · Los Cayos
+
+Para probar escenas sin cambiar tu progreso, entra en **Menú de pruebas → Día de pesca**.
 
 | Sección | Secuencia | Qué revisar |
 | --- | --- | --- |
@@ -22,6 +34,7 @@ Elige **Día de pesca** en el menú principal. Para probar escenas sin cambiar t
 ### Controles del nivel
 
 - **A y D** cambian de dirección. **W y S** controlan la velocidad en la camioneta y la lancha o la altura durante el vuelo. También funcionan las flechas.
+- En moto, el primer choque es fatal. La camioneta permite seguir tras dos golpes y queda fuera de servicio con el tercero. En contramano, presta atención a la bocina y las luces altas.
 - En combate, usa **WASD** para moverte, **Mayús** para correr, el mouse para apuntar, clic izquierdo para disparar y **R** para recargar. Cuando desaparezcan los enemigos, acércate a Donnie y pulsa **E**. Al llegar al muelle, espera a Donnie y usa **E** para subir.
 - **E** avanza un plano, **Esc** omite la secuencia, **P** pausa, **M** silencia y **F** alterna la pantalla completa. Las llamadas avanzan solas.
 - El guardado de la misión usa la clave local paradise.pesca.v1. Conserva el navegador y la ubicación del proyecto para facilitar el acceso a los avances anteriores.
@@ -41,7 +54,7 @@ Elige **Día de pesca** en el menú principal. Para probar escenas sin cambiar t
 
 ## Prólogo
 
-Para jugar desde el comienzo elige **Iniciar prólogo**. La partida nueva empieza dos años antes de Hamlet, cuando Jason y Lucía se conocen. La apertura enlaza con la presentación de la prisión y el prólogo jugable.
+Para jugar desde el comienzo elige **Nuevo juego**. La partida nueva empieza dos años antes de Hamlet, cuando Jason y Lucía se conocen. La apertura enlaza con la presentación de la prisión y el prólogo jugable.
 
 ## Apertura en pixel art
 
@@ -79,8 +92,8 @@ En pantallas táctiles usa la orientación horizontal. Toca el cuadro de diálog
 - **Hamlet**. Ve a la izquierda si quieres hablar con la reclusa. A la derecha, llama a Wilson y síguelo. Acércate al puesto de control. Cuando autoricen el paso, sigue a Wilson hasta la puerta de orientación y pulsa E. Puedes omitir los planos de llegada, la cerradura, el control y la entrada a la oficina con Esc.
 - **Entrevista**. Los diálogos con Stefanie avanzan solos. Puedes adelantarlos con E.
 - **Café y avenida**. Tras la escena del café, sal del café con E, recorre la acera y entra en Payday Loan con E.
-- **Payday Loan**. Acércate al empleado, llena el medidor de intimidación, suelta E, espera a que el cajero deje el dinero y vuelve a pulsarla delante de los billetes. Para soltarte, pulsa E o espacio unas tres veces por segundo hasta llenar la barra. Tienes 10 segundos por intento. Si se acaba el tiempo, solo se repite el forcejeo. Sal por la derecha.
-- **Persecución**. Avanza a la derecha. Usa Espacio para trepar, pasar los obstáculos y bajar por la escalera de emergencia. En los tres huecos espera el aviso de salto y mantén la dirección hasta aterrizar. La barra roja indica la cercanía del agente. Si te alcanza o llegás a la avenida, el agente usa el táser y comienza la detención. Al terminar puedes iniciar Día de pesca.
+- **Payday Loan**. Acércate al empleado, llena el medidor de intimidación, suelta E, espera a que el cajero deje el dinero y vuelve a pulsarla delante de los billetes. Para soltarte, pulsa E o espacio unas tres veces por segundo hasta llenar la barra. Tienes 10 segundos. Si te sueltas, huye por la derecha. Si se acaba el tiempo, te detienen dentro del local.
+- **Persecución**. Avanza a la derecha. Usa Espacio para trepar, pasar los obstáculos y bajar por la escalera de emergencia. En los tres huecos espera el aviso de salto y mantén la dirección hasta aterrizar. La barra roja indica la cercanía del agente. Si te alcanza o llegás a la avenida, el agente usa el táser y comienza la detención. Tras la entrevista, Día de pesca comienza automáticamente desde el primer plano.
 
 El progreso se guarda por escena en localStorage bajo la clave paradise.prologo.1. Las caídas te devuelven a un punto seguro de la misma persecución. Continuar recupera la escena de detención si ya te alcanzaron. La apertura se reanuda desde el principio de la escena. Mover el HTML, cambiar de navegador o bloquear el almacenamiento puede dejar el guardado fuera de alcance.
 

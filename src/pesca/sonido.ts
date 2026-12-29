@@ -1,5 +1,4 @@
 import { type Place, atmosphere, fx, motor } from '../audio'
-import { zone } from './cayos'
 import type { Course } from './recorrido'
 import type { Camp } from './campamento'
 function environment(part: string, id: string): Place {
@@ -42,15 +41,11 @@ export function soundscape(
   const beat = (period: number) => Math.floor(s / period) > Math.floor((s - dt) / period)
   if (course) {
     if (course.road) {
-      const place = zone(part, course.distance)
-      atmosphere(
-        place.woods ? 'forest' : place.bridge ? 'bridge' : place.marina ? 'dock' : 'street',
-        t,
-      )
-      if (part === 'casa' && beat(0.42)) fx('drizzle', Math.sin(t * 3) * 0.4)
-      if ((place.bridge || place.marina) && beat(1.49)) fx('surf', -0.55)
-      if (place.street && beat(6.31)) fx('horn', Math.cos(t))
-      if (place.bridge && beat(0.94)) fx('plank')
+      const place = course.roadPlace
+      atmosphere(place, t)
+      if (part === 'casa' && beat(0.74)) fx('drizzle', Math.sin(t * 3) * 0.4)
+      if ((place === 'bridge' || place === 'dock') && beat(2.8)) fx('surf', -0.55)
+      if (place === 'bridge' && beat(0.94)) fx('plank')
     } else if (course.air) {
       atmosphere(part === 'vuelo' && course.final < 0.71 ? 'storm' : 'flight', t)
       if (part === 'despegue' && s < 4 && beat(0.75)) fx('enemy', -0.56)

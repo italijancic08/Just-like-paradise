@@ -13,18 +13,10 @@ import {
   line,
   rnd,
   weather,
-  truck,
 } from '../pesca/taller'
 
-export const colors = [
-  { name: 'Verde mar', body: '#268f87', light: '#9beac6', trim: '#64c7ab', dark: '#17435a' },
-  { name: 'Rojo cereza', body: '#b12e43', light: '#ff9a72', trim: '#ed5348', dark: '#571f34' },
-  { name: 'Azul bahía', body: '#2561ab', light: '#80d9ff', trim: '#398ed8', dark: '#192e60' },
-  { name: 'Amarillo sol', body: '#ea8d25', light: '#fff59b', trim: '#ffcd42', dark: '#904128' },
-  { name: 'Blanco perla', body: '#c7d6db', light: '#ffffec', trim: '#ebeddd', dark: '#60778e' },
-  { name: 'Negro grafito', body: '#272940', light: '#8890ab', trim: '#444b64', dark: '#101324' },
-]
-const old = { body: '#326978', trim: '#598d92', light: '#9dbabe', dark: '#233b51' }
+export { colors } from '../pesca/camioneta'
+import { colors, rearGanado, proportions } from '../pesca/camioneta'
 export function ganado(
   c: C,
   x: number,
@@ -37,52 +29,7 @@ export function ganado(
   door = 0,
   exit = 0,
 ) {
-  pickupSide(
-    c,
-    x,
-    y,
-    z,
-    t,
-    true,
-    door,
-    exit,
-    0,
-    move,
-    driver ? 'idle' : 'empty',
-    colors[color] ?? old,
-  )
-  local(c, x, y, z)
-  if (color < 0) {
-    for (const [cx, cy, w] of [
-      [-84, -61, 45],
-      [-55, -35, 24],
-      [86, -66, 26],
-      [117, -46, 13],
-      [17, -123, 12],
-      ...(door === 0 ? [[15, -42, 32]] : []),
-    ]) {
-      for (let i = 0; i < w; i++) {
-        const dx = Math.floor(rnd(i + cx) * w - w / 2),
-          dy = Math.floor(rnd(i + cy) * 10 - 5)
-        b(
-          cx + dx,
-          cy + dy,
-          2 + rnd(i) * 5,
-          2,
-          i % 3 === 0 ? '#bb6741' : i % 3 === 1 ? '#7e483a' : '#673f39',
-        )
-      }
-    }
-    for (let i = 0; i < 3; i++)
-      line(c, -114, -68 + i * 4, -62 + i * 6, -60 + i * 3, 1, i === 1 ? '#241d2a' : '#efd39f')
-    b(70, -80, 23, 3, '#352836')
-  } else {
-    b(-145, -58, 83, 2, colors[color].light)
-    b(-144, -55, 72, 1, colors[color].dark)
-    l('70', -62, -52, 11, ice, false, 'Title')
-    if (move) glow(135, -66, 34, '#ffffb370')
-  }
-  c.restore()
+  pickupSide(c, x, y, z, t, true, door, exit, 0, move, driver ? 'idle' : 'empty', colors[color])
 }
 
 export function smoke(c: C, x: number, y: number, t: number, k = 1) {
@@ -223,7 +170,7 @@ export function park(c: C, t: number, x: number, depth: number) {
     p('#ffed9688', 294, y + 9, 320, y, 346, y + 9, 340, y + 12, 320, y + 6, 300, y + 12)
   }
   const scale = 1.57 - depth * 0.66
-  truck(c, 320 + x * scale, 322 - 114 * depth, scale, old.body, true, depth > 0.85)
+  rearGanado(c, 320 + x * scale, 322 - 114 * depth, scale, t, depth > 0.85)
 }
 
 function toolWall(c: C, x: number, y: number) {
@@ -305,6 +252,7 @@ export function shop(c: C, t: number, lift = 0) {
 // El capó gira en la bisagra mientras Joey trabaja sobre el bloque.
 export function hood(c: C, x: number, y: number, z: number, amount: number) {
   local(c, x, y, z)
+  proportions(c)
   b(68, -84, 61, 6, ink)
   b(77, -89, 38, 7, '#818887')
   for (let i = 0; i < 4; i++) b(79 + i * 9, -90, 5, 6, '#363546')
@@ -372,7 +320,7 @@ export function engine(c: C, t: number) {
 }
 export function spray(c: C, t: number, color: number) {
   const u = ease((t - 0.35) / 2.7),
-    x = 230 + 346 * u
+    x = 210 + 388 * u
   ganado(c, 404, 269, 1.08, t)
   c.save()
   c.beginPath()

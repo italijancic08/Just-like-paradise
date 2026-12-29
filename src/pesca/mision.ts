@@ -1,7 +1,8 @@
+import * as saves from '../partidas'
 import { itemChange } from '../objetos'
 import { soundscape } from './sonido'
 import { box, label } from '../arte'
-import { muted, fx, motor, atmosphere, cutEffects } from '../audio'
+import { muted, musicMuted, fx, motor, atmosphere, cutEffects, ringtone, stopRing } from '../audio'
 import { type C, gold, ice, pink, tag, limit } from './taller'
 import { script, type Shot } from './guion'
 import { scene } from './cine'
@@ -45,12 +46,12 @@ export const chapters = [
   'A la mañana siguiente',
   'Completada',
 ]
-const memory = 'paradise.pesca.v1'
 let checkpoint = -1
-try {
-  const n = Number(localStorage.getItem(memory) ?? -1)
-  if (Number.isInteger(n) && n >= 0 && n < parts.length) checkpoint = n
-} catch {}
+export function refreshSave() {
+  const n = Number(saves.checkpoint('fishing') ?? -1)
+  checkpoint = Number.isInteger(n) && n >= 0 && n < parts.length ? n : -1
+}
+refreshSave()
 export const saved = () => checkpoint
 export let index = 0,
   frame = 0,
@@ -102,7 +103,7 @@ function rewind(a: HTMLAudioElement, offset = 0) {
 function play() {
   if (singing < 0 || !active) return
   const a = music[singing]
-  a.muted = muted
+  a.muted = muted || musicMuted
   if (a.error) return
   try {
     void a.play()?.catch(() => {})
@@ -119,7 +120,9 @@ export function pause() {
   music.forEach((a) => a.pause())
 }
 export function resume() {
+  if (active) return
   active = true
+  if (script[parts[index]]?.[frame]?.[4] === 'ring' && time < 2.95) ringtone(time)
   cursor()
   play()
 }
@@ -131,7 +134,9 @@ export function stop() {
     rewind(a)
   }
 }
-export function start(at = 0, sandbox = false) {
+let keepThrough = -1
+export function start(at = 0, sandbox = false, preserve = false) {
+  keepThrough = preserve ? checkpoint : -1
   stop()
   previous = undefined
   test = sandbox
@@ -157,11 +162,12 @@ function enter(n: number) {
   manualCut = false
   failed = false
   cursor()
-  if (!test) {
+  if (!test && n > keepThrough) {
     checkpoint = n
-    try {
-      localStorage.setItem(memory, String(n))
-    } catch {}
+    saves.write('fishing', String(n))
+  } else if (!test && n === 0 && checkpoint >= 0) {
+    // Al repetir el enlace del prólogo, conservar el tramo más avanzado.
+    saves.write('fishing', String(checkpoint))
   }
   const song = n === 0 ? 0 : n >= 3 && n <= 6 ? 1 : n === 13 ? 2 : -1
   if (song !== singing) {
@@ -209,7 +215,7 @@ export function step(
   if (!active) return
   for (const [i, a] of music.entries()) {
     if (a.paused && i !== singing) continue
-    a.muted = muted
+    a.muted = muted || musicMuted
     const aim = i !== singing ? 0 : failed ? 0.12 : i === 0 ? 0.47 : i === 1 ? 0.44 : 0.54
     a.volume = limit(aim, a.volume - dt * (i === 0 ? 0.19 : 0.59), a.volume + dt * 0.36)
     if (a.volume === 0 && aim === 0) a.pause()
@@ -240,6 +246,7 @@ export function step(
   soundscape(parts[index], shot?.[1] ?? '', time, elapsed, dt, course, camp)
   if (shot) {
     const id = shot[1]
+    if (shot[4] === 'ring' && time - dt < 2.95 && time >= 2.95) stopRing()
     if (
       id === 'llegadaBrian' &&
       time > 4.09 &&
@@ -260,7 +267,7 @@ export function step(
   const result = camp ? camp.step(dt, down, tap, mouse) : course?.step(dt, down)
   if (course)
     motor(
-      course.air ? 'aire' : course.road ? 'ruta' : 'agua',
+      course.wrecked ? '' : course.air ? 'aire' : course.road ? 'ruta' : 'agua',
       course.speed + Math.abs(course.vx) * 0.05,
     )
   if (result === 'done') enter(index + 1)

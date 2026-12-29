@@ -1,3 +1,4 @@
+import * as saves from '../partidas'
 import { actor, box as b, label as l, portrait, glow } from '../arte'
 import { fx, atmosphere, cutEffects, motor } from '../audio'
 import { type C, limit, ink, pink, ice, gold, mint } from '../pesca/taller'
@@ -23,11 +24,10 @@ export const names = {
   fin: 'Completada',
 }
 export type Point = keyof typeof names
-const storage = 'paradise.scratch.v1'
 type Save = { stage: Point; color: number }
 function read(): Save | undefined {
   try {
-    const data = JSON.parse(localStorage.getItem(storage) ?? 'null')
+    const data = JSON.parse(saves.checkpoint('scratch') ?? 'null')
     if (
       data &&
       Object.hasOwn(names, data.stage) &&
@@ -38,7 +38,9 @@ function read(): Save | undefined {
   } catch {}
 }
 let saved = read()
+export function refreshSave() { saved = read() }
 export const progress = () => saved?.stage
+export const paintIndex = () => saved && ['salir', 'fin'].includes(saved.stage) ? saved.color : -1
 export const paint = () => (saved?.stage === 'fin' ? colors[saved.color].name : undefined)
 const cuts = {
   inicio: [6.6, 'casa'],
@@ -226,7 +228,6 @@ export class Scratch {
       this.route = new Course('ganado', 'taller')
       this.route.speed = 0.78
     }
-    if (s === 'choque') fx('damage')
     if (s === 'patio') {
       h.place(347, 295)
       h.dir = 1
@@ -247,9 +248,7 @@ export class Scratch {
       this.save.stage = s as Point
       if (!this.test) {
         saved = { ...this.save }
-        try {
-          localStorage.setItem(storage, JSON.stringify(saved))
-        } catch {}
+        saves.write('scratch', JSON.stringify(saved))
       }
     }
   }
@@ -288,7 +287,7 @@ export class Scratch {
   private get near() {
     const h = this.hero
     const [x, y] =
-      this.stage === 'casa' ? [192, 288] : this.stage === 'patio' ? [148, 258] : [347, 293]
+      this.stage === 'casa' ? [158, 288] : this.stage === 'patio' ? [148, 258] : [347, 293]
     return Math.hypot(h.x - x, h.y - y) < 61
   }
   step(dt: number, down: Keys, tap: Keys, advance: boolean) {
@@ -309,9 +308,9 @@ export class Scratch {
     if (s === 'ruta') {
       const r = this.route!
       const result = r.step(dt, down)
-      atmosphere('street', this.clock)
-      motor('ruta', r.speed * 0.92)
-      if (cue(2) || cue(8.2) || cue(13.5)) fx('starter')
+      atmosphere(r.roadPlace, this.clock)
+      motor(r.wrecked ? '' : 'ruta', r.speed * 0.92)
+      if (!r.wrecked && (cue(2) || cue(8.2) || cue(13.5))) fx('starter')
       if (result) this.enter(result === 'fail' ? 'choque' : 'llegada')
       return
     }
@@ -422,7 +421,7 @@ export class Scratch {
     const travel = arrival
       ? -495 * (1 - ease(t / 1.56))
       : s === 'subir'
-        ? 640 * limit((t - 2.52) / 1.3) ** 2
+        ? -372 * limit((t - 2.52) / 1.27) ** 2
         : s === 'final'
           ? 590 * limit((t - 0.5) / 2.6) ** 2
           : s === 'fin'
@@ -470,6 +469,12 @@ export class Scratch {
       const u = ease(t / 2.52)
       actor('duval', 421 - 84 * u, 235 + 61 * u, t > 4.15 ? 'phone' : 'walk', 1, t * 8, 1.07)
     }
+    // Se estaciona apuntando a la salida izquierda. La escalera queda detrás de la caja.
+    c.save()
+    if (home) {
+      c.translate(x * 2, 0)
+      c.scale(-1, 1)
+    }
     ganado(
       c,
       x,
@@ -482,9 +487,10 @@ export class Scratch {
       door,
       exit,
     )
+    if ((boarding && t > 1.63) || (arrival && t < 1.8)) smoke(c, x + 99, 216, t, 0.8)
+    c.restore()
     if (s === 'charla' || s === 'abrir')
       actor('duval', 199, 268, this.speech?.[0] === 'Jason' ? 'talk' : 'idle', 1, a * 5, 1.09)
-    if ((boarding && t > 1.63) || (arrival && t < 1.8)) smoke(c, x + 92, 207, t, 0.8)
     if (s === 'casa' || s === 'volver' || s === 'patio') this.hero.draw(a, 1.07)
     if (end) {
       const talking = this.speech?.[0] === 'Joey'
@@ -607,7 +613,7 @@ export class Scratch {
     } else if (s === 'casa' || s === 'patio' || s === 'volver') {
       const talk = s === 'patio'
       vitals(100, this.stamina)
-      marker(s === 'casa' ? 192 : talk ? 148 : 347, talk ? 160 : 146, a)
+      marker(s === 'casa' ? 158 : talk ? 148 : 347, talk ? 160 : 146, a)
       tip(
         c,
         this.near

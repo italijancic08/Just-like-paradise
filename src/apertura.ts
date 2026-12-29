@@ -1,5 +1,5 @@
 import { box, label, portrait } from './arte'
-import { muted } from './audio'
+import { muted, musicMuted } from './audio'
 import { cues } from './subtitulos'
 import { plano } from './planos'
 import { lamina } from './laminas'
@@ -78,7 +78,7 @@ function sync(t: number) {
     const fade = u * u * (3 - 2 * u)
     const level = track.effects ? 1 : fade * musicLevel(t)
     audio.volume = track.volume * level
-    audio.muted = muted || t < firstShot
+    audio.muted = muted || (musicMuted && !track.effects) || t < firstShot
     const offset = t - start
     if (
       !running ||

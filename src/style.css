@@ -48,72 +48,11 @@ canvas {
   position: absolute;
   inset: 0;
 }
-#menu {
-  z-index: 3;
-}
-.shade {
-  background:
-    linear-gradient(90deg, #11091de8, #180d2780 41%, transparent 72%),
-    linear-gradient(0deg, #120b20ad, transparent 35%);
-}
-#front {
-  position: absolute;
-  left: 7%;
-  top: 10%;
-  width: 62%;
-}
-.flag,
-.intro,
-.credit,
 #skip {
   display: flex;
   align-items: center;
   gap: 1cqw;
   letter-spacing: 0.22cqw;
-  font-size: 1.15cqw;
-}
-.flag {
-  color: #ffe0cc;
-}
-.flag b {
-  color: #ff6997;
-  margin-left: -0.65cqw;
-}
-.flag i {
-  width: 4cqw;
-  height: 2px;
-  background: #ff7396;
-}
-h1 {
-  font:
-    normal 10.1cqw/0.84 Title,
-    sans-serif;
-  letter-spacing: -0.14cqw;
-  margin: 2.1cqw 0 2.6cqw;
-  text-shadow:
-    0 0.35cqw #ad3463,
-    0.28cqw 0.72cqw #23132b;
-}
-em {
-  font-style: normal;
-  color: #ff819b;
-  text-shadow:
-    0 0.35cqw #aa3256,
-    0.28cqw 0.72cqw #23132b;
-}
-.intro {
-  font-size: 1cqw;
-  color: #fff2dc;
-}
-.intro span {
-  color: #ff7097;
-}
-nav {
-  margin-top: 2.5cqw;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 0.47cqw;
 }
 button {
   font: inherit;
@@ -122,43 +61,6 @@ button {
   color: inherit;
   background: none;
   touch-action: none;
-}
-nav button {
-  font:
-    normal 2.05cqw/1 Title,
-    sans-serif;
-  letter-spacing: 0.07cqw;
-  text-transform: uppercase;
-  display: flex;
-  align-items: center;
-  gap: 1cqw;
-  padding: 0.65cqw 1.5cqw 0.65cqw 1cqw;
-  min-width: 22cqw;
-  text-shadow: 1px 2px #140c23;
-  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
-}
-nav button:before {
-  content: '';
-  border-left: 0.7cqw solid currentColor;
-  border-top: 0.45cqw solid transparent;
-  border-bottom: 0.45cqw solid transparent;
-  visibility: hidden;
-}
-nav button.active {
-  background: #ffce85;
-  color: #24162e;
-  text-shadow: none;
-}
-nav button.active:before {
-  visibility: visible;
-}
-.credit {
-  position: absolute;
-  right: 4%;
-  bottom: 5%;
-  font-size: 0.9cqw;
-  color: #eed3da;
-  text-shadow: 0 1px 4px #080611;
 }
 #tools {
   position: absolute;
@@ -276,23 +178,6 @@ nav button.active:before {
   background: #140e23;
   font-size: 2.5cqw;
 }
-.help {
-  font-size: 1.48cqw;
-  line-height: 1.45;
-  max-width: 48cqw;
-  background: #140d23df;
-  padding: 1.2cqw 1.8cqw;
-  margin: 0;
-}
-#front.compact h1 {
-  font-size: 6cqw;
-}
-.compact nav {
-  margin-top: 1.5cqw;
-}
-.compact .intro {
-  margin-bottom: 1.6cqw;
-}
 #touch {
   z-index: 2;
   pointer-events: none;
@@ -385,13 +270,6 @@ nav button.active:before {
 .cinema:has(#menu:not([hidden])) #tools {
   opacity: 1;
 }
-.compact nav:has(button:nth-child(9)) {
-  gap: 0.18cqw;
-}
-.compact nav:has(button:nth-child(9)) button {
-  padding-block: 0.46cqw;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .cinema.hide-cinema-tools {
     cursor: none;
@@ -437,18 +315,191 @@ nav button.active:before {
   bottom: 20%;
 }
 
-#front:not(.compact) nav:has(button:nth-child(7)) {
-  gap: 0.18cqw;
-  margin-top: 1.5cqw;
+/* Inicio y pausa comparten la misma retícula 16:9. */
+#menu {
+  z-index: 8;
+  font: 400 1.38cqw/1.25 'Segoe UI', Arial, sans-serif;
+  color: #faf8ff;
+  cursor: default;
+  isolation: isolate;
+  --rose: #ffa8cc;
 }
-#front:not(.compact) nav:has(button:nth-child(7)) button {
-  padding-block: 0.46cqw;
+main:has(#menu:not([hidden])) :is(#hud,#dialog,#tools,#touch,#skip) {
+  visibility: hidden;
 }
-
-/* Reservar espacio para Continuar cuando hay una partida del prólogo. */
-#front:not(.compact):has(nav button:nth-child(8)) {
-  top: 7%;
+.shade {
+  pointer-events: none;
+  background: linear-gradient(0deg,#0f0d1ad6,transparent 18%),
+    linear-gradient(90deg,#11131e70 22%,transparent 42%,transparent 82%,#19172b24);
 }
-#front:not(.compact) nav:has(button:nth-child(8)) button {
-  padding-block: 0.36cqw;
+#menu.paused .shade,
+#menu.nested .shade {
+  background: linear-gradient(180deg,#171927de,#1818292b 42%,#130f1d20 58%,#0e0e17d1),
+    linear-gradient(90deg,#1d1b301a 39%,#16152666 74%,#1d1c2bdb),
+    #1d1d304a;
 }
+main:has(#menu:is(.paused,.nested):not([hidden])) > canvas {
+  filter: blur(2.18cqw) saturate(1.18);
+  transform: scale(1.12);
+}
+#front {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28.3%;
+  padding: 0 1.6cqw;
+  background: linear-gradient(100deg, #1e1e2cfb, #1d1d2bef 70%, #181925e8);
+  border-right: 1px solid #ffffff0a;
+}
+.vi {
+  position: absolute;
+  width: 6.72cqw;
+  top: 3.08%;
+  left: 1.55cqw;
+  fill: none;
+  stroke: #de91ae;
+  stroke-width: 1.55;
+  opacity: .86;
+}
+#options {
+  position: absolute;
+  top: 19.05%;
+  left: 1.6cqw;
+  right: 1.6cqw;
+  display: grid;
+  gap: .45cqw;
+}
+#menu nav button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 3.34cqw;
+  padding: .48cqw .92cqw;
+  gap: .63cqw;
+  text-align: left;
+  text-shadow: 0 .09cqw .27cqw #111220a6;
+  transition: color .09s;
+  outline: none;
+}
+#menu nav button svg {
+  width: 1.58cqw;
+  height: 1.58cqw;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#menu button:disabled {opacity: .44; cursor: default}
+#menu #options button.parent {color: var(--rose); background: #ffffff0c}
+#menu nav button.active {
+  color: #20212c;
+  text-shadow: none;
+  background: linear-gradient(98deg,#f2f0f4 0%,#ecedf0ea 43%,#e7e4ef9c 73%,#faf9ff23 100%);
+}
+#menu #options button.active {color:#282833}
+#details {
+  position: absolute;
+  top: 14.6%;
+  right: 1.6%;
+  width: 24.8%;
+  display: flex;
+  flex-direction: column;
+  max-height: 72%;
+  text-align: right;
+  text-shadow: 0 .09cqw .32cqw #191527;
+}
+#heading {
+  font: normal 1.96cqw/1.1 Title, sans-serif;
+  letter-spacing: .07cqw;
+  text-transform: uppercase;
+  color: var(--rose);
+  margin: 0 0 1.75cqw;
+}
+#summary:empty, #info:empty {display: none}
+#summary {
+  margin: -1cqw 0 1.25cqw;
+  font-size: 1.22cqw;
+  color: #eeeaf5;
+  line-height: 1.4;
+}
+#actions {
+  position: relative;
+  overflow-y: auto;
+  min-height: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-color: #fec1d8 #ffffff16;
+  scrollbar-width: thin;
+  background: linear-gradient(90deg,transparent,#15132326 15%,#16152466);
+}
+#menu #actions button {
+  position: relative;
+  justify-content: flex-end;
+  text-align: right;
+  touch-action: pan-y;
+}
+#menu #actions button::before, #actions::after {
+  content: '';
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,#fff3 67%,#fff2);
+}
+#menu #actions button::before {position:absolute; inset: 0 0 auto}
+#menu #actions button.active {
+  background: linear-gradient(270deg,#f2f0f4,#eeedf0eb 48%,#e6e5eb99 82%,#faf9ff40);
+}
+#menu.nested #details {
+  width: 45%;
+  top: 10%;
+  max-height: 79%;
+  right: 3%;
+}
+#menu.nested #heading {font-size: 2.45cqw}
+#actions .detail {margin-right: auto; font-size: 1.15cqw; opacity: .86; text-align:left}
+#info {
+  white-space: pre-line;
+  text-align: left;
+  padding: 1.2cqw 1.5cqw;
+  line-height: 1.6;
+  background: #12132280;
+  overflow-y: auto;
+  touch-action: pan-y;
+  font-size: 1.26cqw;
+}
+#keys {
+  display: flex;
+  align-items: center;
+  gap: 1.25cqw;
+  position: absolute;
+  right: 1.8cqw;
+  bottom: 2.3%;
+}
+#keys button {
+  display: flex;
+  align-items: center;
+  gap: .54cqw;
+  font: normal 1.38cqw/1 Title, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .04cqw;
+  text-shadow: 0 .12cqw .2cqw #07070d;
+  padding: .3cqw;
+}
+#keys kbd {
+  font: 600 1cqw/1 'Segoe UI',Arial,sans-serif;
+  color: #24222e;
+  border-radius: .36cqw;
+  min-width: 1.7cqw;
+  padding: .3cqw .38cqw;
+  background: #f5f4f7;
+  box-shadow: 0 .14cqw .18cqw #03030a70;
+  text-shadow: none;
+}
+#accept kbd {font-size: 1.2cqw; padding: .2cqw .38cqw}
+#keys button:hover, #keys button:focus-visible {color: var(--rose)}
+#menu [hidden] {display:none !important}
+@media (pointer:coarse) {
+  #menu nav button {min-height: 4.55cqw; font-size:1.63cqw}
+  #keys button {padding: .7cqw; font-size:1.72cqw}
+}
+main:has(#menu:not([hidden])) {touch-action: pan-y}

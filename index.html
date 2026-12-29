@@ -7,15 +7,24 @@
   </head>
   <body>
     <main id="game">
-      <div id="menu">
+      <div id="menu" hidden>
         <div class="shade"></div>
         <div id="front">
-          <div class="flag">GTA <b>VI</b> <i></i> CAPÍTULO 01</div>
-          <h1>JUST LIKE<br /><em>PARADISE</em></h1>
-          <div class="intro">PRÓLOGO <span>/</span> HAMLET CORRECTIONAL</div>
-          <nav id="options"></nav>
+          <svg class="vi" viewBox="0 0 84 62" role="img" aria-label="VI">
+            <path d="M2 2H21L32 23L43 2H62L32 59Z M63 2H81V59H63Z"/>
+          </svg>
+          <nav id="options" aria-label="Menú"></nav>
         </div>
-        <div class="credit">LEONIDA &nbsp; / &nbsp; EDICIÓN EN PIXEL ART</div>
+        <section id="details" aria-labelledby="heading" hidden>
+          <h1 id="heading"></h1>
+          <div id="summary"></div>
+          <div id="info"></div>
+          <nav id="actions" aria-label="Opciones"></nav>
+        </section>
+        <footer id="keys">
+          <button id="accept">Seleccionar <kbd>↵</kbd></button>
+          <button id="back">Volver <kbd>Esc</kbd></button>
+        </footer>
       </div>
       <div id="hud" hidden>
         <div id="objective"></div>
@@ -43,9 +52,7 @@
         </div>
       </div>
       <div id="tools">
-        <button id="sound" title="Sonido (M)">♫</button
-        ><button id="fs" title="Pantalla completa (F)">⛶</button
-        ><button id="pause" hidden title="Pausa (P)">Ⅱ</button>
+        <button id="pause" hidden title="Pausa (P)" aria-label="Pausa">Ⅱ</button>
       </div>
       <div id="loading">Cargando Leonida…</div>
     </main>

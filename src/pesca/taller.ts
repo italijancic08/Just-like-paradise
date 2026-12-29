@@ -134,6 +134,7 @@ export function plane(
   bank: number,
   t: number,
   side = false,
+  pitch = 0,
 ) {
   local(c, x, y, z, bank)
   if (side) {
@@ -231,6 +232,15 @@ export function plane(
       p(ice, 18, -24, 143, -21, 148, -14, 18, -13)
       b(72, -24, 23, 12, '#1480b7')
       b(99, -23, 5, 11, '#185486')
+      // Alerones opuestos en el giro, flaps interiores simétricos en el cabeceo.
+      const roll = limit(bank / 0.35, -1, 1)
+      for (const [lo, hi, deflect] of [[26, 82, 8 * pitch], [85, 139, -sign * roll * 10]]) {
+        const edge = -8 + deflect
+        p(ink, lo, -15, hi, -15, hi - 2, edge, lo + 2, edge)
+        p(deflect < 0 ? ice : '#7294ab', lo + 2, -14, hi - 2, -14,
+          hi - 4, edge - 1, lo + 4, edge - 1)
+        line(c, lo + 2, -15, hi - 2, -15, 1, ink)
+      }
       p(ink, 26, 36, 48, 36, 47, 56, 30, 56)
       b(29, 38, 17, 14, ice)
       b(31, 42, 14, 9, '#688798')
@@ -252,6 +262,9 @@ export function plane(
     p('#dbe9de', -60, 14, -48, 10, -4, 14, 48, 10, 60, 14, 55, 19, -55, 19)
     for (const k of [-1, 1]) {
       b(44 * k - 4, 11, 8, 10, '#2783b5')
+      const elevator = 26 - pitch * 10
+      p(ink, k * 11, 19, k * 57, 19, k * 53, elevator, k * 11, elevator)
+      line(c, k * 14, elevator - 2, k * 52, elevator - 2, 3, '#87bac7')
       line(c, k * 7, 27, k * 38, 21, 2, '#52687c')
     }
     b(-9, -41, 18, 70, ink)
