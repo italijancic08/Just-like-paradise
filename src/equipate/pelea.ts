@@ -15,20 +15,22 @@ export class Walker {
   y = 254
   dir = 3
   move = false
+  running = false
   cycle = 0
   place(x: number, y: number) {
     this.x = x
     this.y = y
-    this.move = false
+    this.move = this.running = false
   }
   step(dt: number, down: Keys, minY: number, maxY: number, speed = 112) {
     const dx = +down('d', 'arrowright') - +down('a', 'arrowleft'),
       dy = +down('s', 'arrowdown') - +down('w', 'arrowup')
     const length = Math.hypot(dx, dy)
     this.move = length > 0
+    this.running = this.move && speed >= 145
     if (!length) return
     this.dir = dx > 0 ? 3 : dx < 0 ? 1 : dy < 0 ? 2 : 0
-    this.cycle += dt * speed * 0.078
+    this.cycle += dt * speed * (this.running ? 0.065 : 0.078)
     this.x = limit(this.x + (dx * dt * speed) / length, 24, 616)
     this.y = limit(this.y + (dy * dt * speed * 0.77) / length, minY, maxY)
   }
@@ -37,7 +39,7 @@ export class Walker {
       'duval',
       this.x,
       this.y,
-      this.move ? 'walk' : pose,
+      this.move ? (this.running ? 'run' : 'walk') : pose,
       this.dir,
       this.move ? this.cycle : t * 5,
       z,
@@ -63,9 +65,18 @@ class Rival {
     this.cool = 0.43 + id * 0.3
   }
   draw(c: C, t: number, hero: Walker, focus: Focus) {
-    const walk = distance(this, hero) > 36
+    const gap = distance(this, hero)
+    const walk = gap > 36
     const pose =
-      this.hurt > 0 ? 'hit' : this.wind > 0 || this.hit > 0 ? 'punch' : walk ? 'walk' : 'idle'
+      this.hurt > 0
+        ? 'hit'
+        : this.wind > 0 || this.hit > 0
+          ? 'punch'
+          : walk
+            ? gap > 120
+              ? 'run'
+              : 'walk'
+            : 'idle'
     const f =
       this.hurt > 0
         ? 4
@@ -74,7 +85,7 @@ class Rival {
           : this.hit > 0
             ? 4 + (1 - this.hit / 0.23) * 3
             : walk
-              ? t * 8
+              ? t * (pose === 'run' ? 10 : 8)
               : t * 3
     focus.enemy(c, this.x, this.y, () => actor(this.key, this.x, this.y, pose, this.dir, f, 0.98))
     marks(c, this, pose, f)
@@ -349,7 +360,7 @@ export class Fight {
           'ride',
           h.x,
           h.y,
-          firing ? 'shotgun' : h.move ? 'carryWalk' : 'carryIdle',
+          firing ? 'shotgun' : h.move ? (h.running ? 'run' : 'carryWalk') : 'carryIdle',
           this.face,
           firing ? (1 - this.attack / 0.74) * 7.99 : h.move ? h.cycle : t * 3,
           1.04,

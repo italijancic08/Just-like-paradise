@@ -15,32 +15,7 @@ export function phone(c: C, group: string, shot: Shot, s: number, t: number) {
   const entrance = id === 'escalones' || id === 'chuck' || sms ? limit(s / 0.32) : 1
   const exit = end || sms ? limit((dur - s) / 0.32) : 1
   const known = !['escalones', 'puerta', 'central'].includes(id)
-  if (sms) {
-    local(c, 616, 299 + 92 * (1 - Math.min(limit(s / 0.22), exit)) ** 3)
-    const pill = (w: number, y: number, h: number, col: string) => {
-      c.fillStyle = col
-      roundedPath(c, -w, y, w, h, 10)
-      c.fill()
-    }
-    pill(223, -75, 46, '#3b302ce6')
-    const words = (shot[3] || '').split(' ')
-    let row = '',
-      y = -57
-    c.font = '10px Space'
-    for (const word of words) {
-      if (c.measureText(row + word).width > 202) {
-        label(row, -212, y, 10, ice)
-        row = ''
-        y += 14
-      }
-      row += word + ' '
-    }
-    label(row, -212, y, 10, ice)
-    pill(87, -25, 21, '#fff8ed')
-    label('➜  Donnie', -44, -10, 11, '#3b302c', true)
-    c.restore()
-    return
-  }
+  if (sms) return message(c, 'Donnie', shot[3] || '', s, dur)
   const name = morning ? 'Chuck' : known ? 'Lucía' : 'Hamlet'
   const shots = script[group]
   const start = shots.findIndex((q) => q[1] === (morning ? 'chuck' : 'escalones'))
@@ -54,6 +29,58 @@ export function phone(c: C, group: string, shot: Shot, s: number, t: number) {
   const clock =
     String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
   card(c, name, clock, ring, dial, end, t, Math.min(entrance, exit), !morning)
+}
+
+export function message(
+  c: C,
+  name: string,
+  text: string,
+  s: number,
+  dur: number,
+  incoming = false,
+) {
+  if (s < 0 || s >= dur) return
+  const exit = limit((dur - s) / 0.32)
+
+  local(c, 616, 299 + 92 * (1 - Math.min(limit(s / 0.22), exit)) ** 3)
+  const pill = (w: number, y: number, h: number, col: string) => {
+    c.fillStyle = col
+    roundedPath(c, -w, y, w, h, 10)
+    c.fill()
+  }
+  pill(223, -75, 46, '#3b302ce6')
+  const words = text.split(' ')
+  let row = '',
+    y = -57
+  c.font = '10px Space'
+  for (const word of words) {
+    if (c.measureText(row + word).width > 202) {
+      label(row, -212, y, 10, ice)
+      row = ''
+      y += 14
+    }
+    row += word + ' '
+  }
+  label(row, -212, y, 10, ice)
+  pill(87, -25, 21, '#fff8ed')
+  label((incoming ? '←  ' : '➜  ') + name, -44, -10, 11, '#3b302c', true)
+  c.restore()
+}
+export function outgoing(c: C, name: string, elapsed: number, remaining: number) {
+  const sec = Math.max(0, Math.floor(elapsed - 0.94))
+  const clock =
+    String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
+  card(
+    c,
+    name,
+    clock,
+    false,
+    elapsed < 0.94,
+    remaining < 0.56,
+    elapsed,
+    limit(Math.min(elapsed, remaining) / 0.32),
+    false,
+  )
 }
 function card(
   c: C,
@@ -94,7 +121,7 @@ function card(
       b(10, 33, 34, 12, '#191e34')
       label('H', 27, 42, 9, ice, true)
       c.restore()
-    } else label(name === 'Chuck' ? 'C' : '?', 27, 34, 17, ice, true)
+    } else label(name.charAt(0), 27, 34, 17, ice, true)
   } else {
     local(c, 27, 28, 1, end ? -0.8 : 0)
     line(c, -6, -6, -4, 1, 4, ice)

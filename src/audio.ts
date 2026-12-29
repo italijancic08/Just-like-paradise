@@ -350,6 +350,20 @@ export function fx(key: string, pan = 0) {
         true,
       )
     }
+  if (key === 'ratchet') {
+    for (let i = 0; i < 6; i++) pulse(1800 + i * 84, 550, 0.043, 0.12, i * 0.036, true)
+    pulse(590, 420, 0.11, 0.095, 0.23)
+  }
+  if (key === 'spray') pulse(5600, 3100, 0.78, 0.19, 0, true)
+  if (key === 'starter') {
+    for (let j = 0; j < 4; j++) pulse(65 + j * 9, 38, 0.19, 0.14, j * 0.128)
+    pulse(165, 49, 0.51, 0.25, 0.28, true)
+  }
+  if (key === 'lift') {
+    pulse(182, 310, 1.25, 0.058)
+    pulse(511, 808, 1.24, 0.095, 0, true)
+    pulse(224, 57, 0.18, 0.19, 1.21)
+  }
   if (key === 'ui') pulse(880, 540, 0.075, 0.07)
 }
 // Capas ambientales con un bus por espacio. Todos los tiempos son del reloj
@@ -516,8 +530,7 @@ export function ambience(phase: string, time: number) {
 
 // Un motor continuo cambia de régimen. La segunda capa es viento, agua o asfalto.
 let driveSound:
-  | { engine: OscillatorNode; gain: GainNode; wind: GainNode; filter: BiquadFilterNode }
-  | undefined
+  { engine: OscillatorNode; gain: GainNode; wind: GainNode; filter: BiquadFilterNode } | undefined
 export function motor(mode: string, speed = 0) {
   if (!ac) return
   if (!driveSound) {

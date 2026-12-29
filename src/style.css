@@ -436,3 +436,19 @@ nav button.active:before {
 #meter {
   bottom: 20%;
 }
+
+#front:not(.compact) nav:has(button:nth-child(7)) {
+  gap: 0.18cqw;
+  margin-top: 1.5cqw;
+}
+#front:not(.compact) nav:has(button:nth-child(7)) button {
+  padding-block: 0.46cqw;
+}
+
+/* Reservar espacio para Continuar cuando hay una partida del prólogo. */
+#front:not(.compact):has(nav button:nth-child(8)) {
+  top: 7%;
+}
+#front:not(.compact) nav:has(button:nth-child(8)) button {
+  padding-block: 0.36cqw;
+}

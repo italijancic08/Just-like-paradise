@@ -4,6 +4,26 @@ import { type C, line, disc, ice, ink, gold, pink, mint, limit, local, rnd, truc
 
 // Las distancias se comparten entre perspectiva, radar y audio.
 const stops = {
+  taller: [
+    [0, 'Barrio del Faro'],
+    [4, 'Manglar Sur'],
+    [8, 'Viaducto'],
+    [12, 'Key Lento'],
+    [17, 'Coastal Auto Care'],
+  ],
+  boutique: [
+    [0, 'Chuck’s Tackle & Shot'],
+    [5, 'Key Lento'],
+    [11, 'Bahía Coral'],
+    [19, 'Moonstone'],
+  ],
+  deposito: [
+    [0, 'Moonstone'],
+    [4, 'Bahía Coral'],
+    [8, 'Canal Norte'],
+    [13, 'Key Lento'],
+    [16, 'Depósito de Brian'],
+  ],
   moto: [
     [0, 'Barrio del Faro'],
     [4, 'Manglar Sur'],
@@ -32,7 +52,14 @@ const stops = {
   ],
 } as const
 export function zone(mode: string, d: number) {
-  const route = mode === 'moto' ? stops.moto : mode === 'cal' ? stops.cal : stops.casa
+  const route =
+    mode === 'taller' ||
+    mode === 'boutique' ||
+    mode === 'deposito' ||
+    mode === 'moto' ||
+    mode === 'cal'
+      ? stops[mode]
+      : stops.casa
   let name: string = route[0][1]
   for (const [start, place] of route) if (d >= start) name = place
   const bridge = ['Puente del Cayo', 'Viaducto', 'Canal Norte'].includes(name)
@@ -161,6 +188,8 @@ export function highway(
       s = d + (1 / q - 1) / 1.26,
       x = center(q),
       w = 241 * q
+    const daylight =
+      mode === 'taller' || mode === 'moto' || mode === 'boutique' || mode === 'deposito'
     const { bridge, woods, street, marina } = zone(mode, s)
     const band = Math.floor(s * 5) % 2
     const cross = street && junction(s) < 0.43
@@ -203,7 +232,7 @@ export function highway(
         y,
         x - w - 14 * q,
         1,
-        mode === 'moto' ? (band ? '#177e93' : '#22869b') : band ? '#163552' : '#183758',
+        daylight ? (band ? '#177e93' : '#22869b') : band ? '#163552' : '#183758',
       )
     if (bridge || marina) {
       for (let i = 0; i < 7; i++) {
@@ -218,15 +247,7 @@ export function highway(
       y,
       2 * w,
       1,
-      cross
-        ? '#414057'
-        : mode === 'moto'
-          ? band
-            ? '#676073'
-            : '#686376'
-          : band
-            ? '#35364d'
-            : '#34354b',
+      cross ? '#414057' : daylight ? (band ? '#676073' : '#686376') : band ? '#35364d' : '#34354b',
     )
     if (q > 0.13) {
       const n = Math.floor(s * 13)

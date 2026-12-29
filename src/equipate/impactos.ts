@@ -71,8 +71,14 @@ export function marks(c: C, e: Target, pose: string, frame: number) {
   if (!bruises && !pellets) return
   const f = Math.floor(frame) % 8,
     wave = Math.cos((f * Math.PI) / 4)
-  const bob = pose === 'walk' ? -Math.round(Math.abs(wave) * 2) : Math.round((1 - wave) / 2)
-  const shift = pose === 'hit' ? -6 : pose === 'punch' ? Math.round((1 - wave) * 3) : 0
+  const bob =
+    pose === 'run'
+      ? -Math.round(Math.abs(wave) * 3)
+      : pose === 'walk'
+        ? -Math.round(Math.abs(wave) * 2)
+        : Math.round((1 - wave) / 2)
+  const shift =
+    pose === 'run' ? 6 : pose === 'hit' ? -6 : pose === 'punch' ? Math.round((1 - wave) * 3) : 0
   local(c, e.x, e.y, 0.98)
   c.scale(side(e), 1)
   // Mismo pivote y compensación de suelo que las ocho celdas de caída del atlas.

@@ -1,4 +1,9 @@
 {
+  "joey": ["idle", "talk", "point", "fix", "walk", "look"],
+  "carrera": ["duval", "ride", "jfight", "donHurt", "hunter", "skipper", "kgreen", "kblue", "krust"],
+  "forcejeo": ["bat"],
+  "moon": ["idle", "talk", "panic", "point", "punch", "hit", "walk"],
+  "collect": ["pick", "use", "grab", "point", "look", "panic"],
   "p1_1": [
     "idle",
     "walk",

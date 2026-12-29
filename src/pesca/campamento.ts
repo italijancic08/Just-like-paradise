@@ -294,17 +294,43 @@ function body(
   moving: boolean,
   flash: boolean,
   hurt = false,
+  running = false,
 ) {
   const y = ground(a.y),
     dir = Math.cos(angle) > 0 ? 1 : -1
   if (index === 1) {
-    person(c, 'Donnie', a.x, y, 0.67, dir, t, moving ? 'anda' : 'quieto', false, 'herido')
+    person(
+      c,
+      'Donnie',
+      a.x,
+      y,
+      0.67,
+      dir,
+      t,
+      moving ? (running ? 'corre' : 'anda') : 'quieto',
+      false,
+      'herido',
+    )
     return
   }
   if (hurt && Math.floor(t * 18) % 2) c.globalAlpha = 0.58
   const key = index === 0 ? 'jfight' : index % 2 ? 'skipper' : 'hunter'
   const theta = Math.atan2(depth * Math.sin(angle), Math.abs(Math.cos(angle)))
-  armed(c, key, a.x, y, index === 0 ? 0.75 : 0.69, dir, t * 10, moving, theta, flash)
+  armed(
+    c,
+    key,
+    a.x,
+    y,
+    index === 0 ? 0.75 : 0.69,
+    dir,
+    t * (running ? 12 : 10),
+    moving,
+    theta,
+    flash,
+    1,
+    0,
+    running,
+  )
   c.globalAlpha = 1
 }
 // Mantener el borde de la costa dentro del encuadre para que el radar
@@ -381,6 +407,8 @@ export class Camp {
   time = 0
   angle = 0
   walk = false
+  running = false
+  escortRunning = false
   rescued = false
   shots: Ball[] = []
   sparks: (XY & { until: number })[] = []
@@ -486,6 +514,7 @@ export class Camp {
     const last = { ...h }
     this.move(h, dx * v, dy * v)
     this.walk = dist(h, last) > 0.01
+    this.running = this.walk && down('shift')
     this.stamina = limit(this.stamina + dt * (this.walk && down('shift') ? -0.12 : 0.18))
     if (this.rescued) {
       const previous = { ...this.friend }
@@ -510,6 +539,7 @@ export class Camp {
         }
       }
       this.escortMoving = dist(previous, this.friend) > 0.01
+      this.escortRunning = this.escortMoving && (this.running || dist(this.friend, h) > 69)
     }
     const mx = mouse.x + this.cam.x,
       my = mouse.y + this.cam.y
@@ -694,13 +724,33 @@ export class Camp {
           return
         }
         this.focus.enemy(c, e.x, ground(e.y), (layer) =>
-          body(layer, e, e.angle, i + 2, t, !!e.moving, t - (e.lastShot ?? -1) < 0.09, e.flash > 0),
+          body(
+            layer,
+            e,
+            e.angle,
+            i + 2,
+            t,
+            !!e.moving,
+            t - (e.lastShot ?? -1) < 0.09,
+            e.flash > 0,
+            !!e.moving && dist(e, h) > 200,
+          ),
         )
         wounds(c, e, t)
       }),
     )
     add(this.friend.y, () =>
-      body(c, this.friend, this.rescued ? this.angle : Math.PI, 1, t, this.escortMoving, false),
+      body(
+        c,
+        this.friend,
+        this.rescued ? this.angle : Math.PI,
+        1,
+        t,
+        this.escortMoving,
+        false,
+        false,
+        this.escortRunning,
+      ),
     )
     add(h.y, () => {
       const dir = Math.cos(this.angle) > 0 ? 3 : 1
@@ -722,7 +772,7 @@ export class Camp {
         )
         b(h.x - 16, chest(h.y) - 38, 32, 4, ink)
         b(h.x - 15, chest(h.y) - 37, 30 * (1 - this.reload / 0.93), 2, gold)
-      } else body(c, h, this.angle, 0, t, this.walk, this.flash > 0, this.safe > 0.36)
+      } else body(c, h, this.angle, 0, t, this.walk, this.flash > 0, this.safe > 0.36, this.running)
     })
     layers.sort((a, b) => a.y - b.y).forEach((l) => l.paint())
     if (this.rescued || !this.left.length)

@@ -1,5 +1,6 @@
-// Duración, plano, voz del subtítulo, texto y efecto de entrada.
-export type Shot = [number, string, string?, string?, string?]
+// Duración, plano, voz del subtítulo, texto efecto de entrada y cambio de objeto sincronizado.
+type ItemCue = [at: number, name: string, sign: 1 | -1]
+export type Shot = [number, string, string?, string?, string?, ItemCue?]
 export const script: Record<string, Shot[]> = {
   inicio: [
     [2.6, 'cajas'],
@@ -32,17 +33,31 @@ export const script: Record<string, Shot[]> = {
   vigilia: [
     [3.5, 'caiman'],
     [3.2, 'mangle', 'Jason', '¿Qué hace en el pantano?'],
-    [3.5, 'prisma', 'Cal', 'Toma. Mira con esto.', 'cloth'],
+    [3.5, 'prisma', 'Cal', 'Toma. Mira con esto.', 'cloth', [0.85, 'Binoculares', 1]],
     [3.6, 'bino1', 'Jason', 'Veo el avión. Está amarrado al muelle.'],
     [3.5, 'bino2', 'Donnie', '¿Qué tal, muchachos? Aquí tienen el pedido.'],
     [4.3, 'bino3', 'Kingfisher', '¿Y el resto? Esto pesa menos de lo que acordamos.'],
     [3.8, 'bino4', 'Donnie', 'Tienen que hablar con los dominicanos. Yo solo vuelo.'],
     [3.5, 'bino5', 'Kingfisher', 'Vamos adentro. Queremos revisar un par de cosas.'],
     [3.2, 'bino6', 'Cal', '¿Adónde se lo llevan?'],
-    [3.8, 'jason', 'Jason', 'Son los Kingfishers. Hay que sacarlo de ahí.'],
+    [
+      3.8,
+      'jason',
+      'Jason',
+      'Son los Kingfishers. Hay que sacarlo de ahí.',
+      undefined,
+      [0.15, 'Binoculares', -1],
+    ],
     [4.1, 'volante', 'Cal', '¿No podemos decirle a Brian que no vimos nada?'],
-    [3.4, 'fierro', 'Jason', 'Llévate la lancha. Nos vemos en la marina.', 'cuffs'],
-    [3, 'camp', 'Cal', '¡Llámame en cuanto puedas!'],
+    [
+      3.4,
+      'fierro',
+      'Jason',
+      'Llévate la lancha. Nos vemos en la marina.',
+      'cuffs',
+      [0.87, 'Pistola', 1],
+    ],
+    [3, 'camp', 'Cal', '¡Llámame en cuanto puedas!', undefined, [0.15, 'Paquetes ×3', -1]],
     [2.5, 'entrada', 'Jason', 'Donnie, más vale que sigas vivo.'],
   ],
   rescate: [
@@ -138,7 +153,14 @@ export const script: Record<string, Shot[]> = {
     [3.8, 'sol', 'Jason', '¿De qué se trata?'],
     [4.3, 'encargo', 'Brian', 'Tengo unas propiedades. Hay gente que me debe el alquiler.'],
     [3.9, 'grito', 'Brian', 'El tipo de ahí al fondo lleva meses sin pagar.'],
-    [4.1, 'sol', 'Jason', 'Primero tengo que comprar otra arma. Perdí la mía ayer.'],
+    [
+      4.1,
+      'sol',
+      'Jason',
+      'Primero tengo que comprar otra arma. Perdí la mía ayer.',
+      undefined,
+      [0.35, 'Pistola', -1],
+    ],
     [3.7, 'encargo', 'Brian', 'Entonces ve a la armería de Chuck. Dile que te envío yo.'],
     [2.6, 'entra', 'Jason', 'De acuerdo.', 'door'],
     [2.8, 'leche', '', '', 'unlatch'],
@@ -156,6 +178,13 @@ export const script: Record<string, Shot[]> = {
       'radio',
     ],
     [3, 'buzon', '', '', 'unlatch'],
-    [3.6, 'cobro', 'Key Lento', 'Recibiste $100 de Donnie y $120 de Brian.', 'access'],
+    [
+      3.6,
+      'cobro',
+      'Key Lento',
+      'Recibiste $100 de Donnie y $120 de Brian.',
+      'access',
+      [0.1, 'Efectivo ($220)', 1],
+    ],
   ],
 }

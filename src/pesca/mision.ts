@@ -1,3 +1,4 @@
+import { itemChange } from '../objetos'
 import { soundscape } from './sonido'
 import { box, label } from '../arte'
 import { muted, fx, motor, atmosphere, cutEffects } from '../audio'
@@ -245,6 +246,8 @@ export function step(
       Math.floor(time / 0.36) > Math.floor((time - dt) / 0.36)
     )
       fx('gravel')
+    const item = shot[5]
+    if (item && time - dt < item[0] && time >= item[0]) itemChange(item[1], item[2])
     if (id === 'fierro' && time - dt < 0.87 && time >= 0.87) fx('metal')
     if (id === 'golpe' && time - dt < 1.04 && time >= 1.04) fx('damage')
     if (

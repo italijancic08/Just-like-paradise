@@ -1,5 +1,25 @@
+import {
+  Scratch,
+  names as scratchNames,
+  progress as scratchProgress,
+  paint,
+  type Point as ScratchPoint,
+} from './scratch/mision'
+import { itemChange, clearChanges, drawChanges, tickChanges } from './objetos'
+import { struggleStep, struggleLimit } from './forcejeo'
 import { prologueMix, silence } from './sonidoPrologo'
-import { Gear, names as gearNames, progress as gearProgress } from './equipate/mision'
+import {
+  LabFees,
+  names as labNames,
+  progress as labProgress,
+  type Checkpoint as LabPoint,
+} from './lab/mision'
+import {
+  Gear,
+  balance as gearBalance,
+  names as gearNames,
+  progress as gearProgress,
+} from './equipate/mision'
 import { vitals } from './pesca/hud'
 import * as fishing from './pesca/mision'
 import * as trunk from './maletero'
@@ -44,6 +64,8 @@ const clamp = Phaser.Math.Clamp
 type Phase =
   | 'fishing'
   | 'gear'
+  | 'lab'
+  | 'scratch'
   | 'menu'
   | 'opening'
   | 'rositas'
@@ -126,9 +148,6 @@ let x = 322,
   stop = 0,
   waited = false,
   fill = 0
-// Un toque breve da impulso. No se puede acumular toda la secuencia de antemano.
-const effortDuration = 4,
-  struggleLimit = 10
 let effort = 0,
   lastPush = -1
 let step = 0,
@@ -144,10 +163,14 @@ let step = 0,
   startInAlley = false,
   menuIndex = 0,
   choices: HTMLButtonElement[] = []
+let scratch: Scratch
+let lab: LabFees
 let gear: Gear
 let stamina = 1
 let ctx: CanvasRenderingContext2D
 const cut = () =>
+  (phase === 'scratch' && scratch.cinematic) ||
+  (phase === 'lab' && lab.cinematic) ||
   (phase === 'gear' && gear.cinematic) ||
   (phase === 'fishing' && fishing.cinematic()) ||
   [
@@ -195,7 +218,15 @@ function blendTo(start: () => void) {
 }
 function goto(p: Phase, fromCheckpoint = false) {
   dissolve = undefined
-  if (p === 'menu' || p === 'opening' || p === 'fishing' || p === 'gear' || p === 'end')
+  if (
+    p === 'menu' ||
+    p === 'opening' ||
+    p === 'fishing' ||
+    p === 'gear' ||
+    p === 'lab' ||
+    p === 'scratch' ||
+    p === 'end'
+  )
     silence(true)
 
   clearTimeout(hideTimer)
@@ -204,6 +235,8 @@ function goto(p: Phase, fromCheckpoint = false) {
   // La pausa en la garita no exige volver a presionar la flecha al terminar.
   const crossing = cleared || (phase === 'hall' && p === 'control')
   const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
+  if (phase === 'scratch' && scratch) scratch.pause()
+  if (phase === 'lab' && lab) lab.pause()
   if (phase === 'gear' && gear) gear.pause()
   if (phase === 'opening') opening.stop()
   if (phase === 'fishing' && p !== 'fishing') fishing.stop()
@@ -420,6 +453,16 @@ function foot(dt: number, fast = false) {
   }
 }
 function skip() {
+  if (phase === 'scratch') {
+    pendingAdvances = 0
+    scratch.skip()
+    return
+  }
+  if (phase === 'lab') {
+    pendingAdvances = 0
+    lab.skip()
+    return
+  }
   if (phase === 'gear') {
     pendingAdvances = 0
     gear.skip()
@@ -443,6 +486,7 @@ function skip() {
 }
 function update(dt: number) {
   if (paused || phase === 'menu') return
+  tickChanges(dt)
   const battle =
     phase === 'fishing'
       ? fishing.camp
@@ -466,6 +510,38 @@ function update(dt: number) {
     0,
     1,
   )
+  if (phase === 'scratch') {
+    const prev = scratch.stage
+    scratch.step(dt, down, tap, scratch.cinematic && takeAdvance())
+    if (prev !== scratch.stage) pendingAdvances = 0
+    show('skip', scratch.cinematic)
+    show('pause', true)
+    show('touch', !scratch.finished && !scratch.cinematic && !scratch.menu)
+    if (scratch.finished)
+      panel(
+        'Just a Scratch<br><em>completada</em>',
+        (scratch.test ? 'PRUEBA   /   ' : '') + 'VAPID ’70 GANADO   /   ' + scratch.finishName,
+        [
+          ['Volver al menú', home],
+          ['Repetir misión', () => scratchAt(true, 'inicio')],
+        ],
+      )
+    return
+  }
+  if (phase === 'lab') {
+    const prev = lab.stage
+    lab.step(dt, down, tap, lab.cinematic && takeAdvance())
+    if (prev !== lab.stage) pendingAdvances = 0
+    show('skip', lab.cinematic)
+    show('pause', true)
+    show('touch', !lab.finished && !lab.cinematic && lab.stage !== 'decision')
+    if (lab.finished) {
+      // Una repetición del tramo anterior no debe sustituir un guardado del taller.
+      const test = lab.test || (!!scratchProgress() && scratchProgress() !== 'inicio')
+      blendTo(() => scratchAt(test, 'inicio'))
+    }
+    return
+  }
   if (phase === 'gear') {
     const prev = gear.stage
     gear.step(dt, down, tap, fishing.mouse, gear.cinematic && takeAdvance())
@@ -475,6 +551,14 @@ function update(dt: number) {
     if (prev !== gear.stage) pendingAdvances = 0
     show('skip', gear.cinematic)
     show('pause', true)
+    // La salida de Chuck's ya termina con Jason en la moto. Una repetición
+    // enlaza con una prueba y conserva cualquier partida de Lab Fees.
+    if (gear.finished && !gear.returnedHome) {
+      blendTo(() =>
+        labAt(gear.test || (!!labProgress() && labProgress() !== 'ruta'), 'ruta', gear.save.cash),
+      )
+      return
+    }
     if (gear.finished)
       panel(
         'Equípate<br><em>completada</em>',
@@ -630,6 +714,8 @@ function update(dt: number) {
     }
     case 'trunk':
       for (const [at, key] of trunk.sounds) if (time >= at && time - dt < at) fx(key)
+      if (time >= 4.22 && time - dt < 4.22) itemChange('Gafas de sol')
+      if (time >= trunk.pistolGrip && time - dt < trunk.pistolGrip) itemChange('Pistola')
       if (time >= trunk.duration) skip()
       break
     case 'walkshop': {
@@ -691,16 +777,14 @@ function update(dt: number) {
       break
     }
     case 'grab': {
+      if (time >= 0.65 && time - dt < 0.65) itemChange('Fajo de billetes')
       const elapsed = time - scenes.STRUGGLE
       if (elapsed < 0) break
       if (tap('e', ' ')) {
         if (time - lastPush > 0.13) fx('tug')
         lastPush = time
-        effort = Math.min(0.54, effort + 0.36)
       }
-      const advance = Math.min(effort, dt)
-      fill = Math.min(1, fill + advance / effortDuration)
-      effort -= advance
+      ;({ effort, fill } = struggleStep(dt, tap('e', ' '), effort, fill))
       const remaining = Math.max(0, Math.ceil(struggleLimit - elapsed))
       objective(
         'Forcejeo',
@@ -741,7 +825,11 @@ function update(dt: number) {
     case 'arrest':
       if (time >= scenes.SHOCK && time - dt < scenes.SHOCK) fx('shock')
       if (time >= 1.74 && time - dt < 1.74) fx('land')
-      if (time > 3.05 && time - dt <= 3.05) fx('cuffs')
+      if (time > 3.05 && time - dt <= 3.05) {
+        fx('cuffs')
+        if (progress.cash) itemChange('Fajo de billetes', -1)
+        itemChange('Gafas de sol', -1)
+      }
       for (const [at, sound] of [
         [7.76, 'door'],
         [7.95, 'radio'],
@@ -811,7 +899,10 @@ function safePoint(at: number) {
 }
 function runRoute(dt: number) {
   if (startInAlley && time < scenes.RUN) {
-    if (time >= scenes.DROP && time - dt < scenes.DROP) fx('duct')
+    if (time >= scenes.DROP && time - dt < scenes.DROP) {
+      fx('duct')
+      itemChange('Pistola', -1)
+    }
     return
   }
   if (copX < 0 && time >= scenes.RELEASE + 2) {
@@ -967,6 +1058,8 @@ function render() {
     frame = t * (anim === 'run' ? 11 : anim === 'idle' ? 4 : 8)
   ctx.save()
   art.box(0, 0, 640, 360, '#140e22')
+  if (phase === 'scratch') scratch.draw(ctx)
+  if (phase === 'lab') lab.draw(ctx)
   if (phase === 'gear') gear.draw(ctx, fishing.mouse)
   if (phase === 'fishing') fishing.draw(ctx)
   if (phase === 'opening') opening.draw(ctx)
@@ -1108,6 +1201,7 @@ function render() {
     fade((s - scenes.ARREST_TIME + 0.83) / 0.83)
   }
   if (phase !== 'fishing' && !$('hud').hidden && !lines.length && !cut()) vitals(100, stamina)
+  if (phase !== 'menu' && phase !== 'end') drawChanges(ctx)
   if (dissolve) {
     if (s >= 0.84) dissolve = undefined
     else {
@@ -1153,6 +1247,7 @@ function panel(title: string, tag: string, items: Choice[], compact = true) {
   select(0)
 }
 function openAt(p: Phase, test: boolean = false, resume = false) {
+  clearChanges()
   sandbox = test
   progress = resume && save ? { ...save } : initial()
   if (test && p === 'arrest') progress.arrestAt = END
@@ -1211,6 +1306,49 @@ function gearTests() {
     ['Volver', home],
   ])
 }
+function labAt(test = false, at?: LabPoint, cash = gearProgress() === 'fin' ? gearBalance() : 197) {
+  openAt('lab', test)
+  lab = new LabFees(test, cash, at)
+}
+function chooseLab() {
+  const at = labProgress()
+  if (!at || at === 'ruta') return labAt()
+  if (at === 'fin') return labAt(true, 'ruta')
+  panel('Lab Fees', 'MISIÓN 04   /   KEY LENTO', [
+    ['Continuar   ·   ' + labNames[at], () => labAt()],
+    ['Jugar desde el inicio sin guardar', () => labAt(true, 'ruta')],
+    ['Volver', home],
+  ])
+}
+function labTests() {
+  panel('Lab Fees', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
+    ...(['ruta', 'porche', 'tienda', 'sala', 'lab', 'moto', 'viaje', 'reja', 'caja'] as const).map(
+      (at): Choice => [labNames[at], () => labAt(true, at)],
+    ),
+    ['Volver', home],
+  ])
+}
+function scratchAt(test = false, at?: ScratchPoint) {
+  openAt('scratch', test)
+  scratch = new Scratch(test, at)
+}
+function chooseScratch() {
+  const at = scratchProgress()
+  if (!at || at === 'inicio') return scratchAt()
+  panel('Just a Scratch', at === 'fin' ? 'GANADO   /   ' + paint() : 'MISIÓN 05   /   KEY LENTO', [
+    ...(at !== 'fin' ? [['Continuar   ·   ' + scratchNames[at], () => scratchAt()] as Choice] : []),
+    ['Jugar desde el inicio sin guardar', () => scratchAt(true, 'inicio')],
+    ['Volver', home],
+  ])
+}
+function scratchTests() {
+  panel('Just a Scratch', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
+    ...(['inicio', 'ruta', 'patio', 'entrar', 'reparar', 'motor', 'pintura', 'salir'] as const).map(
+      (at): Choice => [scratchNames[at], () => scratchAt(true, at)],
+    ),
+    ['Volver', home],
+  ])
+}
 function home() {
   goto('menu')
   sandbox = false
@@ -1230,6 +1368,8 @@ function home() {
     ],
     ['Día de pesca', chooseFish],
     ['Equípate', chooseGear],
+    ['Lab Fees', chooseLab],
+    ['Just a Scratch', chooseScratch],
     ['Controles', help],
     [
       'Menú de pruebas',
@@ -1238,6 +1378,8 @@ function home() {
           ['Prólogo', tests],
           ['Día de pesca', () => fishTests()],
           ['Equípate', gearTests],
+          ['Lab Fees', labTests],
+          ['Just a Scratch', scratchTests],
           ['Volver', home],
         ]),
     ],
@@ -1271,7 +1413,7 @@ function help() {
   panel('Controles', 'TECLADO Y RATÓN', [['Volver', phase === 'menu' ? home : pauseGame]])
   $('options').insertAdjacentHTML(
     'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp;  Mayús · Correr<br>E · Interactuar, comprar o avanzar el diálogo<br>Espacio · Saltar, trepar o esquivar<br>Forcejeo · Pulsa E o espacio repetidamente<br>Ratón · Apuntar &nbsp;  Clic · Disparar o golpear<br>Tienda · Mantén E o clic derecho para apuntar<br>Q · Arma o puños &nbsp; R · Recargar &nbsp; Clic der. · Bloquear<br>Cámara lenta con arma · Clic derecho o X<br>Vehículos · A/D Girar &nbsp;  W/S Velocidad o altura<br>Esc · Omitir o pausar &nbsp;  P · Pausa<br>Inicio · ←/→ Avanzar o retroceder 10 s<br>M · Sonido &nbsp;  F · Pantalla completa</p>',
+    '<p class="help">WASD o flechas · Moverse &nbsp;  Mayús · Correr<br>E · Interactuar, comprar o avanzar el diálogo<br>Espacio · Saltar, trepar o esquivar<br>Forcejeo · Pulsa E repetidamente<br>Ratón · Apuntar &nbsp;  Clic · Disparar o golpear<br>Tienda · Mantén E o clic derecho para apuntar<br>Q · Arma o puños &nbsp; R · Recargar &nbsp; Clic der. · Bloquear<br>Cámara lenta con arma · Clic derecho o X<br>Vehículos · A/D Girar &nbsp;  W/S Velocidad o altura<br>Esc · Omitir o pausar &nbsp;  P · Pausa<br>Inicio · ←/→ Avanzar o retroceder 10 s<br>M · Sonido &nbsp;  F · Pantalla completa</p>',
   )
 }
 function resume() {
@@ -1289,6 +1431,8 @@ function resume() {
 }
 function pauseGame() {
   silence()
+  if (phase === 'scratch') scratch.pause()
+  if (phase === 'lab') lab.pause()
   if (phase === 'gear') gear.pause()
   if (phase === 'fishing') fishing.pause()
   $('game').classList.remove('hide-cinema-tools')
@@ -1297,11 +1441,15 @@ function pauseGame() {
     'Pausa',
     sandbox
       ? 'MODO DE PRUEBAS'
-      : phase === 'gear'
-        ? 'EQUÍPATE   /   ' + gear.name
-        : phase === 'fishing'
-          ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
-          : 'CAPÍTULO 01  /  PRÓLOGO',
+      : phase === 'scratch'
+        ? 'JUST A SCRATCH   /   ' + scratch.name
+        : phase === 'lab'
+          ? 'LAB FEES   /   ' + lab.name
+          : phase === 'gear'
+            ? 'EQUÍPATE   /   ' + gear.name
+            : phase === 'fishing'
+              ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
+              : 'CAPÍTULO 01  /  PRÓLOGO',
     [
       ['Reanudar', resume],
       ...(phase === 'opening'
@@ -1319,6 +1467,17 @@ function pauseGame() {
       [
         'Reintentar tramo',
         () => {
+          clearChanges()
+          if (phase === 'scratch') {
+            resume()
+            scratch.retry()
+            return
+          }
+          if (phase === 'lab') {
+            resume()
+            lab.retry()
+            return
+          }
           if (phase === 'gear') {
             resume()
             gear.retry()
@@ -1391,6 +1550,8 @@ function press(k: string) {
         phase !== 'menu' &&
         phase !== 'end' &&
         !(phase === 'gear' && gear.finished) &&
+        !(phase === 'lab' && lab.finished) &&
+        !(phase === 'scratch' && scratch.finished) &&
         !(phase === 'fishing' && fishing.done())
       )
         resume()
@@ -1402,6 +1563,7 @@ function press(k: string) {
     opening.seek(k === 'arrowright' ? 10 : -10)
     return
   }
+  if (phase === 'lab' && lab.key(k)) return
   if (phase === 'gear' && gear.stage === 'catalogo' && k === 'escape') {
     taps.add('backspace')
     return
@@ -1417,6 +1579,8 @@ function press(k: string) {
   if (
     (k === 'e' || k === 'enter' || k === ' ') &&
     (lines.length ||
+      (phase === 'lab' && lab.cinematic) ||
+      (phase === 'scratch' && scratch.cinematic) ||
       (phase === 'gear' && gear.cinematic) ||
       (phase === 'fishing' && fishing.cinematic()))
   ) {
@@ -1466,6 +1630,17 @@ window.addEventListener('auxclick', (e) => {
   if (e.button === 1 && e.target instanceof HTMLCanvasElement) e.preventDefault()
 })
 window.addEventListener('pointerdown', (e) => {
+  if (
+    (phase === 'lab' || phase === 'scratch') &&
+    !paused &&
+    e.button === 0 &&
+    e.target instanceof HTMLCanvasElement
+  ) {
+    fishing.pointer(e)
+    if (phase === 'scratch') scratch.click(fishing.mouse.x, fishing.mouse.y)
+    else lab.click(fishing.mouse.x, fishing.mouse.y)
+    return
+  }
   if (e.pointerType === 'mouse') return
   if (
     (phase === 'fishing' || phase === 'gear') &&
@@ -1480,6 +1655,10 @@ window.addEventListener('pointerdown', (e) => {
 })
 window.addEventListener('pointermove', (e) => {
   if ((phase === 'fishing' || phase === 'gear') && !paused) fishing.pointer(e)
+  if (phase === 'lab' && !paused && lab.stage === 'decision' && e.pointerType === 'mouse') {
+    fishing.pointer(e)
+    lab.hover(fishing.mouse.x, fishing.mouse.y)
+  }
 })
 window.addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'mouse') held.delete(e.button === 0 ? 'fire' : 'mouse')
@@ -1517,19 +1696,34 @@ class Prologue extends Phaser.Scene {
   }
   update(_: number, delta: number) {
     const dt = Number.isFinite(delta) ? Math.max(0, Math.min(delta / 1000, 0.05)) : 1 / 60
-    if (this.retryFrame && paused && (phase === 'fishing' || phase === 'gear')) return
+    if (
+      this.retryFrame &&
+      paused &&
+      (phase === 'fishing' || phase === 'gear' || phase === 'lab' || phase === 'scratch')
+    )
+      return
     try {
       if (phase === 'menu' || phase === 'end') clock += dt
       update(dt)
-      if (!paused && !document.hidden) prologueMix(phase, time, dt, anim === 'aim', startInAlley)
+      if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch')
+        prologueMix(phase, time, dt, anim === 'aim', startInAlley)
       ambience(paused || document.hidden ? 'menu' : phase, time)
       render()
       this.buffer.refresh()
       this.retryFrame = false
     } catch (error) {
-      if (phase === 'gear' ? gear.finished : phase !== 'fishing' || fishing.done()) throw error
-      const mission = phase === 'gear' ? gear : fishing
-      const chapter = phase === 'gear' ? gear.name : fishing.chapters[fishing.index]
+      const mission =
+        phase === 'scratch'
+          ? scratch
+          : phase === 'lab'
+            ? lab
+            : phase === 'gear'
+              ? gear
+              : phase === 'fishing'
+                ? fishing
+                : undefined
+      if (!mission || ('finished' in mission ? mission.finished : mission.done())) throw error
+      const chapter = 'name' in mission ? mission.name : fishing.chapters[fishing.index]
       // Una excepción sin manejar interrumpe el bucle de Phaser. Descartar el
       // contexto parcial (incluida la pila de recortes) y dibujar de nuevo.
       console.error(phase, chapter, error)

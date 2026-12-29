@@ -85,12 +85,15 @@ export function armed(
   flash = false,
   draw = 1,
   reload = 0,
+  running = false,
 ) {
   const change = Math.sin(Math.PI * reload) ** 2
   const reach = Math.sin(Math.PI * limit((reload - 0.13) / 0.64)) ** 2
-  const bounce = moving ? Math.abs(Math.cos((Math.floor(frame) * Math.PI) / 4)) * 2 : 0
+  const bounce = moving
+    ? Math.abs(Math.cos((Math.floor(frame) * Math.PI) / 4)) * (running ? 3 : 2)
+    : 0
   const lift = 1 - draw
-  const sx = 4,
+  const sx = running ? 7 : 4,
     sy = -46 - bounce
   const a = angle + 0.81 * lift - change * 0.38
   const length = 26 - 8 * change - 14 * lift - (flash ? 5 : 0)
@@ -105,7 +108,7 @@ export function armed(
   c.scale(dir, 1)
   arm(
     c,
-    -2,
+    running ? 2 : -2,
     sy,
     (supportX + sx) * 0.5 - 1,
     (sy + supportY) * 0.5 + bend + 3,
@@ -114,7 +117,7 @@ export function armed(
     true,
   )
   c.restore()
-  actor(key, x, y, moving ? 'gunwalk' : 'gunidle', dir > 0 ? 3 : 1, frame, z)
+  actor(key, x, y, moving ? (running ? 'run' : 'gunwalk') : 'gunidle', dir > 0 ? 3 : 1, frame, z)
   local(c, x, y, z)
   c.scale(dir, 1)
   if (reach > 0.05) {

@@ -1,3 +1,4 @@
+import { itemChange } from '../objetos'
 import type { Fallen } from './impactos'
 import { actor, box as b, label as l } from '../arte'
 import { fx, motor, atmosphere, cutEffects } from '../audio'
@@ -71,6 +72,7 @@ function read() {
   return initial()
 }
 let saved = read()
+export const balance = () => saved.cash
 export const progress = () => saved.stage
 export const names: Record<Checkpoint, string> = {
   inicio: 'Hazte con otra arma',
@@ -150,6 +152,7 @@ export class Gear {
     this.plus = this.save.plus
     this.enter(at ?? this.save.stage)
   }
+  returnedHome = false
   get cinematic() {
     return !!after[this.stage]
   }
@@ -208,7 +211,14 @@ export class Gear {
     }
     if (stage === 'catalogo') fx('ui')
     if (stage === 'compra') {
+      const previous = this.save.cash
       this.purchase()
+      if (this.save.cash < previous) {
+        itemChange('Efectivo ($' + (previous - this.save.cash) + ')', -1)
+        itemChange('Moreland 850')
+        if (this.plus) itemChange('Depósito ampliado')
+        itemChange('Cartuchos ×' + (this.save.ammo + this.save.reserve))
+      }
       this.write('salida')
       fx('register')
     }
@@ -250,6 +260,7 @@ export class Gear {
       fx('dial')
     }
     if (stage === 'partida') fx('step')
+    if (stage === 'casa') this.returnedHome = true
     if (stage === 'fin') fx('access')
     if (checkpoints.includes(stage as Checkpoint)) this.write(stage as Checkpoint)
   }
@@ -431,7 +442,7 @@ export class Gear {
           'ride',
           h.x,
           h.y,
-          h.move ? 'carryWalk' : 'carryIdle',
+          h.move ? (h.running ? 'run' : 'carryWalk') : 'carryIdle',
           h.dir,
           h.move ? h.cycle : a * 3,
           1.17,
@@ -466,9 +477,9 @@ export class Gear {
             ['kgreen', 'kblue', 'krust'][i],
             495 + 42 * i + [-78, -39, -26][i] * k,
             237 + [24, 54, 19][i] * k,
-            k < 1 ? 'walk' : 'idle',
+            k < 1 ? 'run' : 'idle',
             1,
-            a * 8,
+            a * 11,
             0.98,
           )
       }

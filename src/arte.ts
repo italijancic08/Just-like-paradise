@@ -183,6 +183,17 @@ export function glow(x: number, y: number, w: number, col: string) {
   c.fillRect(x - w, y - w, w * 2, w * 2)
 }
 export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 0, scale = 1) {
+  // El atlas adicional usa una fila de cuatro direcciones por personaje.
+  // Las carreras originales del prólogo conservan sus propios cuadros.
+  if (
+    a === 'run' &&
+    !sprites[key]?.includes('run') &&
+    sprites.carrera.includes(key) &&
+    imageFor('carrera')
+  ) {
+    a = key
+    key = 'carrera'
+  }
   let im = imageFor(key)
   if (!im || !sprites[key]?.length) {
     warnMissing(key)

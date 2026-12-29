@@ -6,6 +6,7 @@ export type Pose =
   | 'quieto'
   | 'habla'
   | 'anda'
+  | 'corre'
   | 'apunta'
   | 'llama'
   | 'cara'
@@ -34,6 +35,18 @@ export function person(
   speaking = false,
   variant = '',
 ) {
+  if (pose === 'corre' && (who === 'Donnie' || who === 'Jason')) {
+    actor(
+      who === 'Jason' ? 'duval' : 'donHurt',
+      x,
+      feet,
+      'run',
+      dir > 0 ? 3 : 1,
+      t * 11,
+      z * (who === 'Jason' ? 1.06 : 1),
+    )
+    return
+  }
   if (pose === 'arma' && (who === 'Jason' || who === 'Kingfisher')) {
     const key = who === 'Jason' ? 'jfight' : variant === 'pañuelo' ? 'skipper' : 'hunter'
     armed(c, key, x, feet, z * (who === 'Jason' ? 1.06 : 1), dir, t * 5)

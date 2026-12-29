@@ -1012,7 +1012,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         306,
         2.58,
         1,
-        help && reach === 1 ? 'apunta' : 'anda',
+        run ? 'corre' : help && reach === 1 ? 'apunta' : 'anda',
       )
       c.save()
       c.beginPath()
@@ -1023,7 +1023,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         303 + 42 * (1 - lift),
         2.47,
         run ? 1 : -1,
-        run ? 'anda' : lift < 0.8 ? 'sueño' : 'habla',
+        run ? 'corre' : lift < 0.8 ? 'sueño' : 'habla',
       )
       c.restore()
     }
@@ -1278,10 +1278,6 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     }
     if (read) actor('duval', 255 + u * 38, 304, 'answer', 3, 1, 2.56)
     else j(paid ? 338 - u * 27 : 310 + u * 31, 304, 2.45, 1, paid ? 'paga' : 'apunta', 'casa')
-    if (paid) {
-      label('+$220', 454, 109 + drift, 27, ink, true, 'Title')
-      label('+$220', 454, 107 + drift, 27, mint, true, 'Title')
-    }
   } else if (is('alba', 'llegadaBrian', 'grito', 'encargo')) {
     driveway(c, t, id, u)
   } else if (id === 'techo') {

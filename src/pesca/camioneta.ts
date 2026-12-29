@@ -88,8 +88,9 @@ export function pickupSide(
   walk: number,
   moving: boolean,
   action = 'idle',
+  finish?: Finish,
 ) {
-  const f = jason ? teal : silver
+  const f = finish ?? (jason ? teal : silver)
   local(c, x, y, z)
   p('#3626396b', -165, 6, -113, -10, 132, -8, 157, 2, 125, 12, -121, 12)
   b(-142, -37, 281, 19, ink)
@@ -163,7 +164,10 @@ export function pickupSide(
     c.save()
     const step = exit > 0.24 && exit < 0.97
     const bx = 8 + exit * 11 + walk * (jason ? 115 : 170)
-    const by = 6 + exit * 13 + Math.sin(exit * Math.PI) * 5
+    // La Ganado tiene una ventanilla estrecha. Ajustar al asiento y volver a la
+    // escala de pie a medida que sale, sin levantar el cuerpo sobre el techo.
+    const seated = finish ? 1 - ease(exit / 0.72) : 0
+    const by = 6 + exit * 13 + Math.sin(exit * Math.PI) * 5 - seated * 34
     if (!outside) {
       c.beginPath()
       c.rect(-17, -119, 75, 92 + ease(exit / 0.77) * 52)
@@ -171,19 +175,20 @@ export function pickupSide(
     }
     // El pasajero va sentado, con las rodillas por encima del umbral.
     // Al salir se libera la mano y las piernas pasan delante del estribo.
-    const z = 1.45 + exit * 0.2
+    const z = 1.45 + exit * 0.2 - seated * 0.36
     const reach = !step && walk === 0 && (exit < 0.25 || open > 0.06)
     if (reach && jason) {
       actor('jfight', bx, by, 'gunidle', 3, 0, z)
-      const hx = bx + 26 + open * 15,
-        hy = by - 66 + open * 9
+      const shoulder = by + seated * 21,
+        hx = bx + 26 + open * 15,
+        hy = shoulder - 66 + open * 9
       for (const [width, col] of [
         [13, ink],
         [10, '#e49261'],
         [6, '#ffb575'],
       ] as const) {
-        line(c, bx + 4, by - 67, bx + 12, by - 47, width, col)
-        line(c, bx + 12, by - 47, hx, hy, width, col)
+        line(c, bx + 4, shoulder - 67, bx + 12, shoulder - 47, width, col)
+        line(c, bx + 12, shoulder - 47, hx, hy, width, col)
       }
       b(hx - 4, hy - 4, 9, 8, '#ffb575')
     } else {
