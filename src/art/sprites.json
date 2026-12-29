@@ -497,5 +497,41 @@
     "hold",
     "haul",
     "exchange"
+  ],
+  "ride": [
+    "moto",
+    "park",
+    "punch",
+    "guard",
+    "hit",
+    "shotgun",
+    "fall",
+    "bajar"
+  ],
+  "andrew": [
+    "idle",
+    "talk",
+    "show"
+  ],
+  "kgreen": [
+    "idle",
+    "walk",
+    "punch",
+    "hit",
+    "fall"
+  ],
+  "kblue": [
+    "idle",
+    "walk",
+    "punch",
+    "hit",
+    "fall"
+  ],
+  "krust": [
+    "idle",
+    "walk",
+    "punch",
+    "hit",
+    "fall"
   ]
 }

@@ -4,6 +4,14 @@ import { type C, line, disc, ice, ink, gold, pink, mint, limit, local, rnd, truc
 
 // Las distancias se comparten entre perspectiva, radar y audio.
 const stops = {
+  moto: [
+    [0, 'Barrio del Faro'],
+    [4, 'Manglar Sur'],
+    [10, 'Viaducto'],
+    [20, 'Isla Mangle'],
+    [26, 'Key Lento'],
+    [32, 'Chuck’s Tackle & Shot'],
+  ],
   cal: [
     [0, 'Marina de Brian'],
     [6, 'Bahía Coral'],
@@ -24,7 +32,7 @@ const stops = {
   ],
 } as const
 export function zone(mode: string, d: number) {
-  const route = mode === 'cal' ? stops.cal : stops.casa
+  const route = mode === 'moto' ? stops.moto : mode === 'cal' ? stops.cal : stops.casa
   let name: string = route[0][1]
   for (const [start, place] of route) if (d >= start) name = place
   const bridge = ['Puente del Cayo', 'Viaducto', 'Canal Norte'].includes(name)
@@ -189,7 +197,14 @@ export function highway(
         }
       }
     }
-    if (marina) b(0, y, x - w - 14 * q, 1, band ? '#163552' : '#183758')
+    if (marina)
+      b(
+        0,
+        y,
+        x - w - 14 * q,
+        1,
+        mode === 'moto' ? (band ? '#177e93' : '#22869b') : band ? '#163552' : '#183758',
+      )
     if (bridge || marina) {
       for (let i = 0; i < 7; i++) {
         const u = (rnd(Math.floor(s * 15) * 7 + i) * 640 + t * 3) % 640
@@ -198,7 +213,21 @@ export function highway(
       }
     }
     b(x - w - 23 * q, y, 2 * w + 46 * q, 1, cross ? '#414057' : woods ? '#504449' : '#898292')
-    b(x - w, y, 2 * w, 1, cross ? '#414057' : band ? '#35364d' : '#34354b')
+    b(
+      x - w,
+      y,
+      2 * w,
+      1,
+      cross
+        ? '#414057'
+        : mode === 'moto'
+          ? band
+            ? '#676073'
+            : '#686376'
+          : band
+            ? '#35364d'
+            : '#34354b',
+    )
     if (q > 0.13) {
       const n = Math.floor(s * 13)
       for (let j = 0; j < 3; j++)

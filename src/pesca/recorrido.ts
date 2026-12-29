@@ -1,6 +1,6 @@
 import { vitals, objective, tip } from './hud'
 import { Track } from './gps'
-import { box as b, poly as p, gradient, glow, label } from '../arte'
+import { actor, box as b, poly as p, gradient, glow, label } from '../arte'
 import { highway, channel } from './cayos'
 import { fx } from '../audio'
 import {
@@ -22,7 +22,7 @@ import {
   rain,
   truck,
 } from './taller'
-type Mode = 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa'
+type Mode = 'moto' | 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa'
 type Target = {
   d: number
   x: number
@@ -33,6 +33,7 @@ type Target = {
   passed?: boolean
 }
 const routes = {
+  moto: ['ANDÁ A CHUCK’S TACKLE & SHOT', 36],
   lancha: ['SEGUÍ A DONNIE', 67],
   despegue: ['SALÍ DEL PANTANO', 22],
   vuelo: ['VOLVÉ A LA MARINA', 43],
@@ -40,6 +41,7 @@ const routes = {
   casa: ['VOLVÉ A TU CASA', 60],
 } as const
 const radio = {
+  moto: [],
   lancha: [
     'Cal  ·  ¡Va a pasar por encima del puente!',
     'Jason  ·  ¡Ahí va el primero! Acercate a la carga.',
@@ -205,7 +207,7 @@ export class Course {
     this.targets.push({ d, x, h, id: this.targets.length, velocity, done: false })
   }
   get road() {
-    return this.mode === 'casa' || this.mode === 'cal'
+    return this.mode === 'moto' || this.mode === 'casa' || this.mode === 'cal'
   }
   get air() {
     return !this.road && this.mode !== 'lancha'
@@ -228,7 +230,20 @@ export class Course {
     this.notice -= dt
     const dir = +down('d', 'arrowright') - +down('a', 'arrowleft'),
       up = +down('w', 'arrowup') - +down('s', 'arrowdown')
-    const speed = this.air ? 1 : up > 0 ? 1.33 : up < 0 ? 0.6 : 1
+    const bike = this.mode === 'moto'
+    const speed = bike
+      ? up > 0
+        ? 1.55
+        : up < 0
+          ? 0.17
+          : 0.91
+      : this.air
+        ? 1
+        : up > 0
+          ? 1.33
+          : up < 0
+            ? 0.6
+            : 1
     this.speed += (speed * (this.hit > 0.48 ? 0.23 : 1) - this.speed) * dt * 3
     // El reloj de lanzamiento es independiente del acelerador. Cada bulto queda a flote hasta recogerlo.
     this.distance += dt * this.speed
@@ -271,7 +286,7 @@ export class Course {
       if (e.done || (this.mode === 'lancha' && this.time < 15 + 20 * e.id)) continue
       const dz = e.d - this.distance,
         hit =
-          Math.abs(this.x - e.x) < (this.road ? 0.52 : this.air ? 0.49 : 0.39) &&
+          Math.abs(this.x - e.x) < (bike ? 0.275 : this.road ? 0.52 : this.air ? 0.49 : 0.39) &&
           (!this.air || Math.abs(this.h - e.h) < 0.29)
       if (dz < 0.14 && (!this.road || dz > -0.09) && hit) {
         e.done = true
@@ -343,7 +358,7 @@ export class Course {
     const scale = (dz: number) => 1 / (1 + Math.max(-0.29, dz) * (road ? 1.26 : air ? 0.8 : 1.02))
     c.save()
     if (this.hit > 0.84) c.translate(Math.sin(t * 94) * 4, Math.sin(t * 65) * 3)
-    weather(c, t, h, storm, road, pan)
+    weather(c, t, h, storm, road && this.mode !== 'moto', pan)
     if (!road) {
       gradient(
         h,
@@ -503,17 +518,23 @@ export class Course {
       }
     if (road) {
       // Un cartel en cada cambio de isla.
-      for (const [at, title] of (this.mode === 'cal'
+      for (const [at, title] of (this.mode === 'moto'
         ? [
-            [12, 'MANGLAR SUR'],
-            [28, 'LOS CAYOS'],
-            [51, 'CASA DE CAL'],
+            [9, 'VIADUCTO'],
+            [22, 'KEY LENTO'],
+            [33, 'CHUCK’S'],
           ]
-        : [
-            [12, 'VIADUCTO'],
-            [28, 'ISLA MANGLE'],
-            [43, 'KEY LENTO'],
-          ]) as [number, string][]) {
+        : this.mode === 'cal'
+          ? [
+              [12, 'MANGLAR SUR'],
+              [28, 'LOS CAYOS'],
+              [51, 'CASA DE CAL'],
+            ]
+          : [
+              [12, 'VIADUCTO'],
+              [28, 'ISLA MANGLE'],
+              [43, 'KEY LENTO'],
+            ]) as [number, string][]) {
         const dz = at - d
         if (dz < -0.17 || dz > 19) continue
         const q = scale(dz)
@@ -526,15 +547,21 @@ export class Course {
         label(title + '  ↑', 0, -214, 26, ice, true, 'Title')
         c.restore()
       }
-      truck(
-        c,
-        player,
-        304 + Math.sin(t * 24),
-        1.12,
-        '#296269',
-        true,
-        this.hit > 0 || this.speed < 0.83,
-      )
+      if (this.mode === 'moto') {
+        local(c, player, 293, 1, limit(this.vx * 0.12 + a * 0.06, -0.21, 0.21))
+        actor('ride', 0, 0, 'moto', 2, this.distance * 12, 1.37)
+        if (this.speed < 0.7) glow(0, -28, 18, '#ff3311b0')
+        c.restore()
+      } else
+        truck(
+          c,
+          player,
+          304 + Math.sin(t * 24),
+          1.12,
+          '#296269',
+          true,
+          this.hit > 0 || this.speed < 0.83,
+        )
       if (this.mode === 'casa') {
         b(0, 0, 640, 360, '#4974ab15')
         for (let i = 0; i < 148; i++) {
@@ -549,7 +576,7 @@ export class Course {
     } else boat(c, player, 298, t, 0.043 * this.vx)
     c.restore()
     if (this.hit > 0.89) b(0, 0, 640, 360, '#ff514841')
-    vitals()
+    vitals(this.mode === 'moto' ? 100 - this.damage * 25 : 100)
     objective(c, routes[this.mode][0])
     if (!road) {
       const next = this.next
@@ -583,6 +610,14 @@ export class Course {
       road,
       air,
     )
+    if (this.mode === 'moto') {
+      b(461, 12, 82, 22, '#101225e3')
+      label(Math.round(this.speed * 76) + ' km/h', 502, 27, 12, ice, true)
+      if (this.notice > 0) tip(c, this.msg, pink)
+      else if (t < 6) tip(c, 'A / D   Girar     W   Acelerar\nS   Frenar')
+      else if (this.goal - d < 4) tip(c, 'Armería a la derecha   →', gold)
+      return
+    }
     const piece = this.mode === 'lancha' ? limit(t / 67) : f,
       n = Math.floor(piece * 4),
       hint = air

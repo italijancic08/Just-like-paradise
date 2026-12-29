@@ -1,3 +1,4 @@
+import { Gear, names as gearNames, progress as gearProgress } from './equipate/mision'
 import { vitals } from './pesca/hud'
 import { cafeCall } from './pesca/telefono'
 import * as fishing from './pesca/mision'
@@ -42,6 +43,7 @@ const action = () => tap('e', 'enter')
 const clamp = Phaser.Math.Clamp
 type Phase =
   | 'fishing'
+  | 'gear'
   | 'menu'
   | 'opening'
   | 'intro'
@@ -140,9 +142,11 @@ let step = 0,
   startInAlley = false,
   menuIndex = 0,
   choices: HTMLButtonElement[] = []
+let gear: Gear
 let stamina = 1
 let ctx: CanvasRenderingContext2D
 const cut = () =>
+  (phase === 'gear' && gear.cinematic) ||
   (phase === 'fishing' && fishing.cinematic()) ||
   [
     'opening',
@@ -184,6 +188,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   // La pausa en la garita no exige volver a presionar la flecha al terminar.
   const crossing = cleared || (phase === 'hall' && p === 'control')
   const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
+  if (phase === 'gear' && gear) gear.pause()
   if (phase === 'opening') opening.stop()
   if (phase === 'fishing' && p !== 'fishing') fishing.stop()
   $('game').classList.toggle('cinema', p === 'opening')
@@ -392,6 +397,11 @@ function foot(dt: number, fast = false) {
   }
 }
 function skip() {
+  if (phase === 'gear') {
+    pendingAdvances = 0
+    gear.skip()
+    return
+  }
   if (phase === 'fishing') {
     pendingAdvances = 0
     fishing.skip()
@@ -421,6 +431,23 @@ function update(dt: number) {
     0,
     1,
   )
+  if (phase === 'gear') {
+    const prev = gear.stage
+    gear.step(dt, down, tap, fishing.mouse, gear.cinematic && takeAdvance())
+    if (prev !== gear.stage) pendingAdvances = 0
+    show('skip', gear.cinematic)
+    show('pause', true)
+    if (gear.finished)
+      panel(
+        'Equípate<br><em>completada</em>',
+        gear.test ? 'FIN DE LA PRUEBA' : 'MORELAND 850   /   SALDO $' + gear.save.cash,
+        [
+          ['Volver al menú', home],
+          ['Repetir misión', () => gearAt(true, 'inicio')],
+        ],
+      )
+    return
+  }
   if (phase !== 'fishing') show('skip', cut() && !lines.length)
   show('pause', true)
   if (phase === 'fishing') {
@@ -436,6 +463,7 @@ function update(dt: number) {
         'Día de pesca<br><em>completada</em>',
         sandbox ? 'FIN DE LA PRUEBA' : 'CAPÍTULO 01  /  LEÓNIDA',
         [
+          ['Seguir con Equípate', () => (sandbox ? gearAt(true, 'inicio') : chooseGear())],
           ['Volver al menú', home],
           ['Repetir misión', () => fishAt(0, sandbox)],
         ],
@@ -894,6 +922,7 @@ function render() {
     frame = t * (anim === 'run' ? 11 : anim === 'idle' ? 4 : 8)
   ctx.save()
   art.box(0, 0, 640, 360, '#140e22')
+  if (phase === 'gear') gear.draw(ctx, fishing.mouse)
   if (phase === 'fishing') fishing.draw(ctx)
   if (phase === 'opening') opening.draw(ctx)
   if (phase === 'menu') art.meeting(t)
@@ -1107,6 +1136,28 @@ function fishTests(second = false) {
     ['Volver', home],
   ])
 }
+function gearAt(test = false, at?: keyof typeof gearNames) {
+  openAt('gear', test)
+  gear = new Gear(test, at)
+}
+function chooseGear() {
+  const at = gearProgress()
+  if (at === 'inicio') return gearAt()
+  if (at === 'fin') return gearAt(true, 'inicio')
+  panel('Equípate', 'MISIÓN 03   /   KEY LENTO', [
+    ['Continuar   ·   ' + gearNames[at], () => gearAt()],
+    ['Jugar desde el inicio sin guardar', () => gearAt(true, 'inicio')],
+    ['Volver', home],
+  ])
+}
+function gearTests() {
+  panel('Equípate', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
+    ...(['inicio', 'ruta', 'afuera', 'tienda', 'salida', 'pelea', 'llamada'] as const).map(
+      (at): Choice => [gearNames[at], () => gearAt(true, at)],
+    ),
+    ['Volver', home],
+  ])
+}
 function home() {
   goto('menu')
   sandbox = false
@@ -1125,6 +1176,7 @@ function home() {
       },
     ],
     ['Día de pesca', chooseFish],
+    ['Equípate', chooseGear],
     ['Controles', help],
     [
       'Menú de pruebas',
@@ -1132,6 +1184,7 @@ function home() {
         panel('Pruebas', 'SELECCIONÁ UNA SECUENCIA', [
           ['Prólogo', tests],
           ['Día de pesca', () => fishTests()],
+          ['Equípate', gearTests],
           ['Volver', home],
         ]),
     ],
@@ -1164,7 +1217,7 @@ function help() {
   panel('Controles', 'TECLADO Y MOUSE', [['Volver', phase === 'menu' ? home : pauseGame]])
   $('options').insertAdjacentHTML(
     'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>Día de pesca · A/D Girar · W/S Velocidad o altura<br>Combate · WASD Moverse · Mouse Apuntar · Clic Disparar<br>R Recargar · E Interactuar o avanzar un plano<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
+    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>Día de pesca · A/D Girar · W/S Velocidad o altura<br>Combate · WASD Moverse · Mouse Apuntar · Clic Disparar<br>R Recargar · E Interactuar o avanzar un plano<br>Equípate · Clic Golpear · Clic derecho Bloquear · Espacio Esquivar<br>Q Escopeta / puños · R Recargar · E Comprar o registrar<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
   )
 }
 function resume() {
@@ -1181,6 +1234,7 @@ function resume() {
   show('touch', !lines.length && !$('hud').hidden)
 }
 function pauseGame() {
+  if (phase === 'gear') gear.pause()
   if (phase === 'fishing') fishing.pause()
   $('game').classList.remove('hide-cinema-tools')
   if (phase === 'opening') opening.pause()
@@ -1188,9 +1242,11 @@ function pauseGame() {
     'Pausa',
     sandbox
       ? 'MODO DE PRUEBAS'
-      : phase === 'fishing'
-        ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
-        : 'CAPÍTULO 01  /  PRÓLOGO',
+      : phase === 'gear'
+        ? 'EQUÍPATE   /   ' + gear.name
+        : phase === 'fishing'
+          ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
+          : 'CAPÍTULO 01  /  PRÓLOGO',
     [
       ['Reanudar', resume],
       ...(phase === 'opening'
@@ -1208,6 +1264,11 @@ function pauseGame() {
       [
         'Reintentar tramo',
         () => {
+          if (phase === 'gear') {
+            resume()
+            gear.retry()
+            return
+          }
           if (phase === 'fishing') {
             resume()
             fishing.retry()
@@ -1271,13 +1332,23 @@ function press(k: string) {
     if (k === 'arrowup' || k === 'w') select(menuIndex - 1)
     if (k === 'enter' || k === ' ') choices[menuIndex]?.click()
     if (k === 'escape' || k === 'p') {
-      if (phase !== 'menu' && phase !== 'end' && !(phase === 'fishing' && fishing.done())) resume()
+      if (
+        phase !== 'menu' &&
+        phase !== 'end' &&
+        !(phase === 'gear' && gear.finished) &&
+        !(phase === 'fishing' && fishing.done())
+      )
+        resume()
       else home()
     }
     return
   }
   if (phase === 'opening' && (k === 'arrowright' || k === 'arrowleft')) {
     opening.seek(k === 'arrowright' ? 10 : -10)
+    return
+  }
+  if (phase === 'gear' && gear.stage === 'catalogo' && k === 'escape') {
+    taps.add('backspace')
     return
   }
   if (k === 'escape' && cut()) {
@@ -1290,7 +1361,9 @@ function press(k: string) {
   }
   if (
     (k === 'e' || k === 'enter' || k === ' ') &&
-    (lines.length || (phase === 'fishing' && fishing.cinematic()))
+    (lines.length ||
+      (phase === 'gear' && gear.cinematic) ||
+      (phase === 'fishing' && fishing.cinematic()))
   ) {
     pendingAdvances++
     return
@@ -1301,7 +1374,11 @@ function press(k: string) {
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   const k = e.key.toLowerCase()
-  if (k.startsWith('arrow') || [' ', 'enter', 'escape'].includes(k) || (k === 'e' && !paused))
+  if (
+    k.startsWith('arrow') ||
+    [' ', 'enter', 'escape'].includes(k) ||
+    ((k === 'e' || k === 'backspace') && !paused)
+  )
     e.preventDefault()
   if (!e.repeat) press(k)
 })
@@ -1316,14 +1393,19 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('pointerdown', (e) => {
-  if (phase === 'fishing' && !paused && e.button === 0 && e.target instanceof HTMLCanvasElement) {
+  if (
+    (phase === 'fishing' || phase === 'gear') &&
+    !paused &&
+    e.button === 0 &&
+    e.target instanceof HTMLCanvasElement
+  ) {
     fishing.pointer(e)
-    if (fishing.camp) press('fire')
+    if (phase === 'gear' ? gear.stage === 'pelea' : fishing.camp) press('fire')
   }
   if (e.button === 2) press('mouse')
 })
 window.addEventListener('pointermove', (e) => {
-  if (phase === 'fishing' && !paused) fishing.pointer(e)
+  if ((phase === 'fishing' || phase === 'gear') && !paused) fishing.pointer(e)
 })
 window.addEventListener('pointerup', (e) => held.delete(e.button === 0 ? 'fire' : 'mouse'))
 window.addEventListener('pointercancel', () => {
@@ -1359,7 +1441,7 @@ class Prologue extends Phaser.Scene {
   }
   update(_: number, delta: number) {
     const dt = Number.isFinite(delta) ? Math.max(0, Math.min(delta / 1000, 0.05)) : 1 / 60
-    if (this.retryFrame && paused && phase === 'fishing') return
+    if (this.retryFrame && paused && (phase === 'fishing' || phase === 'gear')) return
     try {
       if (phase === 'menu' || phase === 'end') clock += dt
       update(dt)
@@ -1368,10 +1450,12 @@ class Prologue extends Phaser.Scene {
       this.buffer.refresh()
       this.retryFrame = false
     } catch (error) {
-      if (phase !== 'fishing' || fishing.done()) throw error
+      if (phase === 'gear' ? gear.finished : phase !== 'fishing' || fishing.done()) throw error
+      const mission = phase === 'gear' ? gear : fishing
+      const chapter = phase === 'gear' ? gear.name : fishing.chapters[fishing.index]
       // Una excepción sin manejar interrumpe el bucle de Phaser. Descartar el
       // contexto parcial (incluida la pila de recortes) y dibujar de nuevo.
-      console.error('Día de pesca', fishing.chapters[fishing.index], error)
+      console.error(phase, chapter, error)
       ctx.canvas.width = 640
       art.ctx(ctx)
       pendingAdvances = 0
@@ -1379,13 +1463,13 @@ class Prologue extends Phaser.Scene {
         this.retryFrame = true
         return
       }
-      fishing.pause()
-      panel('Error de juego', fishing.chapters[fishing.index], [
+      mission.pause()
+      panel('Error de juego', chapter, [
         [
           'Reintentar tramo',
           () => {
             this.retryFrame = false
-            fishing.retry()
+            mission.retry()
             resume()
           },
         ],

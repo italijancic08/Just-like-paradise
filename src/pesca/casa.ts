@@ -212,7 +212,11 @@ function shore(c: C, t: number) {
   b(0, 313, 640, 3, '#fff0b4')
 }
 
-function yard(c: C, t: number, working: boolean) {
+export function homeDay(c: C, t: number) {
+  shore(c, t)
+  yard(c, t, false, false)
+}
+function yard(c: C, t: number, working: boolean, onRoof = true) {
   p('#613f4645', 330, 212, 630, 217, 640, 281, 459, 279, 376, 256)
   local(c, 146, 87, 0.71)
   house(c, t, true, 0, true)
@@ -226,7 +230,7 @@ function yard(c: C, t: number, working: boolean) {
   b(480, 15, 4, 5, ice)
   for (const x of [352, 383]) line(c, x, 195, x + 18, 18, 5, '#725044')
   for (let j = 0; j < 11; j++) b(353 + j * 1.65, 187 - j * 16, 32, 4, '#dfb585')
-  actor('duval', 427, 23, working ? 'fix' : 'idle', 1, t * 5, 1.03)
+  if (onRoof) actor('duval', 427, 23, working ? 'fix' : 'idle', 1, t * 5, 1.03)
   // Salvavidas, toalla y macetas.
   disc(c, 550, 172, 23, ink)
   disc(c, 550, 172, 21, '#e95335')
