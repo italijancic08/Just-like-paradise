@@ -1,3 +1,5 @@
+import { carWindow, recording } from './fauna'
+import { armed, binoculars, lenses } from './manos'
 import { cockpit } from './avion'
 import { arrival, house, rooftop, driveway } from './casa'
 import { phone } from './telefono'
@@ -298,93 +300,6 @@ function bag(x: number, y: number, z: number, c: C) {
   c.restore()
 }
 
-// El primer plano del perro se abre para revelar al conductor.
-function passenger(c: C, x: number, y: number, z: number, t: number) {
-  local(c, x, y, z, Math.sin(t * 4) * 0.03)
-  const fur = '#ad5034',
-    edge = '#582e31',
-    light = '#e5974c'
-  p(
-    edge,
-    -48,
-    70,
-    -36,
-    20,
-    -42,
-    -19,
-    -25,
-    -37,
-    12,
-    -37,
-    28,
-    -28,
-    34,
-    -6,
-    65,
-    -4,
-    62,
-    16,
-    44,
-    28,
-    16,
-    33,
-    28,
-    70,
-  )
-  p(
-    fur,
-    -44,
-    70,
-    -31,
-    18,
-    -38,
-    -19,
-    -20,
-    -34,
-    14,
-    -34,
-    26,
-    -23,
-    31,
-    -2,
-    61,
-    0,
-    57,
-    14,
-    38,
-    24,
-    8,
-    27,
-    24,
-    70,
-  )
-  p(light, -12, -30, 16, -30, 25, -18, 26, 5, 55, 8, 41, 19, 5, 24, 1, 36, -12, 27)
-  p(edge, -12, -29, -31, -27, -59, 4, -55, 21, -43, 26, -22, 14)
-  p('#773635', -19, -25, -32, -20, -52, 4, -49, 19, -37, 15)
-  p('#f9c988', 15, 8, 32, -5, 60, -2, 59, 11, 52, 16, 16, 17)
-  b(52, -4, 13, 10, ink)
-  b(56, -3, 6, 2, '#91645b')
-  b(17, 16, 34, 5, ink)
-  b(29, 19, 12, 8 + 3 * Math.sin(t * 10), pink)
-  b(-16, -17, 55, 6, '#f8ba34')
-  b(-1, -20, 31, 22, gold)
-  b(2, -17, 25, 16, ink)
-  p('#3f7179', 5, -16, 21, -16, 6, -4)
-  b(33, -18, 10, 17, gold)
-  b(35, -15, 7, 11, ink)
-  p('#ca2e44', -37, 24, 13, 37, 16, 46, -39, 34)
-  b(-3, 38, 10, 10, gold)
-  line(c, 45, 78, 86, 11, 10, ink)
-  line(c, 50, 77, 91, 11, 2, '#75637a')
-  for (let i = 0; i < 2; i++) {
-    let h = 36 + i * 17
-    b(-7, h, 70, 14, fur)
-    b(-6, h, 62, 4, light)
-    b(65 - 10 * i, h - 2, 19, 18, '#ffd496')
-    b(65 - 10 * i, h + 11, 18, 4, '#b87150')
-  }
-  c.restore()
-}
 function hangarPier(c: C, x: number, y: number) {
   local(c, x, y, 1)
   for (let i = -1; i < 4; i++) {
@@ -426,7 +341,7 @@ function lettering(c: C) {
   }
   c.restore()
 }
-export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
+export function scene(c: C, group: string, shot: Shot, s: number, t: number, manualCut = false) {
   const [dur, id, speaker, text] = shot,
     u = limit(s / dur),
     drift = Math.sin(t * 1.7) * 2
@@ -573,97 +488,9 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
     street(c, t, true)
     for (let i = 0; i < 23; i++)
       b(((rnd(i) * 900 + 1300 - u * 1250) % 900) - 260, rnd(i + 7) * 255, 174, 4, '#fdf1be56')
-    const close = id === 'perro'
-    p('#31253c', 0, 12, 415, 12, 609, 291, 0, 291)
-    p('#76bfc2', 213, 40, 401, 40, 545, 249, 302, 249)
-    p('#513e60', 0, 0, 450, 0, 627, 274, 592, 274, 428, 27, 0, 27)
-    b(0, 0, 448, 10, '#ab799d')
-    if (!close) actor('duval', 160, 373 + drift, 'drive', 3, t * 5, 4.08)
-    passenger(c, close ? 253 : 352, close ? 157 + drift : 187 + drift, close ? 3.04 : 1.51, t)
-    if (close) {
-      local(c, 354, 277 + drift, 1, 0.09 * Math.sin(t * 4))
-      disc(c, 0, 0, 85, ink)
-      disc(c, 0, 0, 73, '#674247')
-      for (const d of [-1, 1]) {
-        line(c, 0, 0, d * 74, -29, 12, ink)
-        disc(c, d * 65, -46, 18, '#60332a')
-        disc(c, d * 65, -49, 15, '#e49957')
-        for (let i = -1; i <= 1; i++) b(d * 65 + 6 * i - 2, -55, 4, 8, '#f6d8ae')
-      }
-      c.restore()
-    }
-    p('#dbf5ff27', 336, 40, 357, 40, 475, 240, 442, 240)
-    b(0, 266, 640, 94, '#715274')
-    b(0, 266, 640, 13, '#36283e')
-    b(0, 281, 640, 9, '#c188a0')
-    b(23, 309, 88, 19, ink)
-    b(26, 312, 82, 9, '#ccb4b0')
-    b(518, 228, 22, 49, ink)
-    b(492, 196, 87, 55, '#322841')
-    b(494, 198, 82, 6, '#99809a')
+    carWindow(c, id === 'perro', u, t)
   } else if (id === 'reptil') {
-    weather(c, t, 158)
-    gradient(156, 204, ['#87aa55', '#518657'])
-    for (let i = 0; i < 29; i++) {
-      b(i * 23, 88, 22, 96, wood)
-      b(i * 23, 87, 19, 95, '#ca8a66')
-    }
-    for (let i = 0; i < 180; i++) b(rnd(i) * 640, 192 + rnd(i + 2) * 168, 7, 4, '#afbd62')
-    local(c, 308 + u * 14, 213 + drift, 0.65 + 0.06 * u)
-    p('#435642', -210, -5, -23, -23, 2, -12, 144, 3, 153, 16, 117, 21, -151, 36)
-    const jaw = -0.38 + 0.21 * Math.cos(u * 7)
-    p('#431f26', -9, -7, 134 * Math.cos(jaw), 134 * Math.sin(jaw), 132, 9, -2, 9)
-    p('#d17168', 2, 0, 64, -10, 111, 0, 117, 7, 5, 8)
-    p('#a4ab63', -10, 9, 148, 9, 132, 20, 4, 25)
-    for (let i = 0; i < 20; i++) b(rnd(i) * 117, 14 + rnd(i + 4) * 5, 3, 2, '#637340')
-    for (let i = 0; i < 11; i++) p(ice, 13 + i * 11, 5, 17 + i * 11, -9, 20 + i * 11, 6)
-    local(c, 0, 0, 1, -0.38 + 0.21 * Math.cos(u * 7))
-    p(
-      '#3e624b',
-      -61,
-      -3,
-      -17,
-      -47,
-      0,
-      -52,
-      14,
-      -42,
-      22,
-      -29,
-      117,
-      -22,
-      130,
-      -29,
-      144,
-      -21,
-      142,
-      0,
-      0,
-      3,
-    )
-    p('#95a956', 0, -39, 27, -24, 128, -19, 141, -9, 14, -14)
-    for (let i = 0; i < 17; i++) {
-      const x = rnd(i) * 102
-      b(x, -20 + rnd(i + 17) * 14, 5, 3, i % 2 ? '#456844' : '#9ba357')
-    }
-    p('#182f2a', -14, -40, -4, -48, 12, -44, 6, -28, -8, -29)
-    b(-6, -41, 14, 8, gold)
-    b(1, -43, 3, 12, ink)
-    b(124, -22, 9, 4, ink)
-    for (let i = 0; i < 10; i++) p(ice, 17 + i * 12, 0, 20 + i * 12, 9, 24 + i * 12, 0)
-    c.restore()
-    c.restore()
-    for (const x of [0, 426]) b(x, 0, 214, 360, '#0f0c20d9')
-    b(214, 265, 212, 46, '#101527a6')
-    label('@cayos.salvajes', 226, 282, 11, ice)
-    label('Canal de Key Lento', 226, 299, 9, gold)
-    b(214, 307, 212 * u, 2, pink)
-    b(229, 45, 8, 8, pink)
-    label('EN VIVO', 245, 54, 10, ice)
-    for (let i = 0; i < 5; i++) {
-      const y = 270 - ((u * 122 + i * 33) % 149)
-      label('♥', 398 + Math.sin(i + t * 3) * 6, y, 13, pink)
-    }
+    recording(c, t, u)
   } else if (id === 'espuma') {
     gradient(0, 360, ['#2f7da4', '#37bdb4'])
     for (let i = 0; i < 560; i++) {
@@ -1059,6 +886,12 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
   } else if (id.startsWith('bino')) {
     const n = Number(id.slice(-1)),
       x = 207
+    c.save()
+    const follow = 131 * limit(n - 6 + u)
+    const zoom = 1 + 0.15 * limit(n - 1 + u)
+    c.translate(320, 165)
+    c.scale(zoom, zoom)
+    c.translate(-320 - follow * 0.8, -168)
     sea(c, t)
     for (let k = 0; k < 21; k++) palm(k * 34, 205, 61 + rnd(k) * 111, k)
     b(0, 201, 640, 11, '#204b4c')
@@ -1114,17 +947,8 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
       Math.round(11 * v) +
       (carrier === 'haul' ? Math.round(Math.sin((clock * Math.PI) / 4)) : 0)
     bag((handed ? leader : a) + (handed ? -1 : 1) * reach * z, 245 + (wrist - 88) * z + 15, 0.45, c)
-    c.beginPath()
-    c.rect(-16, -10, 680, 400)
-    c.ellipse(321, 170, 269, 133, 0, 0, Math.PI * 2)
-    c.fillStyle = '#050611'
-    c.fill('evenodd')
-    for (let i = -5; i <= 5; i++) {
-      b(110, 169 + i * 16, i === 0 ? 22 : 8, 1, ink)
-      b(519, 169 + i * 16, i === 0 ? 22 : 8, 1, ink)
-    }
-    b(308, 169, 25, 1, ink)
-    b(320, 157, 1, 25, ink)
+    c.restore()
+    lenses(c)
   } else if (is('volante', 'fierro')) {
     sea(c, t)
     for (let i = 0; i < 72; i++)
@@ -1138,15 +962,11 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
     b(315, 188, 156, 8, ice)
     b(326, 208, 134, 73, '#e7dabe')
     for (let i = 0; i < 6; i++) b(349, 218 + i * 9, 91, 4, '#87979a')
-    actor(
-      'duval',
-      163 + 12 * u,
-      402,
-      id === 'volante' ? 'talk' : 'drawgun',
-      3,
-      id === 'volante' ? t * 5 : limit(u * 1.6) * 7,
-      4.09,
-    )
+    if (id === 'volante') actor('duval', 163 + 12 * u, 402, 'talk', 3, t * 5, 4.09)
+    else {
+      const v = limit((u - 0.12) / 0.55)
+      armed(c, 'jfight', 163 + 12 * u, 402, 4.09, 1, t * 5, false, 0, false, v * v * (3 - 2 * v))
+    }
     b(0, 289, 640, 35, '#22435a')
     b(0, 288, 640, 7, ice)
     c.restore()
@@ -1158,14 +978,14 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
     b(242, 113, 159, 169, '#dedbbd')
     b(250, 123, 143, 82, '#c1ccc0')
     b(262, 136, 39, 13, ink)
-    {
+    if (id !== 'prisma') {
       disc(c, 311, 172, 27, ink)
       disc(c, 311, 172, 20, '#698594')
     }
     if (id === 'cal') cal(345 - u * 13, 497 + drift, 5.31)
     else if (id === 'brinda') cal(323, 442 + drift, 4.86, -1, 'bebe')
     else if (id === 'jason') j(296 + u * 14, 513 + drift, 5.52)
-    else if (id === 'prisma') actor('duval', 241 + u * 24, 453 + drift, 'binocular', 3, t * 5, 4.97)
+    else if (id === 'prisma') binoculars(c, 241 + u * 24, 422 + drift, u)
     else {
       j(163 + u * 22, 338 + drift, 3.31, 1, id === 'lata' ? 'bebe' : 'habla')
       cal(459, 380 + drift, 3.61, -1)
@@ -1559,7 +1379,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number) {
     }
     rows.forEach((row, i) => label(row, 65, rows.length === 1 ? 346 : 341 + i * 12, 11, ice))
   }
-  if (s < 0.13 && (s === t || is('alba', 'casa', 'pasarela', 'noche', 'entrada'))) {
+  if (!manualCut && s < 0.13 && (s === t || is('alba', 'casa', 'pasarela', 'noche', 'entrada'))) {
     c.save()
     c.globalAlpha = limit(1 - s / 0.13)
     b(0, 0, 640, 360, ink)

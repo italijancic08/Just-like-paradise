@@ -1,4 +1,4 @@
-import { vitals, objective } from './hud'
+import { vitals, objective, tip } from './hud'
 import { Track } from './gps'
 import { box as b, poly as p, gradient, glow, label } from '../arte'
 import { highway, channel } from './cayos'
@@ -586,25 +586,24 @@ export class Course {
     const piece = this.mode === 'lancha' ? limit(t / 67) : f,
       n = Math.floor(piece * 4),
       hint = air
-        ? 'A / D   Girar     W / S   Subir y bajar     Cruzá los aros'
+        ? 'A / D   Girar    W / S   Subir y bajar\nCruzá los aros.'
         : road
-          ? 'A / D   Esquivá el tráfico      W   Acelerar      S   Frenar'
-          : 'A / D   Girar      W   Acelerar      S   Frenar      Recogé la carga'
+          ? 'A / D   Girar    W   Acelerar\nS   Frenar'
+          : 'A / D   Girar    W   Acelerar\nS   Frenar    Recogé la carga.'
     if (!air && !road && this.next && this.next.d - d < 0.15)
-      tag(c, this.next.x < this.x ? '←  Carga a babor' : 'Carga a estribor  →', 342, gold)
-    else if (this.notice > 0) tag(c, this.msg, 342, this.hit > 0 ? pink : gold)
-    else if (t < 4) tag(c, hint)
+      tip(c, this.next.x < this.x ? '←  Carga a babor' : 'Carga a estribor  →', gold)
+    else if (this.notice > 0) tip(c, this.msg, this.hit > 0 ? pink : gold)
+    else if (t < 5) tip(c, hint)
     else if ((piece * 4) % 1 > 0.34 && (piece * 4) % 1 < 0.74 && radio[this.mode][n])
       tag(c, radio[this.mode][n])
     else if (!this.next && !road)
-      tag(
+      tip(
         c,
         air
           ? last
             ? 'Aproximación al muelle'
             : 'Rumbo a la costa'
           : 'Seguí el avión hasta el pantano',
-        342,
         mint,
       )
   }

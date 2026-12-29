@@ -30,6 +30,14 @@ const held = new Set<string>(),
   taps = new Set<string>()
 const down = (...ks: string[]) => ks.some((k) => held.has(k))
 const tap = (...ks: string[]) => ks.some((k) => taps.has(k))
+// Conservar pulsaciones distintas aunque el navegador las entregue en un mismo cuadro.
+// Solo los diálogos usan esta cola. Un avance nunca debe activar acciones de juego.
+let pendingAdvances = 0
+function takeAdvance() {
+  if (!pendingAdvances) return false
+  pendingAdvances--
+  return true
+}
 const action = () => tap('e', 'enter')
 const clamp = Phaser.Math.Clamp
 type Phase =
@@ -190,6 +198,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   held.clear()
   for (const key of keep) held.add(key)
   taps.clear()
+  pendingAdvances = 0
   show('dialog', false)
   show('hud', false)
   show('touch', false)
@@ -341,12 +350,13 @@ function display() {
   show('touch', false)
 }
 function next() {
-  if (dialogAge < 0.18) return
+  if (paused || !lines.length) return
   lines.shift()
   dialogAge = 0
   fx('ui')
   if (lines.length) display()
   else {
+    pendingAdvances = 0
     show('dialog', false)
     after()
   }
@@ -383,6 +393,7 @@ function foot(dt: number, fast = false) {
 }
 function skip() {
   if (phase === 'fishing') {
+    pendingAdvances = 0
     fishing.skip()
     return
   }
@@ -410,10 +421,16 @@ function update(dt: number) {
     0,
     1,
   )
-  show('skip', cut() && !lines.length)
+  if (phase !== 'fishing') show('skip', cut() && !lines.length)
   show('pause', true)
   if (phase === 'fishing') {
-    fishing.step(dt, down, tap)
+    const part = fishing.index
+    fishing.step(dt, down, tap, fishing.cinematic() && takeAdvance())
+    if (part !== fishing.index) {
+      pendingAdvances = 0
+      taps.clear()
+    }
+    show('skip', fishing.cinematic())
     if (fishing.done())
       panel(
         'Día de pesca<br><em>completada</em>',
@@ -427,7 +444,7 @@ function update(dt: number) {
   }
   if (lines.length) {
     dialogAge += dt
-    if (tap('e', 'enter', ' ') || (auto && dialogAge > Math.max(3, lines[0][1].length / 15))) next()
+    if (takeAdvance() || (auto && dialogAge > Math.max(3, lines[0][1].length / 15))) next()
     return
   }
   if (cut() && tap('enter', ' ')) {
@@ -1028,6 +1045,7 @@ function panel(title: string, tag: string, items: Choice[], compact = true) {
   paused = true
   held.clear()
   taps.clear()
+  pendingAdvances = 0
   show('menu')
   show('tools')
   show('pause', false)
@@ -1270,13 +1288,21 @@ function press(k: string) {
     pauseGame()
     return
   }
+  if (
+    (k === 'e' || k === 'enter' || k === ' ') &&
+    (lines.length || (phase === 'fishing' && fishing.cinematic()))
+  ) {
+    pendingAdvances++
+    return
+  }
   held.add(k)
   taps.add(k)
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
-  let k = e.key.toLowerCase()
-  if (k.startsWith('arrow') || [' ', 'enter', 'escape'].includes(k)) e.preventDefault()
+  const k = e.key.toLowerCase()
+  if (k.startsWith('arrow') || [' ', 'enter', 'escape'].includes(k) || (k === 'e' && !paused))
+    e.preventDefault()
   if (!e.repeat) press(k)
 })
 window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()))
@@ -1308,7 +1334,9 @@ $('pause').onclick = pauseGame
 $('fs').onclick = fullscreen
 $('sound').onclick = toggleSound
 $('skip').onclick = skip
-$('dialog').onclick = next
+$('dialog').onclick = () => {
+  if (!paused && lines.length) pendingAdvances++
+}
 document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((el) => {
   let k = el.dataset.k!
   el.onpointerdown = (e) => {
@@ -1320,6 +1348,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((el) => {
 })
 class Prologue extends Phaser.Scene {
   private buffer!: Phaser.Textures.CanvasTexture
+  private retryFrame = false
   create() {
     this.buffer = this.textures.createCanvas('frame', 640, 360)!
     ctx = this.buffer.context
@@ -1329,13 +1358,46 @@ class Prologue extends Phaser.Scene {
     show('loading', false)
   }
   update(_: number, delta: number) {
-    const dt = Math.min(delta / 1000, 0.05)
-    if (phase === 'menu' || phase === 'end') clock += dt
-    update(dt)
-    ambience(paused || document.hidden ? 'menu' : phase, time)
-    taps.clear()
-    render()
-    this.buffer.refresh()
+    const dt = Number.isFinite(delta) ? Math.max(0, Math.min(delta / 1000, 0.05)) : 1 / 60
+    if (this.retryFrame && paused && phase === 'fishing') return
+    try {
+      if (phase === 'menu' || phase === 'end') clock += dt
+      update(dt)
+      ambience(paused || document.hidden ? 'menu' : phase, time)
+      render()
+      this.buffer.refresh()
+      this.retryFrame = false
+    } catch (error) {
+      if (phase !== 'fishing' || fishing.done()) throw error
+      // Una excepción sin manejar interrumpe el bucle de Phaser. Descartar el
+      // contexto parcial (incluida la pila de recortes) y dibujar de nuevo.
+      console.error('Día de pesca', fishing.chapters[fishing.index], error)
+      ctx.canvas.width = 640
+      art.ctx(ctx)
+      pendingAdvances = 0
+      if (!this.retryFrame) {
+        this.retryFrame = true
+        return
+      }
+      fishing.pause()
+      panel('Error de juego', fishing.chapters[fishing.index], [
+        [
+          'Reintentar tramo',
+          () => {
+            this.retryFrame = false
+            fishing.retry()
+            resume()
+          },
+        ],
+        ['Menú principal', home],
+      ])
+      const detail = document.createElement('p')
+      detail.className = 'help'
+      detail.textContent = String(error).slice(0, 160)
+      $('options').append(detail)
+    } finally {
+      taps.clear()
+    }
   }
 }
 Promise.all([art.load(), document.fonts.load('20px Title'), document.fonts.load('12px Space')])

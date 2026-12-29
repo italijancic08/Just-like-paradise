@@ -1,5 +1,5 @@
 import { box as b, label, poly as p } from '../arte'
-import { type C, limit, ink, gold, mint, pink } from './taller'
+import { type C, limit, ink, ice, gold, mint, pink } from './taller'
 export function vitals(hp = 100, stamina = 1, ability = 1) {
   const colors = [hp < 35 ? pink : mint, '#67beff', gold]
   ;[hp / 100, stamina, ability].forEach((v, i) => {
@@ -19,8 +19,30 @@ export function vitals(hp = 100, stamina = 1, ability = 1) {
     }
   })
 }
+
+export function tip(c: C, text: string, col = ice) {
+  c.save()
+  c.font = '10px Space,sans-serif'
+  const rows: string[] = []
+  for (const part of text.split('\n')) {
+    let row = ''
+    for (const word of part.trim().split(/\s+/)) {
+      const next = row ? row + ' ' + word : word
+      if (c.measureText(next).width > 190) {
+        rows.push(row)
+        row = word
+      } else row = next
+    }
+    rows.push(row)
+  }
+  const width = Math.ceil(Math.max(...rows.map((s) => c.measureText(s).width))) + 17
+  const top = 51 // 6 px por debajo del indicador de habilidad
+  b(11, top, width, 10 + rows.length * 14, '#090b12df')
+  rows.forEach((row, i) => label(row, 19, top + 14 + i * 14, 10, col))
+  c.restore()
+}
 export function objective(c: C, str: string) {
-  c.font = '11px Space'
+  c.font = '11px Space,sans-serif'
   const w = Math.min(302, c.measureText(str).width + 24)
   b(320 - w / 2, 299, w, 20, '#130e24e6')
   label(str, 320, 313, Math.min(11, (11 * (w - 18)) / c.measureText(str).width), '#d9a0ff', true)

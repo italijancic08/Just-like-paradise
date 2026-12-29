@@ -25,6 +25,18 @@ export function line(c: C, x: number, y: number, u: number, v: number, w: number
   c.lineTo(Math.round(u), Math.round(v))
   c.stroke()
 }
+// El radar se dibuja ya en el primer cuadro jugable. Usar arcos de Canvas
+// también en navegadores y vistas integradas sin roundRect.
+export function roundedPath(c: C, x: number, y: number, w: number, h: number, radius: number) {
+  const r = Math.min(radius, w / 2, h / 2)
+  c.beginPath()
+  c.moveTo(x + r, y)
+  c.arcTo(x + w, y, x + w, y + h, r)
+  c.arcTo(x + w, y + h, x, y + h, r)
+  c.arcTo(x, y + h, x, y, r)
+  c.arcTo(x, y, x + w, y, r)
+  c.closePath()
+}
 export function disc(c: C, x: number, y: number, r: number, col: string) {
   c.fillStyle = col
   c.beginPath()

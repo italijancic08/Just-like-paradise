@@ -96,6 +96,7 @@ function facade(c: C, n: number, home: boolean, far: boolean) {
     for (let i = -108; i < 108; i += 18) b(i, -54, 18, 9, i % 36 ? neon : '#803850')
   }
 }
+const lagoon = (s: number, side: number) => Math.sin(s * 1.22 + side * 1.7) > -0.17
 function mangrove(c: C, seed: number) {
   for (let i = 0; i < 7; i++) {
     const x = i * 30 - 94,
@@ -174,6 +175,20 @@ export function highway(
               ? '#56526a'
               : '#535067',
     )
+    if (woods) {
+      for (const side of [-1, 1]) {
+        const wave = Math.sin(s * 1.22 + side * 1.7)
+        const edge = x + side * q * (315 + 295 * (1 - wave) ** 2 + 8 * Math.sin(s * 15))
+        const span = side > 0 ? 640 - edge : edge
+        if (span <= 0) continue
+        b(side > 0 ? edge : 0, y, span, 1, band ? '#16425a' : '#19485e')
+        b(edge - 5 * q, y, 10 * q, 1, '#76937d')
+        for (let k = 1; k < 6; k++) {
+          const pos = edge + side * (rnd(Math.floor(s * 25) + k * 34) * span + 20 * q)
+          b(pos - 8 * q, y, 3 + q * 16, 1, k === 3 ? '#b0d6d388' : '#5595aa66')
+        }
+      }
+    }
     if (marina) b(0, y, x - w - 14 * q, 1, band ? '#163552' : '#183758')
     if (bridge || marina) {
       for (let i = 0; i < 7; i++) {
@@ -260,54 +275,20 @@ export function highway(
         })
       }
 
-      if (woods && i % 5 === 1) {
-        add(i, side * 417, () => {
-          p('#293842', -153, 0, -137, -71, -85, -134, 15, -151, 110, -106, 148, 0)
-          p(
-            '#657064',
-            -151,
-            -3,
-            -131,
-            -68,
-            -83,
-            -126,
-            13,
-            -143,
-            106,
-            -101,
-            136,
-            -19,
-            66,
-            -76,
-            14,
-            -89,
-            -48,
-            -78,
-            -95,
-            -34,
-          )
-          p('#141622', -87, 0, -71, -49, -28, -84, 22, -84, 67, -48, 80, 0)
-          for (let k = 0; k < 20; k++) {
-            const x = k * 13 - 128,
-              y = -127 + Math.abs(x) * 0.53 + rnd(k) * 25
-            b(x, y, 19, 12, '#446657')
-            b(x, y, 14, 4, '#739261')
-            b(x, y + 7, 3, 10 + rnd(k + 9) * 27, '#354c47')
-          }
-          b(-75, -4, 153, 4, '#455868')
-        })
-      } else if (bridge) {
+      if (bridge) {
         add(i, side * 258, () => {
           b(-4, -23, 9, 24, '#7c8da4')
           b(-4, -21, 9, 6, i % 2 ? pink : ice)
         })
         if (i % 4 === 0) add(i, side * (510 + r * 360), () => sail(c, i, t))
       } else if (woods) {
-        for (let j = 0; j < 3; j++) {
-          const s = i + j * 0.28
-          add(s, side * (390 + j * 205), () => mangrove(c, seed + j))
-          add(s + 0.1, side * (314 + j * 225 + r * 51), () => palm(0, 0, 145 + r * 117, seed + j))
-        }
+        // Abrir claros hacia el agua en orillas alternadas.
+        const open = lagoon(i, side)
+        add(i, side * (open ? 980 : 570), () => mangrove(c, seed))
+        if (!open) add(i + 0.38, side * 406, () => mangrove(c, seed + 3))
+        if (!open || r > 0.47)
+          add(i + 0.18, side * (314 + r * 47), () => palm(0, 0, 124 + r * 124, seed))
+        if (r < 0.46) add(i + 0.57, side * 337, () => palm(0, 0, 96 + r * 100, seed + 1))
         add(i, side * 272, () => {
           b(-3, -29, 6, 29, ice)
           b(-3, -27, 6, 9, gold)

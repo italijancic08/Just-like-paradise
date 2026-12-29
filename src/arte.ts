@@ -1,30 +1,134 @@
 import { lateral, ease } from './vehiculos'
 import data from './art/sprites.json'
 import { GROUND, END, WORLD, ROOFS, LINKS, GAPS, START } from './ruta'
-const urls = import.meta.glob(['./art/*.png', '!./art/calBoat.png', '!./art/donAir.png'], {
+const files = import.meta.glob('./art/*.[pP][nN][gG]', {
   eager: true,
   import: 'default',
+  query: '?url',
 }) as Record<string, string>
-const sprites: Record<string, string[]> = data
-const images: Record<string, HTMLImageElement> = {}
-export const url = (key: string) => urls['./art/' + key + '.png']
+const sprites: Record<string, string[]> = { ...data }
+const urls = new Map<string, string>()
+const images = new Map<string, HTMLImageElement>()
+// Las rutas de Vite pueden conservar las mayúsculas que usó Windows.
+for (const [path, src] of Object.entries(files)) {
+  const name = path
+    .replace(/^.*[\\/]/, '')
+    .replace(/\.png$/i, '')
+    .toLowerCase()
+  urls.set(name, src)
+}
+export const url = (key: string) => urls.get(key.toLowerCase()) ?? ''
+
+function imageFor(key: string) {
+  const im = images.get(key.toLowerCase())
+  return im instanceof HTMLImageElement && im.complete && im.naturalWidth && im.naturalHeight
+    ? im
+    : undefined
+}
+
+async function register(key: string, src: string) {
+  const im = document.createElement('img')
+  const loaded = await new Promise<boolean>((resolve) => {
+    im.onload = () => resolve(true)
+    im.onerror = () => resolve(false)
+    im.src = src
+  })
+  im.onload = im.onerror = null
+  if (!loaded || !im.naturalWidth || !im.naturalHeight) return
+  images.set(key.toLowerCase(), im)
+}
+
+const fishingArt = [
+  'brian',
+  'brianSun',
+  'hunter',
+  'skipper',
+  'jfight',
+  'duval',
+  'luCall',
+  'calKeys',
+  'donKeys',
+  'donDust',
+  'donHurt',
+  'receiver',
+  'p0_0',
+  'jh',
+  'hamLucia',
+  'hamRae',
+  'nico',
+  'coral',
+  'mara',
+  'jen',
+  'alex',
+  'radio0face',
+  'radio1face',
+  'radio2face',
+  'radio3face',
+  'radio4face',
+  'radio19face',
+  'radio32face',
+]
+type Backup = Record<string, { src: string; actions?: string[] }>
+function available(key: string) {
+  const im = imageFor(key)
+  if (!im) return false
+  if (key.endsWith('face')) return true
+  return (
+    !!sprites[key]?.length &&
+    im.naturalWidth >= 8 * 96 &&
+    im.naturalHeight >= sprites[key].length * 4 * 96
+  )
+}
+async function restoreFishingArt() {
+  const missing = fishingArt.filter((key) => !available(key))
+  if (!missing.length || location.protocol === 'file:') return
+  // Solo las instalaciones incompletas solicitan el respaldo local.
+  try {
+    const response = await fetch('./respaldo-pesca.json')
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    const backup: Backup = await response.json()
+    for (const key of missing) {
+      const entry = backup[key]
+      if (!entry?.src.startsWith('data:image/png;base64,')) continue
+      await register(key, entry.src)
+      if (entry.actions) sprites[key] = entry.actions
+      if (available(key)) console.info('Imagen recuperada de Día de pesca:', key)
+    }
+  } catch (err) {
+    console.warn('Respaldo de Día de pesca no disponible', missing, err)
+  }
+}
+
 export async function load() {
-  // Esperar la carga y dejar que el navegador decodifique cada atlas al dibujarlo.
-  const resources = Object.keys(urls)
+  const resources = [...urls]
   for (let i = 0; i < resources.length; i += 4)
-    await Promise.all(
-      resources.slice(i, i + 4).map(async (path) => {
-        const im = new Image()
-        await new Promise<void>((resolve, reject) => {
-          im.onload = () => resolve()
-          im.onerror = () => reject(new Error('Error al cargar ' + path))
-          im.src = urls[path]
-        })
-        im.onload = im.onerror = null
-        images[path.slice(6, -4)] = im
-      }),
-    )
+    await Promise.all(resources.slice(i, i + 4).map(([key, src]) => register(key, src)))
+  await restoreFishingArt()
   await document.fonts.ready
+}
+
+// Si también falta el respaldo, usar una variante compatible y su propia tabla de animaciones.
+const variants: Record<string, string[]> = {
+  brian: ['brianSun'],
+  brianSun: ['brian'],
+  hunter: ['skipper'],
+  skipper: ['hunter'],
+  jfight: ['duval', 'p0_0'],
+  duval: ['p0_0', 'jh'],
+  p0_0: ['duval', 'jh'],
+  jh: ['duval'],
+  donKeys: ['donDust', 'donHurt'],
+  donHurt: ['donKeys', 'donDust'],
+  donDust: ['donKeys', 'donHurt'],
+  receiver: ['hunter', 'skipper'],
+  luCall: ['hamLucia'],
+  hamLucia: ['p1_1'],
+}
+const reported = new Set<string>()
+function warnMissing(key: string) {
+  if (reported.has(key)) return
+  reported.add(key)
+  console.warn('Imagen no disponible: src/art/' + key + '.png')
 }
 let c: CanvasRenderingContext2D
 export function ctx(g: CanvasRenderingContext2D) {
@@ -79,7 +183,20 @@ export function glow(x: number, y: number, w: number, col: string) {
   c.fillRect(x - w, y - w, w * 2, w * 2)
 }
 export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 0, scale = 1) {
-  const ix = Math.max(0, sprites[key].indexOf(a))
+  let im = imageFor(key)
+  if (!im || !sprites[key]?.length) {
+    warnMissing(key)
+    const alt = [...(variants[key] ?? []), 'extra2', 'nico', 'p0_0'].find(
+      (k) => sprites[k]?.length && imageFor(k),
+    )
+    if (!alt) return
+    key = alt
+    im = imageFor(alt)
+    if (!im) return
+  }
+  const actions = sprites[key]
+  const preferred = actions.indexOf(a)
+  const ix = preferred >= 0 ? preferred : Math.max(0, actions.indexOf('idle'))
   // El atlas gira el cuerpo alrededor de la cadera. Anclar el píxel más bajo al suelo.
   const frame = Math.min(7, Math.floor(Math.max(0, f) % 8))
   const grounded = a === 'fall' && d % 2 === 1
@@ -101,7 +218,7 @@ export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 
     c.fill()
   }
   c.drawImage(
-    images[key],
+    im,
     frame * 96,
     (ix * 4 + d) * 96,
     96,
@@ -117,7 +234,9 @@ export function exterior(t: number, zoom = 1) {
   c.translate(490, 170)
   c.scale(zoom, zoom)
   c.translate(-490, -170)
-  c.drawImage(images.hamlet, 0, 0, 640, 360)
+  const background = imageFor('hamlet')
+  if (background) c.drawImage(background, 0, 0, 640, 360)
+  else warnMissing('hamlet')
   let x = 330 + 140 * Math.sin(t * 0.58)
   poly('#ffef9a16', 524, 126, 529, 129, x + 56, 285, x - 76, 285)
   glow(524, 126, 22, '#ffd98b90')
@@ -936,7 +1055,32 @@ export function routeMeter(x: number, cop: number, pressure: number) {
 }
 
 export function portrait(key: string, x: number, y: number, size: number) {
-  c.drawImage(images[key + 'face'], x, y, size, size)
+  const im = imageFor(key + 'face')
+  if (im) {
+    c.drawImage(im, x, y, size, size)
+    return
+  }
+  warnMissing(key + 'face')
+  const badge: Record<string, string> = {
+    radio0: 'J',
+    radio1: 'L',
+    radio2: 'C',
+    radio3: 'B',
+    radio4: 'D',
+    radio19: 'R',
+    radio32: 'K',
+  }
+  c.save()
+  box(x, y, size, size, '#493659')
+  label(
+    badge[key] ?? key[0].toUpperCase(),
+    x + size / 2,
+    y + size * 0.68,
+    size * 0.5,
+    '#fff2bf',
+    true,
+  )
+  c.restore()
 }
 
 // Encuentro frente al motel. El mismo atlas que usa el prólogo jugable.

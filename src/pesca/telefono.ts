@@ -1,6 +1,6 @@
 import { script, type Shot } from './guion'
 import { box as b, label } from '../arte'
-import { type C, gold, mint, ice, pink, disc, limit, local, line } from './taller'
+import { type C, roundedPath, gold, mint, ice, pink, disc, limit, local, line } from './taller'
 
 // El reloj pertenece al montaje y se congela con la pausa. Sin controles.
 export function phone(c: C, group: string, shot: Shot, s: number, t: number) {
@@ -19,8 +19,7 @@ export function phone(c: C, group: string, shot: Shot, s: number, t: number) {
     local(c, 616, 299 + 92 * (1 - Math.min(limit(s / 0.22), exit)) ** 3)
     const pill = (w: number, y: number, h: number, col: string) => {
       c.fillStyle = col
-      c.beginPath()
-      c.roundRect(-w, y, w, h, 10)
+      roundedPath(c, -w, y, w, h, 10)
       c.fill()
     }
     pill(223, -75, 46, '#3b302ce6')
@@ -83,8 +82,7 @@ function card(
 ) {
   const accent = end ? pink : mint
   local(c, 454 + 190 * (1 - slide) ** 2, 248 + (ring ? Math.sin(t * 38) : 0))
-  c.beginPath()
-  c.roundRect(0, 0, 174, 55, 10)
+  roundedPath(c, 0, 0, 174, 55, 10)
   c.fillStyle = '#090e20f5'
   c.fill()
   c.strokeStyle = '#a6c1d889'

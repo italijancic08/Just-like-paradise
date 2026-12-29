@@ -1,3 +1,4 @@
+import { armed } from './manos'
 import { box as b, actor } from '../arte'
 import { type C, local, ink } from './taller'
 export type Role = 'Jason' | 'Cal' | 'Donnie' | 'Brian' | 'Lucía' | 'Kingfisher' | 'Vecina'
@@ -7,7 +8,6 @@ export type Pose =
   | 'anda'
   | 'apunta'
   | 'llama'
-  | 'mira'
   | 'cara'
   | 'pilota'
   | 'bolso'
@@ -34,6 +34,11 @@ export function person(
   speaking = false,
   variant = '',
 ) {
+  if (pose === 'arma' && (who === 'Jason' || who === 'Kingfisher')) {
+    const key = who === 'Jason' ? 'jfight' : variant === 'pañuelo' ? 'skipper' : 'hunter'
+    armed(c, key, x, feet, z * (who === 'Jason' ? 1.06 : 1), dir, t * 5)
+    return
+  }
   if (['Brian', 'Kingfisher'].includes(who)) {
     const brian = who === 'Brian',
       thin = variant === 'pañuelo'
@@ -54,10 +59,6 @@ export function person(
     c.restore()
     return
   }
-  if (who === 'Jason' && pose === 'arma') {
-    actor('duval', x, feet, 'aim', dir > 0 ? 3 : 1, t * 5, z * 1.06)
-    return
-  }
   if (['Jason', 'Lucía'].includes(who)) {
     const girl = who === 'Lucía',
       phone = pose === 'llama'
@@ -76,21 +77,13 @@ export function person(
                   ? 'point'
                   : pose === 'pilota'
                     ? 'drive'
-                    : pose === 'arma' || pose === 'mira' || pose === 'paga'
+                    : pose === 'arma' || pose === 'paga'
                       ? 'use'
                       : 'idle'
     const atlas = girl ? 'hamLucia' : phone ? 'jh' : 'p0_0'
     actor(atlas, x, feet, action, dir > 0 ? 3 : 1, t * (pose === 'anda' ? 8 : 5), z * 1.06)
     local(c, x, feet, z)
     c.scale(dir, 1)
-    if (pose === 'mira') {
-      stroke(-7, -50, 6, -44, 8, '#d27f58')
-      stroke(6, -44, 17, -63, 7, '#f3ae76')
-      b(10, -70, 21, 11, ink)
-      b(26, -73, 8, 16, '#304a57')
-      b(32, -71, 3, 11, '#7faeaf')
-      b(14, -65, 7, 7, '#eeac75')
-    }
     if (phone && girl) {
       stroke(-8, -49, -12, -38, 8, '#bf4b29')
       stroke(-12, -39, 2, -60, 7, '#f3ac74')

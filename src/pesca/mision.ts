@@ -2,7 +2,7 @@ import { soundscape } from './sonido'
 import { box, label } from '../arte'
 import { muted, fx, motor, atmosphere, cutEffects } from '../audio'
 import { type C, gold, ice, pink, tag, limit } from './taller'
-import { script } from './guion'
+import { script, type Shot } from './guion'
 import { scene } from './cine'
 import { Camp } from './campamento'
 import { Course } from './recorrido'
@@ -57,6 +57,7 @@ export let index = 0,
   elapsed = 0,
   failed = false
 export let course: Course | undefined, camp: Camp | undefined
+let manualCut = false
 let test = false,
   active = false
 const root =
@@ -88,11 +89,25 @@ function cursor() {
   const canvas = document.querySelector('canvas')
   if (canvas) canvas.style.cursor = active && camp && !failed ? 'none' : ''
 }
+// Algunas fuentes todavía no admiten búsquedas cuando se omite el diálogo.
+function rewind(a: HTMLAudioElement) {
+  if (a.readyState < 1 || !a.currentTime) return
+  try {
+    a.currentTime = 0
+  } catch (error) {
+    console.warn('No se pudo rebobinar la pista', error)
+  }
+}
 function play() {
   if (singing < 0 || !active) return
   const a = music[singing]
   a.muted = muted
-  if (!a.ended) a.play().catch(() => {})
+  if (a.error) return
+  try {
+    void a.play()?.catch(() => {})
+  } catch (error) {
+    console.warn('Pista no disponible', error)
+  }
 }
 export function pause() {
   active = false
@@ -112,7 +127,7 @@ export function stop() {
   singing = -1
   for (const a of music) {
     a.volume = 0
-    if (a.readyState) a.currentTime = 0
+    rewind(a)
   }
 }
 export function start(at = 0, sandbox = false) {
@@ -126,21 +141,20 @@ let previous: Camp | undefined
 function enter(n: number) {
   if (n === 4 && camp) previous = camp
   if (n !== 4 && n !== 5) previous = undefined
+  // Preparar el destino antes de abandonar el plano actual.
+  const key = parts[n]
+  const nextCamp =
+    key === 'campamento' || key === 'muelle' ? new Camp(key === 'muelle', previous) : undefined
+  const nextCourse =
+    key === 'lancha' || key === 'despegue' || key === 'vuelo' || key === 'cal' || key === 'casa'
+      ? new Course(key)
+      : undefined
   index = n
+  camp = nextCamp
+  course = nextCourse
   frame = time = elapsed = 0
+  manualCut = false
   failed = false
-  const key = parts[index]
-  course = undefined
-  camp = undefined
-  if (key === 'campamento' || key === 'muelle') camp = new Camp(key === 'muelle', previous)
-  else if (
-    key === 'lancha' ||
-    key === 'despegue' ||
-    key === 'vuelo' ||
-    key === 'cal' ||
-    key === 'casa'
-  )
-    course = new Course(key)
   cursor()
   if (!test) {
     checkpoint = n
@@ -154,7 +168,7 @@ function enter(n: number) {
     if (song >= 0) {
       const a = music[song]
       a.volume = 0
-      a.currentTime = 0
+      rewind(a)
       a.loop = song === 1
       play()
     }
@@ -172,18 +186,24 @@ export function retry() {
 export function skip() {
   if (cinematic()) enter(index + 1)
 }
-function nextShot() {
+function nextShot(manual: boolean) {
   const list = script[parts[index]]
+  if (frame + 1 >= list.length) {
+    skip()
+    return
+  }
   cutEffects()
   frame++
   time = 0
-  if (frame >= list.length) enter(index + 1)
-  else if (list[frame][4]) fx(list[frame][4]!)
+  manualCut = manual
+  const sound = list[frame][4]
+  if (sound) fx(sound)
 }
 export function step(
   dt: number,
   down: (...k: string[]) => boolean,
   tap: (...k: string[]) => boolean,
+  advance: boolean,
 ) {
   if (!active) return
   for (const [i, a] of music.entries()) {
@@ -197,24 +217,32 @@ export function step(
     if (tap('enter', 'r', ' ', 'e')) retry()
     return
   }
+  let shot: Shot | undefined = script[parts[index]]?.[frame]
+  if (shot) {
+    if (index === 0 && ['polvo', 'pasada', 'bulto'].includes(shot[1])) singing = -1
+    if (advance || time + dt >= shot[0]) {
+      const origin = index
+      nextShot(advance)
+      if (index === origin) {
+        elapsed += dt
+        return
+      }
+      if (done() || cinematic()) return
+      // E y el avance automático llegan al mismo primer paso jugable que Esc.
+      // No procesar el guion anterior ni reutilizar sus acciones en el campamento.
+      shot = undefined
+      tap = () => false
+    }
+  }
   elapsed += dt
   time += dt
-  soundscape(
-    parts[index],
-    script[parts[index]]?.[frame]?.[1] ?? '',
-    time,
-    elapsed,
-    dt,
-    course,
-    camp,
-  )
-  if (cinematic()) {
-    const q = script[parts[index]][frame]
-    const id = q[1]
+  soundscape(parts[index], shot?.[1] ?? '', time, elapsed, dt, course, camp)
+  if (shot) {
+    const id = shot[1]
     if (
       id === 'llegadaBrian' &&
-      time > 3.45 &&
-      Math.floor(time / 0.42) > Math.floor((time - dt) / 0.42)
+      time > 4.09 &&
+      Math.floor(time / 0.36) > Math.floor((time - dt) / 0.36)
     )
       fx('gravel')
     if (id === 'fierro' && time - dt < 0.87 && time >= 0.87) fx('metal')
@@ -224,8 +252,6 @@ export function step(
       Math.floor(time / 0.46) > Math.floor((time - dt) / 0.46)
     )
       fx('step')
-    if (index === 0 && ['polvo', 'pasada', 'bulto'].includes(q[1])) singing = -1
-    if (time >= q[0] || tap('e', 'enter', ' ')) nextShot()
     return
   }
   const result = camp ? camp.step(dt, down, tap, mouse) : course?.step(dt, down)
@@ -246,7 +272,8 @@ export function step(
 export function draw(c: C) {
   if (camp) camp.draw(c, mouse)
   else if (course) course.draw(c)
-  else if (cinematic()) scene(c, parts[index], script[parts[index]][frame], time, elapsed)
+  else if (cinematic())
+    scene(c, parts[index], script[parts[index]][frame], time, elapsed, manualCut)
   else scene(c, 'manana', script.manana.at(-1)!, 3, 3)
   if (failed) {
     box(0, 0, 640, 360, '#0f1024c4')

@@ -1,12 +1,11 @@
 import { zone } from './cayos'
 import { box as b, poly as p, label } from '../arte'
-import { type C, disc, ice, gold, ink, limit, rnd } from './taller'
+import { type C, roundedPath, disc, ice, gold, ink, limit, rnd } from './taller'
 // Un único marco para todos los modos del nivel.
 export const radar = { x: 11, y: 234, w: 127, h: 88 }
 function border(c: C) {
   const { x, y, w, h } = radar
-  c.beginPath()
-  c.roundRect(x, y, w, h, 9)
+  roundedPath(c, x, y, w, h, 9)
 }
 export function mapBase(c: C) {
   c.save()

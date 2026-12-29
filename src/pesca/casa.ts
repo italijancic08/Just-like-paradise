@@ -1,8 +1,9 @@
 import { actor, box as b, glow, label, poly as p } from '../arte'
-import { palm } from '../costa'
-import { type C, disc, weather, ice, ink, limit, line, local, rnd, truck } from './taller'
+import { ease, pickupSide } from './camioneta'
+import { bay, palm } from '../costa'
+import { type C, disc, ice, ink, limit, line, local, rnd } from './taller'
 
-export function house(c: C, t: number, day: boolean, open = 0) {
+export function house(c: C, t: number, day: boolean, open = 0, wide = false) {
   // Fachada sobre pilotes. Los nueve escalones terminan en la cota del porche.
   for (let i = 0; i < 5; i++) {
     b(350 + i * 73, 192, 14, 145, ink)
@@ -14,6 +15,13 @@ export function house(c: C, t: number, day: boolean, open = 0) {
     b(346, 44 + 8 * j, 294, 1, day ? '#3a726f' : '#172a40')
   }
   p(ink, 291, 48, 389, 3, 628, 3, 720, 48)
+  p(day ? '#a95242' : '#422e44', 300, 45, 390, 5, 627, 5, 711, 45)
+  for (let j = 0; j < 16; j++) {
+    const x = 392 + j * 15
+    line(c, x, 6, x + (x - 507) * 0.75, 44, 3, day ? '#773f3f' : '#2c2337')
+    line(c, x + 2, 6, x + (x - 507) * 0.75 + 2, 44, 1, day ? '#ed9768' : '#754857')
+  }
+  b(388, 3, 244, 5, day ? '#e88354' : '#533749')
   b(301, 45, 361, 11, '#553544')
   b(300, 45, 351, 3, '#e49e75')
   b(332, 54, 9, 147, day ? '#fde6b3' : '#825256')
@@ -55,7 +63,14 @@ export function house(c: C, t: number, day: boolean, open = 0) {
   }
   for (let j = 0; j < 6; j++) b(338, 194 + j * 5, 318, 4, j % 2 ? '#72464a' : '#aa6c51')
   b(340, 218, 310, 9, ink)
-  b(0, 281, 640, 83, day ? '#c5ab72' : '#232339')
+  if (!wide) b(0, 281, 640, 83, day ? '#c5ab72' : '#232339')
+  // Cuarto de herramientas y un kayak guardado bajo el porche.
+  b(366, 227, 202, 51, day ? '#304354' : '#10172d')
+  for (let j = 0; j < 11; j++) b(371 + 17 * j, 227, 3, 50, day ? '#415959' : '#1b2235')
+  p('#ae3535', 375, 244, 403, 237, 508, 238, 543, 244, 527, 253, 396, 253)
+  b(397, 241, 129, 4, '#ff9e42')
+  b(442, 238, 40, 4, ink)
+  for (const x of [410, 500]) b(x, 232, 5, 26, '#70473e')
   for (let i = 0; i < 9; i++) {
     const x = 188 + i * 18,
       y = 290 - i * 10
@@ -66,7 +81,7 @@ export function house(c: C, t: number, day: boolean, open = 0) {
   line(c, 187, 250, 347, 161, 6, '#bf805b')
   for (let i = 0; i < 7; i++) b(498 + 22 * i, 161, 7, 45, '#834a42')
   b(495, 159, 145, 6, '#e8a673')
-  palm(46, 267, 208, 6)
+  if (!wide) palm(46, 267, 208, 6)
   for (let j = 0; j < 145; j++)
     b(rnd(j) * 640, 282 + rnd(j + 1) * 37, 4 + rnd(j + 2) * 9, 2, '#caa58133')
   for (let j = 0; j < 2; j++) b(188 + j * 18, 290 - j * 10, 28, 4, '#d58e62')
@@ -85,32 +100,15 @@ export function arrival(c: C, id: string, t: number, u: number) {
   const q = step * 9
   const x = 195 + q * 17,
     y = 291 - q * 10
-  const arrive = park ? 1 - (1 - limit(u / 0.49)) ** 2 : 1
+  const arrive = park ? 1 - (1 - limit(u / 0.41)) ** 2 : 1
   house(c, t, day, day ? 1 - limit(u * 5) : 0)
-  const roll = 1 - arrive
-  const exit = limit((u - 0.42) / 0.43),
-    open = limit(exit * 4) * limit((1 - exit) * 4)
-  if (park && exit > 0) {
-    const k = limit((exit - 0.13) / 0.62)
-    const frame = Math.floor(k * 7)
-    const lean = [0, 0, 2, 5, 6, 4, 1, 0][frame],
-      dip = [11, 11, 12, 11, 8, 3, 0, 0][frame]
-    actor('duval', 136 + 59 * k + lean, 291 + dip, k < 1 ? 'walk' : 'idle', 3, k * 7, 1.52)
-  }
-  truck(c, 101, 302 + 177 * roll, 1.57 + 2.21 * roll, '#296269', true, park && u > 0.21 && u < 0.57)
-  if (park) {
-    if (open > 0) {
-      local(c, 166, 279)
-      c.scale(open, 1)
-      p(ink, -5, 0, -4, -77, 31, -73, 51, -42, 51, -1)
-      p('#549399', 0, -5, 0, -72, 29, -69, 46, -40, 46, -5)
-      p('#203c50', 3, -43, 3, -68, 26, -66, 40, -43)
-      b(0, -37, 46, 31, '#215056')
-      b(30, -31, 12, 4, ice)
-      b(41, -10, 5, 4, '#ff563e')
-      c.restore()
-    }
-  } else if (day || u < 0.66) {
+  const exit = park ? ease((u - 0.52) / 0.15) : 1
+  const door = park ? ease((u - 0.42) / 0.11) - ease((u - 0.72) / 0.12) : 0
+  const walk = park ? ease((u - 0.81) / 0.19) : 1
+  if (park) pickupSide(c, 77 - 233 * (1 - arrive), 276, 0.88, t, true, door, exit, walk, arrive < 1)
+  else pickupSide(c, 77, 276, 0.88, t, true, 0, 1, 1, false, 'empty')
+  if (park) return
+  if (day || u < 0.66) {
     actor(
       'duval',
       x,
@@ -159,133 +157,159 @@ export function rooftop(c: C, t: number, u: number, fix: boolean) {
   b(404, 206, 67, 29, '#bb463b')
   b(420, 194, 31, 10, ink)
   b(406, 218, 65, 3, '#f8a557')
-  actor('duval', 298, 255, fix && u < 0.56 ? 'fix' : 'talk', 3, t * 5, 2.52)
+  actor('duval', 298, 255, fix && u < 0.38 ? 'fix' : 'talk', 1, t * 5, 2.52)
   for (const x of [91, 155]) line(c, x, 249, x - 15, 335, 7, '#ceb48e')
   for (let i = 0; i < 4; i++) b(91 - 4 * i, 254 + i * 22, 64, 5, '#e2c299')
   glow(482, 82, 180, '#ffb96b66')
 }
 
-// Vista desde la calle. Las ruedas y el personaje comparten el suelo del patio.
-export function driveway(c: C, t: number, id: string, u: number) {
-  const q = id === 'alba' ? 0 : id === 'llegadaBrian' ? u : 1
-  const smooth = (n: number) => {
-    const v = limit(n)
-    return v * v * (3 - 2 * v)
+// Vista desde el acceso de arena hacia el canal.
+function shore(c: C, t: number) {
+  bay(t, 118)
+  disc(c, 127, 74, 23, '#fff6da')
+  glow(127, 75, 124, '#ffc46d96')
+  for (let i = 0; i < 49; i++) {
+    const y = rnd(i) * 65
+    b(120 + Math.sin(i + t) * y * 0.52, 119 + y, 5 + rnd(i) * 17, 2, '#ffe8a887')
   }
-  const x = 187 - 375 * (1 - limit(q / 0.43)) ** 2,
-    ground = 268
-  const door = smooth((q - 0.44) / 0.1) - smooth((q - 0.67) / 0.09)
-  const rise = smooth((q - 0.53) / 0.14),
-    walk = smooth((q - 0.69) / 0.31)
-  const bx = x + 20 + rise * 63 + walk * 112
-  c.save()
-  if (id === 'encargo') {
-    c.translate(310, 161)
-    c.scale(1.87, 1.87)
-    c.translate(-389, -194)
-  }
-  weather(c, t, 150)
-  b(0, 143, 640, 217, '#638259')
-  for (let i = 0; i < 18; i++) {
-    b(i * 26, 127 + rnd(i) * 17, 31, 47, '#336459')
-    b(i * 26, 122 + rnd(i) * 17, 29, 12, '#488461')
-  }
-  for (let i = 0; i < 28; i++) {
-    b(i * 16, 149, 14, 56, '#966453')
-    b(i * 16, 149, 11, 53, '#cd925e')
-  }
-  b(0, 169, 448, 6, '#a57551')
-  for (const i of [33, 128, 300]) palm(i, 207, 143 + rnd(i) * 64, i)
-  b(0, 210, 640, 150, '#c6976b')
-  b(0, 216, 640, 110, '#dfbb87')
-  b(0, 301, 640, 9, '#b18969')
-  b(0, 310, 640, 50, '#514b51')
-  for (let i = 0; i < 260; i++)
-    b(rnd(i) * 640, 218 + rnd(i + 89) * 79, 2 + 8 * rnd(i + 3), 2, '#ad764b69')
-  local(c, 155, 87, 0.69)
-  house(c, t, true)
-  actor('duval', 424, 25, 'fix', 1, t * 5, 1.03)
+  // Velero y reflejo.
+  local(c, 235 + Math.sin(t * 0.42) * 3, 146 + Math.sin(t) * 1.4)
+  b(0, -51, 2, 48, '#42485d')
+  p('#ffe4bd', -2, -49, -3, -11, -21, -11)
+  p('#fff8dc', 4, -43, 23, -11, 4, -11)
+  p('#32475d', -27, -7, 30, -7, 20, 0, -16, 0)
+  b(-27, -8, 56, 3, ice)
+  for (let i = 0; i < 6; i++) b(-12 + Math.sin(i + t) * 7, 2 + i * 3, 20 - i * 2, 2, '#a4f4ec9b')
   c.restore()
-  // Continuidad del camino de grava hasta los escalones.
-  b(0, 281, 640, 20, '#dfbb87')
-  for (let i = 0; i < 56; i++) b(rnd(i) * 640, 281 + rnd(i + 88) * 20, 7, 2, '#bd9168')
-  local(c, x, ground)
-  b(-139, -4, 284, 10, '#65465791')
-  p(ink, -138, -80, -54, -80, -47, -126, 38, -126, 75, -80, 126, -76, 140, -63, 140, -20, -138, -20)
-  p(
-    '#778299',
-    -135,
-    -76,
-    -50,
-    -76,
-    -44,
-    -122,
-    37,
-    -122,
-    71,
-    -76,
-    125,
-    -72,
-    137,
-    -61,
-    137,
-    -24,
-    -135,
-    -24,
-  )
-  b(-134, -74, 268, 9, '#b8c8c9')
-  b(-134, -41, 268, 9, '#45506a')
-  b(-129, -67, 8, 26, '#dc5236')
-  b(118, -64, 18, 14, '#fff6bc')
-  b(106, -28, 38, 9, ink)
-  b(-142, -28, 24, 9, ink)
-  p('#192a3e', -41, -118, 33, -118, 61, -80, -44, -80)
-  b(-19, -117, 6, 39, '#7689a1')
-  p('#6297ad', -10, -116, 28, -116, -10, -90)
-  b(51, -86, 19, 10, ink)
-  if (q <= 0.53) {
-    c.save()
-    c.beginPath()
-    c.rect(-12, -118, 66, 39)
-    c.clip()
-    actor('brianSun', 20, 0, 'idle', 3, t * 3, 1.51)
-    c.restore()
+  for (let i = 0; i < 6; i++) {
+    const x = 6 + i * 31
+    b(x, 151, 6, 40, '#51363e')
+    b(x, 148, 6, 5, ice)
+    b(x + 1, 184, 4, 7, '#0d4f6980')
   }
-  for (const wheel of [-91, 91]) {
-    disc(c, wheel, -24, 25, ink)
-    disc(c, wheel, -24, 16, '#586276')
-    disc(c, wheel, -24, 11, '#b5bac1')
-    for (let j = 0; j < 5; j++) {
-      const a = x / 24 + j * 1.257
-      disc(c, wheel + Math.cos(a) * 7, -24 + Math.sin(a) * 7, 2, ink)
+  b(0, 164, 176, 7, '#723f40')
+  b(0, 162, 176, 3, '#e6a265')
+  for (const x of [47, 292, 600]) palm(x, 198, x === 292 ? 149 : 177, x * 0.09)
+  p('#dcb276', 0, 199, 155, 189, 312, 200, 540, 181, 640, 189, 640, 360, 0, 360)
+  p('#f3ce8b', 0, 207, 160, 193, 291, 206, 640, 192, 640, 310, 0, 310)
+  for (let i = 0; i < 360; i++) {
+    b(
+      rnd(i) * 640,
+      206 + rnd(i + 6) * 102,
+      2 + rnd(i + 10) * 11,
+      1 + (i % 2),
+      i % 3 ? '#9f694247' : '#fff1b87a',
+    )
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = 316 + rnd(i) * 321,
+      y = 177 + rnd(i + 48) * 32
+    b(x, y, 19, 39, '#275448')
+    b(x, y - 4, 15, 7, '#6c9e49')
+  }
+  b(0, 303, 640, 57, '#544854')
+  b(0, 303, 640, 3, '#8d7360')
+  b(0, 313, 640, 3, '#fff0b4')
+}
+
+function yard(c: C, t: number, working: boolean) {
+  p('#613f4645', 330, 212, 630, 217, 640, 281, 459, 279, 376, 256)
+  local(c, 146, 87, 0.71)
+  house(c, t, true, 0, true)
+  // Antena, herramientas, cables y escalera a la chapa.
+  line(c, 602, 13, 602, -57, 3, ink)
+  for (let i = 0; i < 4; i++) line(c, 577 - i * 2, -52 + i * 9, 631 - i * 2, -49 + i * 9, 2, ink)
+  b(460, 8, 41, 22, ink)
+  b(463, 10, 35, 16, '#be3934')
+  b(465, 14, 31, 3, '#ff9c49')
+  b(470, 3, 19, 5, ink)
+  b(480, 15, 4, 5, ice)
+  for (const x of [352, 383]) line(c, x, 195, x + 18, 18, 5, '#725044')
+  for (let j = 0; j < 11; j++) b(353 + j * 1.65, 187 - j * 16, 32, 4, '#dfb585')
+  actor('duval', 427, 23, working ? 'fix' : 'idle', 1, t * 5, 1.03)
+  // Salvavidas, toalla y macetas.
+  disc(c, 550, 172, 23, ink)
+  disc(c, 550, 172, 21, '#e95335')
+  b(546, 151, 8, 42, ice)
+  b(529, 168, 42, 8, ice)
+  disc(c, 550, 172, 12, '#365758')
+  b(587, 157, 31, 44, '#efc16b')
+  for (let j = 0; j < 4; j++) b(587, 159 + j * 11, 31, 5, '#dc5456')
+  for (const x of [393, 498, 638]) {
+    for (let i = 0; i < 11; i++) {
+      const dx = 17 * Math.sin(i * 4)
+      p(i % 2 ? '#1b5a4c' : '#7ea443', x - 4, 187, x + dx, 182 - rnd(i) * 33, x + 4, 187)
+    }
+    b(x - 9, 184, 19, 15, '#b6483c')
+    b(x - 11, 181, 23, 5, '#f29a58')
+  }
+  c.restore()
+  // Cañas de pesca y conservadora junto a los cajones.
+  for (let i = 0; i < 3; i++) {
+    line(c, 524 + i * 6, 273, 492 + i * 12, 158 + i * 13, 2, ink)
+    disc(c, 517 + i * 7, 247, 4, '#bd7c4a')
+    b(493 + i * 12, 160 + i * 13, 3, 5, '#ee674b')
+  }
+  for (let j = 0; j < 2; j++) {
+    const x = 548 + j * 24,
+      y = 255 - j * 17
+    b(x, y, 49, 28, '#673e38')
+    for (let i = 0; i < 3; i++) b(x + 2, y + 2 + i * 9, 45, 6, '#ce8c4f')
+    b(x + 17, y + 4, 14, 3, ink)
+  }
+  b(488, 264, 55, 25, ink)
+  b(490, 265, 51, 22, '#cb4340')
+  b(489, 262, 53, 6, ice)
+  b(513, 267, 6, 6, '#8f9e9d')
+  for (const x of [38, 614]) {
+    disc(c, x, 274, 23, ink)
+    disc(c, x, 274, 14, '#4f5158')
+    disc(c, x, 274, 10, '#a78c67')
+    for (let j = 0; j < 14; j++) {
+      const dx = 35 * Math.sin(j * 4)
+      p(j % 2 ? '#245846' : '#628e42', x - 5, 299, x + dx, 288 - rnd(j + 17) * 46, x + 5, 298)
     }
   }
-  c.restore()
-  if (rise > 0) {
-    c.save()
-    c.beginPath()
-    c.rect(x - 12, 85, 430, ground - 79 + rise * 101 - 85)
-    c.clip()
-    actor(
-      'brianSun',
-      bx,
-      ground + 18 * rise,
-      id === 'grito' ? 'point' : id === 'encargo' ? 'talk' : walk > 0 && walk < 1 ? 'walk' : 'idle',
-      3,
-      walk > 0 && walk < 1 ? walk * 13 : t * 4,
-      1.51 + 0.21 * rise,
-    )
-    c.restore()
+}
+
+export function driveway(c: C, t: number, id: string, u: number) {
+  const q = id === 'alba' ? 0 : id === 'llegadaBrian' ? u : 1
+  const approach = 1 - limit(q / 0.43)
+  const x = 172 - 350 * approach ** 2
+  const door = ease((q - 0.44) / 0.1) - ease((q - 0.67) / 0.09)
+  const exit = ease((q - 0.53) / 0.13)
+  const walk = ease((q - 0.755) / 0.245)
+  const close = id === 'encargo'
+  const cut = id === 'llegadaBrian' && q >= 0.43 && q < 0.77
+  c.save()
+  if (cut || close) {
+    const focus = close ? 364 : 215 + walk * 170
+    c.translate(320, 165)
+    const zoom = close ? 1.93 + u * 0.1 : 1.52 + 0.08 * exit
+    c.scale(zoom, zoom)
+    c.translate(-focus, -(close ? 206 : 202))
   }
-  if (door > 0) {
-    local(c, x + 60, ground - 32)
-    c.scale(door, door)
-    p(ink, -82, 17, -85, -69, -33, -74, 0, -44, 0, 0)
-    p('#96acb8', -79, 13, -82, -65, -35, -70, -4, -42, -4, -3)
-    p('#30475c', -76, -26, -78, -60, -38, -65, -12, -41)
-    b(-73, -17, 18, 5, ink)
-    c.restore()
+  shore(c, t)
+  yard(c, t, q < 0.85)
+  if (approach > 0) {
+    for (let i = 0; i < 24; i++) {
+      const v = (t * 1.7 + rnd(i)) % 1
+      b(x - 92 - v * 88, 246 - v * rnd(i + 1) * 38, 6 + v * 17, 4 + v * 5, '#ffe3af88')
+    }
   }
-  glow(101, 42, 120, '#fff3a549')
+  pickupSide(
+    c,
+    x,
+    258,
+    1,
+    t,
+    false,
+    door,
+    exit,
+    walk,
+    approach > 0,
+    close ? 'talk' : id === 'grito' && u < 0.62 ? 'point' : 'idle',
+  )
+  glow(70, 60, 230, '#ffe69d38')
   c.restore()
 }

@@ -1,4 +1,5 @@
-import { vitals, objective } from './hud'
+import { armed } from './manos'
+import { vitals, objective, tip } from './hud'
 import { radar, mapBase, mapFrame, playerMarker } from './gps'
 import { actor } from '../arte'
 import { plane } from './taller'
@@ -6,21 +7,7 @@ import { palm } from '../costa'
 import { person } from './reparto'
 import { box as b, poly as p, gradient, glow, label } from '../arte'
 import { fx } from '../audio'
-import {
-  type C,
-  limit,
-  rnd,
-  ink,
-  gold,
-  mint,
-  ice,
-  pink,
-  tag,
-  arrow,
-  line,
-  local,
-  disc,
-} from './taller'
+import { type C, limit, rnd, ink, gold, mint, ice, pink, arrow, line, local, disc } from './taller'
 type XY = { x: number; y: number }
 type Enemy = XY & {
   wounds: { x: number; y: number }[]
@@ -314,43 +301,9 @@ function body(
   }
   if (hurt && Math.floor(t * 18) % 2) c.globalAlpha = 0.58
   const key = index === 0 ? 'jfight' : index % 2 ? 'skipper' : 'hunter'
-  actor(
-    key,
-    a.x,
-    y,
-    moving ? 'gunwalk' : 'gunidle',
-    dir > 0 ? 3 : 1,
-    t * 10,
-    index === 0 ? 0.75 : 0.69,
-  )
+  const theta = Math.atan2(depth * Math.sin(angle), Math.abs(Math.cos(angle)))
+  armed(c, key, a.x, y, index === 0 ? 0.75 : 0.69, dir, t * 10, moving, theta, flash)
   c.globalAlpha = 1
-  const theta = Math.atan2(depth * Math.sin(angle), Math.cos(angle))
-  local(c, a.x, y - 29, 1, theta)
-  if (dir < 0) c.scale(1, -1)
-  const grip = flash ? 13 : 17
-  c.lineCap = 'round'
-  for (const side of [-1, 1]) {
-    const elbow = side === 1 ? 8 : 11,
-      ey = side === 1 ? 6 : 2
-    for (const [w, col] of [
-      [8, ink],
-      [5, side === 1 ? '#cf825a' : '#a25c43'],
-    ] as const) {
-      line(c, 1, side * 2, elbow, ey, w, col)
-      line(c, elbow, ey, grip + side, 0, w, col)
-    }
-  }
-  c.translate(grip - 17, flash ? -2 : 0)
-  b(15, -6, 14, 6, ink)
-  b(16, -5, 12, 2, '#8394aa')
-  b(16, -1, 5, 6, ink)
-  b(14, -1, 6, 4, '#efa477')
-  b(23, -7, 3, 1, ink)
-  if (flash) {
-    glow(29, -4, 21, '#ff963a')
-    p(gold, 28, -4, 36, -11, 34, -5, 46, -4, 35, 0, 38, 5)
-  }
-  c.restore()
 }
 // Mantener el borde de la costa dentro del encuadre para que el radar
 // quede sobre el agua al entrar por el oeste.
@@ -682,21 +635,33 @@ export class Camp {
     return ''
   }
   draw(c: C, mouse: XY) {
-    if (!this.bg) {
-      this.bg = document.createElement('canvas')
-      this.bg.width = W + shore
-      this.bg.height = H
-      const ctx = this.bg.getContext('2d')!
-      bind(ctx)
-      ctx.translate(shore, 0)
-      map(ctx)
-      bind(c)
+    if (!(this.bg instanceof HTMLCanvasElement) || !this.bg.width || !this.bg.height) {
+      this.bg = undefined
+      const buffer = document.createElement('canvas')
+      buffer.width = W + shore
+      buffer.height = H
+      const ctx = buffer.getContext('2d')
+      if (ctx) {
+        try {
+          bind(ctx)
+          ctx.translate(shore, 0)
+          map(ctx)
+          this.bg = buffer
+        } finally {
+          bind(c)
+        }
+      }
     }
     const { x, y } = this.cam,
       t = this.time,
       h = this.hero
     local(c, -x, -y)
-    c.drawImage(this.bg, -shore, 0)
+    if (this.bg) c.drawImage(this.bg, -shore, 0)
+    else {
+      c.save()
+      map(c)
+      c.restore()
+    }
     const layers: { y: number; paint: () => void }[] = []
     const add = (y: number, paint: () => void) => layers.push({ y, paint })
     for (const a of this.blood) blood(a, t, true)
@@ -815,17 +780,16 @@ export class Camp {
     mapFrame(c, this.rescued ? 'Muelle de Sunrise' : 'Sunrise RV Park')
     c.restore()
     if (this.near && (this.rescued || !this.left.length))
-      tag(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', 337, gold)
+      tip(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', gold)
     else if (t < 7)
-      tag(
+      tip(
         c,
         this.rescued
-          ? 'Llegá al muelle con Donnie.  E para subir.'
-          : 'WASD   Moverte    Clic   Disparar    R   Recargar',
-        336,
+          ? 'Llegá al muelle con Donnie.\nUsá E para subir.'
+          : 'WASD   Moverte    Shift   Correr\nClic   Disparar    R   Recargar',
       )
     else if (!this.left.length && !this.rescued)
-      tag(c, 'Donnie está junto al tráiler del sudeste.', 337, gold)
+      tip(c, 'Donnie está junto al tráiler del sudeste.', gold)
     if (this.hp <= 0) return
     if (this.confirm > 0)
       for (const a of [-1, 1])

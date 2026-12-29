@@ -419,7 +419,19 @@ nav button.active:before {
   margin-right: 1cqw;
 }
 #message {
-  bottom: 10%;
+  /* Misma posición que el cartel del lienzo de 640 × 360. */
+  top: 14.1667%;
+  left: 1.71875%;
+  bottom: auto;
+  transform: none;
+  width: fit-content;
+  max-width: 32%;
+  padding: 0.85cqw 1.25cqw;
+  font-size: 1.55cqw;
+  text-align: left;
+  border: 0;
+  background: #090b12df;
+  color: #f4f7fa;
 }
 #meter {
   bottom: 20%;
