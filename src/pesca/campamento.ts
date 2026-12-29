@@ -1,3 +1,5 @@
+import { Focus } from '../habilidad'
+import { sightMark } from '../miras'
 import { armed } from './manos'
 import { vitals, objective, tip } from './hud'
 import { radar, mapBase, mapFrame, playerMarker } from './gps'
@@ -364,6 +366,7 @@ function map(c: C) {
   c.restore()
 }
 export class Camp {
+  focus = new Focus()
   hero = { x: 92, y: 553 }
   friend = { ...don }
   trail: XY[] = []
@@ -690,7 +693,9 @@ export class Camp {
           }
           return
         }
-        body(c, e, e.angle, i + 2, t, !!e.moving, t - (e.lastShot ?? -1) < 0.09, e.flash > 0)
+        this.focus.enemy(c, e.x, ground(e.y), (layer) =>
+          body(layer, e, e.angle, i + 2, t, !!e.moving, t - (e.lastShot ?? -1) < 0.09, e.flash > 0),
+        )
         wounds(c, e, t)
       }),
     )
@@ -701,14 +706,19 @@ export class Camp {
       const dir = Math.cos(this.angle) > 0 ? 3 : 1
       if (this.hp <= 0) fallen('jfight', h.x, ground(h.y), this.death, dir === 3 ? 1 : -1)
       else if (this.reload > 0) {
-        actor(
+        armed(
+          c,
           'jfight',
           h.x,
           ground(h.y),
-          'reload',
-          dir,
-          limit((1 - this.reload / 0.93) * 8, 0, 7),
           0.75,
+          dir === 3 ? 1 : -1,
+          t * 5,
+          false,
+          0,
+          false,
+          1,
+          limit(1 - this.reload / 0.93),
         )
         b(h.x - 16, chest(h.y) - 38, 32, 4, ink)
         b(h.x - 15, chest(h.y) - 37, 30 * (1 - this.reload / 0.93), 2, gold)
@@ -738,14 +748,15 @@ export class Camp {
     }
     c.restore()
     if (this.safe > 0.34) b(0, 0, 640, 360, '#fd283333')
-    vitals(this.hp, this.stamina)
+    this.focus.filter(c)
+    vitals(this.hp, this.stamina, this.focus.energy)
     objective(
       c,
       this.rescued
-        ? 'LLEVÁ A DONNIE AL AVIÓN'
+        ? 'LLEVA A DONNIE AL AVIÓN'
         : this.left.length
           ? 'KINGFISHERS  /  ' + this.left.length
-          : 'BUSCÁ A DONNIE',
+          : 'BUSCA A DONNIE',
     )
     b(415, 12, 122, 21, '#101125ef')
     label(
@@ -779,31 +790,24 @@ export class Camp {
     playerMarker(c, mx(h.x), my(h.y), this.angle + Math.PI / 2)
     mapFrame(c, this.rescued ? 'Muelle de Sunrise' : 'Sunrise RV Park')
     c.restore()
-    if (this.near && (this.rescued || !this.left.length))
+    if (this.focus.active) tip(c, 'Habilidad especial activa', gold)
+    else if (this.near && (this.rescued || !this.left.length))
       tip(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', gold)
     else if (t < 7)
       tip(
         c,
         this.rescued
-          ? 'Llegá al muelle con Donnie.\nUsá E para subir.'
-          : 'WASD   Moverte    Shift   Correr\nClic   Disparar    R   Recargar',
+          ? 'Llega al muelle con Donnie.\nUsa E para subir.'
+          : 'WASD   Moverse    Mayús   Correr\nClic   Disparar    R   Recargar\nMantén el clic derecho o X para ralentizar el tiempo.',
       )
     else if (!this.left.length && !this.rescued)
-      tip(c, 'Donnie está junto al tráiler del sudeste.', gold)
+      tip(c, 'Donnie está junto al tráiler del sureste.', gold)
     if (this.hp <= 0) return
     if (this.confirm > 0)
       for (const a of [-1, 1])
         for (const j of [-1, 1])
           line(c, mouse.x + 5 * a, mouse.y + 5 * j, mouse.x + 10 * a, mouse.y + 10 * j, 2, pink)
-    const u = mouse.x,
-      v = mouse.y
-    for (const s of [-1, 1]) {
-      b(u - 1, v + s * 8 - 3, 3, 7, ink)
-      b(u + s * 8 - 3, v - 1, 7, 3, ink)
-      b(u, v + s * 8 - 2, 1, 5, ice)
-      b(u + s * 8 - 2, v, 5, 1, ice)
-    }
-    b(u - 1, v - 1, 3, 3, gold)
+    sightMark(c, mouse, 'pistol')
   }
 }
 import { ctx as bind } from '../arte'

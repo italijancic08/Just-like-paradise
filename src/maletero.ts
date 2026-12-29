@@ -6,6 +6,7 @@ const ink = '#181428',
   edge = '#4c455e',
   lip = '#fb7875',
   paint = '#b53756'
+export const pistolGrip = 5.12 + 0.53 + 0.16
 export const duration = 8.35
 export const exit = { x: 300, y: 289 }
 export const sounds = [
@@ -43,7 +44,12 @@ function pistol() {
   b(-33, -12, 46, 6, '#4a485e')
   b(-32, -12, 41, 1, '#aba6b4')
   b(-34, -10, 28, 1, '#79819a')
+  b(-16, -11, 16, 4, ink)
+  b(-15, -11, 13, 2, '#939aaa')
+  b(-33, -5, 17, 2, '#292737')
+  for (let j = 0; j < 4; j++) b(-30 + j * 3, -6, 1, 2, '#636376')
   b(-31, -16, 4, 2, ink)
+  b(-30, -16, 2, 1, '#ff9553')
   b(8, -16, 5, 2, ink)
   for (let i = 0; i < 4; i++) b(3 + i * 2, -11, 1, 5, ink)
   b(-10, -2, 10, 5, '#8a665d')

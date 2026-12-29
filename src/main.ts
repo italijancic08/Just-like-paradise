@@ -1,6 +1,6 @@
+import { prologueMix, silence } from './sonidoPrologo'
 import { Gear, names as gearNames, progress as gearProgress } from './equipate/mision'
 import { vitals } from './pesca/hud'
-import { cafeCall } from './pesca/telefono'
 import * as fishing from './pesca/mision'
 import * as trunk from './maletero'
 import * as prison from './hamlet'
@@ -46,6 +46,7 @@ type Phase =
   | 'gear'
   | 'menu'
   | 'opening'
+  | 'rositas'
   | 'intro'
   | 'cell'
   | 'gate'
@@ -83,6 +84,7 @@ function read(): Save | null {
     return s &&
       [
         'opening',
+        'rositas',
         'intro',
         'cell',
         'hall',
@@ -150,6 +152,7 @@ const cut = () =>
   (phase === 'fishing' && fishing.cinematic()) ||
   [
     'opening',
+    'rositas',
     'intro',
     'gate',
     'control',
@@ -181,7 +184,20 @@ function revealCinemaControls() {
   }, 2400)
 }
 window.addEventListener('pointermove', revealCinemaControls)
+let dissolve: HTMLCanvasElement | undefined
+function blendTo(start: () => void) {
+  const last = document.createElement('canvas')
+  last.width = 640
+  last.height = 360
+  last.getContext('2d')!.drawImage(ctx.canvas, 0, 0)
+  start()
+  dissolve = last
+}
 function goto(p: Phase, fromCheckpoint = false) {
+  dissolve = undefined
+  if (p === 'menu' || p === 'opening' || p === 'fishing' || p === 'gear' || p === 'end')
+    silence(true)
+
   clearTimeout(hideTimer)
   $('game').classList.remove('hide-cinema-tools')
   const cleared = !fromCheckpoint && phase === 'control' && p === 'hall'
@@ -235,6 +251,7 @@ function goto(p: Phase, fromCheckpoint = false) {
       opening.start()
       revealCinemaControls()
       break
+    case 'rositas':
     case 'intro':
       record(p)
       fx('cut')
@@ -333,8 +350,13 @@ function goto(p: Phase, fromCheckpoint = false) {
     case 'end':
       progress.done = true
       record('end')
-      paused = true
-      finish()
+      if (!sandbox) {
+        const saved = fishing.saved()
+        blendTo(() => fishAt(saved > 0 && saved < fishing.chapters.length - 1 ? saved : 0))
+      } else {
+        paused = true
+        finish()
+      }
       break
   }
 }
@@ -393,6 +415,7 @@ function foot(dt: number, fast = false) {
   step -= dt
   if (step <= 0) {
     fx('step')
+    if (phase === 'street' && copX >= 0 && x - copX < 170) fx('gravel', -0.76)
     step = fast ? 0.22 : 0.36
   }
 }
@@ -407,7 +430,8 @@ function skip() {
     fishing.skip()
     return
   }
-  if (phase === 'opening') goto('intro')
+  if (phase === 'opening') goto('rositas')
+  else if (phase === 'rositas') goto('intro')
   else if (phase === 'intro') goto('cell')
   else if (phase === 'gate' || phase === 'control') goto('hall')
   else if (phase === 'officeDoor') goto('office')
@@ -419,6 +443,17 @@ function skip() {
 }
 function update(dt: number) {
   if (paused || phase === 'menu') return
+  const battle =
+    phase === 'fishing'
+      ? fishing.camp
+      : phase === 'gear' && gear.stage === 'pelea'
+        ? gear.fight
+        : undefined
+  if (battle) {
+    const enemies = 'left' in battle ? battle.left : battle.alive
+    const armed = !('gun' in battle) || battle.gun
+    dt = battle.focus.tick(dt, down('mouse', 'x'), armed && battle.hp > 0 && enemies.length > 0)
+  }
   clock += dt
   time += dt
   stamina = clamp(
@@ -434,6 +469,9 @@ function update(dt: number) {
   if (phase === 'gear') {
     const prev = gear.stage
     gear.step(dt, down, tap, fishing.mouse, gear.cinematic && takeAdvance())
+    const cursor = gear.stage === 'pelea' && gear.fight?.gun ? 'none' : ''
+    const canvas = document.querySelector('canvas')
+    if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor
     if (prev !== gear.stage) pendingAdvances = 0
     show('skip', gear.cinematic)
     show('pause', true)
@@ -458,6 +496,10 @@ function update(dt: number) {
       taps.clear()
     }
     show('skip', fishing.cinematic())
+    if (fishing.done() && !sandbox) {
+      blendTo(() => (gearProgress() === 'fin' ? gearAt(true, 'inicio') : gearAt()))
+      return
+    }
     if (fishing.done())
       panel(
         'Día de pesca<br><em>completada</em>',
@@ -564,10 +606,9 @@ function update(dt: number) {
       moving = prev !== guard
       break
     }
+    case 'rositas':
     case 'flash':
-      if (time >= 2.6 && time - dt < 2.6) fx('shortRing')
-      if (time >= 3.48 && time - dt < 3.48) fx('pickup')
-      if (time >= scenes.CAFE_TIME) skip()
+      if (time >= (phase === 'rositas' ? scenes.CAFE_CUT : scenes.CAFE_TIME)) skip()
       break
     case 'arrival':
       if (time >= 1.24 && time - dt < 1.24) fx('door')
@@ -644,7 +685,7 @@ function update(dt: number) {
         near ? 'E  ·  Recoger' : 'Acércate al fajo de billetes',
       )
       if (near && action()) {
-        fx('register')
+        fx('paper')
         goto('grab')
       }
       break
@@ -673,7 +714,7 @@ function update(dt: number) {
         fill,
       )
       if (fill >= 1 - 1e-7) {
-        fx('land')
+        fx('scuff')
         goto('escape')
       } else if (elapsed >= struggleLimit) {
         time = scenes.STRUGGLE
@@ -740,10 +781,10 @@ function update(dt: number) {
             ['Lucía', 'Entonces, ¿por dónde empiezo?', 'p1_1'],
             [
               'Stefanie',
-              'Por un lugar estable para vivir y un plan para las visitas. ¿Seguís contando con Jason?',
+              'Por un lugar estable para vivir y un plan para las visitas. ¿Sigues contando con Jason?',
               'p12_0',
             ],
-            ['Lucía', 'Sí. Me va a buscar cuando salga. Ya lo hablamos.', 'p1_1'],
+            ['Lucía', 'Sí. Vendrá por mí cuando salga. Ya lo hablamos.', 'p1_1'],
             [
               'Stefanie',
               'Jason tiene antecedentes. ¿Qué vas a hacer si él vuelve a meterse en problemas?',
@@ -751,7 +792,7 @@ function update(dt: number) {
             ],
             [
               'Lucía',
-              'Esta vez no voy a esperar a que él lo arregle. ¿Tenés el número de la trabajadora social?',
+              'Esta vez no voy a esperar a que él lo arregle. ¿Tienes el número de la trabajadora social?',
               'p1_1',
             ],
             ['Stefanie', 'Sí. Vamos a llamarla juntas.', 'p12_0'],
@@ -823,6 +864,7 @@ function runRoute(dt: number) {
       'Sigue hacia la derecha   →',
     )
     if (k >= 1) {
+      fx('land')
       safePoint((x = traverse.link.end + 8))
       landing = 0.23
       y = groundAt(x)
@@ -832,12 +874,14 @@ function runRoute(dt: number) {
     return
   }
   if (nearLink && jumpBuffer > 0 && !jump) {
+    fx(nextLink.kind === 'climb' ? 'metal' : 'scuff')
     traverse = { link: nextLink, elapsed: 0, fromX: x }
     jumpBuffer = 0
     return
   }
   if (jumpBuffer > 0 && !jump) {
     jumpBuffer = grace = 0
+    fx('cloth')
     jump = 0.88
   }
   if (dx) dir = dx > 0 ? 3 : 1
@@ -858,6 +902,7 @@ function runRoute(dt: number) {
     y += grace * 42
   } else grace = 0
   if (previousJump > 0 && !jump) {
+    fx('land')
     landing = 0.23
   }
   if (dx && !jump) foot(dt, run)
@@ -979,11 +1024,11 @@ function render() {
     film()
     fade(1 - s * 2)
   }
-  if (phase === 'flash') {
-    scenes.diner(ctx, t, s)
-    cafeCall(ctx, s, t)
+  if (phase === 'flash' || phase === 'rositas') {
+    scenes.diner(ctx, s)
     film()
     fade(1 - s * 1.75, true)
+    if (phase === 'rositas') fade(1 - (scenes.CAFE_CUT - s) * 3)
   }
   if (phase === 'arrival') {
     scenes.enterShop(ctx, t, s)
@@ -1063,6 +1108,14 @@ function render() {
     fade((s - scenes.ARREST_TIME + 0.83) / 0.83)
   }
   if (phase !== 'fishing' && !$('hud').hidden && !lines.length && !cut()) vitals(100, stamina)
+  if (dissolve) {
+    if (s >= 0.84) dissolve = undefined
+    else {
+      const v = s / 0.84
+      ctx.globalAlpha = 1 - v * v * (3 - 2 * v)
+      ctx.drawImage(dissolve, 0, 0)
+    }
+  }
   ctx.restore()
 }
 type Choice = [string, () => void]
@@ -1181,7 +1234,7 @@ function home() {
     [
       'Menú de pruebas',
       () =>
-        panel('Pruebas', 'SELECCIONÁ UNA SECUENCIA', [
+        panel('Pruebas', 'SELECCIONA UNA SECUENCIA', [
           ['Prólogo', tests],
           ['Día de pesca', () => fishTests()],
           ['Equípate', gearTests],
@@ -1199,6 +1252,7 @@ function home() {
 function tests() {
   const jumps: [string, Phase][] = [
     ['00   Jason y Lucía', 'opening'],
+    ['00B   Rosita’s', 'rositas'],
     ['01   Hamlet', 'intro'],
     ['02   Celda', 'cell'],
     ['03   Zona común', 'hall'],
@@ -1214,10 +1268,10 @@ function tests() {
   ])
 }
 function help() {
-  panel('Controles', 'TECLADO Y MOUSE', [['Volver', phase === 'menu' ? home : pauseGame]])
+  panel('Controles', 'TECLADO Y RATÓN', [['Volver', phase === 'menu' ? home : pauseGame]])
   $('options').insertAdjacentHTML(
     'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>Día de pesca · A/D Girar · W/S Velocidad o altura<br>Combate · WASD Moverse · Mouse Apuntar · Clic Disparar<br>R Recargar · E Interactuar o avanzar un plano<br>Equípate · Clic Golpear · Clic derecho Bloquear · Espacio Esquivar<br>Q Escopeta / puños · R Recargar · E Comprar o registrar<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
+    '<p class="help">WASD o flechas · Moverse &nbsp;  Mayús · Correr<br>E · Interactuar, comprar o avanzar el diálogo<br>Espacio · Saltar, trepar o esquivar<br>Forcejeo · Pulsa E o espacio repetidamente<br>Ratón · Apuntar &nbsp;  Clic · Disparar o golpear<br>Tienda · Mantén E o clic derecho para apuntar<br>Q · Arma o puños &nbsp; R · Recargar &nbsp; Clic der. · Bloquear<br>Cámara lenta con arma · Clic derecho o X<br>Vehículos · A/D Girar &nbsp;  W/S Velocidad o altura<br>Esc · Omitir o pausar &nbsp;  P · Pausa<br>Inicio · ←/→ Avanzar o retroceder 10 s<br>M · Sonido &nbsp;  F · Pantalla completa</p>',
   )
 }
 function resume() {
@@ -1234,6 +1288,7 @@ function resume() {
   show('touch', !lines.length && !$('hud').hidden)
 }
 function pauseGame() {
+  silence()
   if (phase === 'gear') gear.pause()
   if (phase === 'fishing') fishing.pause()
   $('game').classList.remove('hide-cinema-tools')
@@ -1392,7 +1447,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !paused && phase !== 'menu') pauseGame()
 })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
+// Los eventos de mouse distinguen botones simultáneos (habilidad + disparo).
+window.addEventListener('mousedown', (e) => {
+  if (!(e.target instanceof HTMLCanvasElement) || paused) return
+  if (
+    e.button === 0 &&
+    (phase === 'gear' ? gear.stage === 'pelea' : phase === 'fishing' && fishing.camp)
+  ) {
+    fishing.pointer(e)
+    press('fire')
+  } else if (e.button === 2) press('mouse')
+})
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) held.delete('fire')
+  if (e.button === 2) held.delete('mouse')
+})
+window.addEventListener('auxclick', (e) => {
+  if (e.button === 1 && e.target instanceof HTMLCanvasElement) e.preventDefault()
+})
 window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return
   if (
     (phase === 'fishing' || phase === 'gear') &&
     !paused &&
@@ -1407,7 +1481,9 @@ window.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointermove', (e) => {
   if ((phase === 'fishing' || phase === 'gear') && !paused) fishing.pointer(e)
 })
-window.addEventListener('pointerup', (e) => held.delete(e.button === 0 ? 'fire' : 'mouse'))
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'mouse') held.delete(e.button === 0 ? 'fire' : 'mouse')
+})
 window.addEventListener('pointercancel', () => {
   held.delete('fire')
   held.delete('mouse')
@@ -1445,6 +1521,7 @@ class Prologue extends Phaser.Scene {
     try {
       if (phase === 'menu' || phase === 'end') clock += dt
       update(dt)
+      if (!paused && !document.hidden) prologueMix(phase, time, dt, anim === 'aim', startInAlley)
       ambience(paused || document.hidden ? 'menu' : phase, time)
       render()
       this.buffer.refresh()

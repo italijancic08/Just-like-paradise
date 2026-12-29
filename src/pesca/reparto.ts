@@ -1,4 +1,4 @@
-import { armed } from './manos'
+import { armed, pistol } from './manos'
 import { box as b, actor } from '../arte'
 import { type C, local, ink } from './taller'
 export type Role = 'Jason' | 'Cal' | 'Donnie' | 'Brian' | 'Lucía' | 'Kingfisher' | 'Vecina'
@@ -87,13 +87,25 @@ export function person(
     if (phone && girl) {
       stroke(-8, -49, -12, -38, 8, '#bf4b29')
       stroke(-12, -39, 2, -60, 7, '#f3ac74')
-      b(0, -71, 6, 17, ink)
-      b(0, -69, 2, 12, '#468894')
+      b(-1, -70, 8, 15, ink)
+      b(0, -69, 6, 13, '#63768b')
+      b(0, -69, 5, 6, '#343049')
+      for (const [x, y] of [
+        [0, -69],
+        [0, -66],
+        [3, -67],
+      ]) {
+        b(x, y, 2, 2, ink)
+        b(x, y, 1, 1, '#b7d4e8')
+      }
+      b(3, -69, 1, 1, '#ffed9b')
+      b(2, -62, 2, 2, '#98a5b6')
       b(-3, -62, 7, 5, '#ffc88d')
     }
     if (pose === 'arma') {
-      b(12, -48, 21, 6, ink)
-      b(28, -47, 5, 2, '#889296')
+      local(c, 17, -45)
+      pistol(true)
+      c.restore()
     }
     if (pose === 'paga') b(16, -49, 14, 7, '#83c38a')
     if (variant === 'gafas') {

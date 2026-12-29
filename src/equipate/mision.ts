@@ -1,3 +1,4 @@
+import type { Fallen } from './impactos'
 import { actor, box as b, label as l } from '../arte'
 import { fx, motor, atmosphere, cutEffects } from '../audio'
 import { type C, limit, gold, ink, ice, mint, pink } from '../pesca/taller'
@@ -39,12 +40,11 @@ type Save = {
   weapon: string
   ammo: number
   reserve: number
-  loot: number
   lot?: {
     x: number
     y: number
     hp: number
-    foes: { x: number; y: number; dir: number; taken: boolean }[]
+    foes: Fallen[]
   }
 }
 const initial = (): Save => ({
@@ -54,7 +54,6 @@ const initial = (): Save => ({
   weapon: '',
   ammo: 0,
   reserve: 0,
-  loot: 0,
 })
 function read() {
   try {
@@ -62,10 +61,11 @@ function read() {
     if (!q || !checkpoints.includes(q.stage) || !Number.isFinite(q.cash)) return initial()
     if (q.stage === 'regreso' && (!Array.isArray(q.lot?.foes) || q.lot.foes.length !== 3)) {
       q.stage = 'pelea'
-      q.cash -= q.loot || 0
-      q.loot = 0
       delete q.lot
     }
+    // Guardados anteriores conservan el saldo que ya tenían.
+    delete q.loot
+    if (Array.isArray(q.lot?.foes)) for (const e of q.lot.foes) delete e.taken
     return q as Save
   } catch {}
   return initial()
@@ -76,10 +76,10 @@ export const names: Record<Checkpoint, string> = {
   inicio: 'Hazte con otra arma',
   ruta: 'Camino a Key Lento',
   afuera: 'Chuck’s Tackle & Shot',
-  tienda: 'Hablá con Andrew',
-  salida: 'Salí de la armería',
+  tienda: 'Habla con Andrew',
+  salida: 'Sal de la armería',
   pelea: 'Los Kingfishers',
-  regreso: 'Volvé a la moto',
+  regreso: 'Vuelve a la moto',
   llamada: 'Llamada a Donnie',
   fin: 'Completada',
 }
@@ -87,7 +87,7 @@ type Line = [string, string]
 const lines: Partial<Record<Stage, Line[]>> = {
   trato: [
     ['Jason', 'Vengo por algo que no se encasquille a la primera.'],
-    ['Andrew', 'Tengo opciones. También tengo la costumbre de preguntar si sabés usarlas.'],
+    ['Andrew', 'Tengo varias. La pregunta es si sabes usarlas.'],
     ['Jason', 'Sé cuándo no conviene apretar el gatillo.'],
     ['Andrew', 'Eso ya te pone por delante de algunos clientes. Te hago precio por la Moreland.'],
   ],
@@ -96,14 +96,14 @@ const lines: Partial<Record<Stage, Line[]>> = {
     ['Andrew', 'El consejo es gratis. Los problemas, no.'],
   ],
   emboscada: [
-    ['Kingfisher', '¡Eh, vos! ¿Te acordás de nosotros, del parque de tráileres?'],
-    ['Jason', 'Andrew, cerrá la puerta.'],
+    ['Kingfisher', '¡Oye! ¿Nos recuerdas? Somos los del parque de tráileres.'],
+    ['Jason', 'Andrew, cierra la puerta.'],
   ],
   llamada: [
-    ['Donnie', 'Decime que ya no estás en la armería.'],
+    ['Donnie', 'Dime que ya no estás en la armería.'],
     ['Jason', 'Tres de tus amigos vinieron a saludarme. Sabían dónde encontrarme.'],
     ['Donnie', 'Mierda. ¿Estás bien?'],
-    ['Jason', 'Sí. La próxima vez avisame antes de que lleguen.'],
+    ['Jason', 'Sí. La próxima vez avísame antes de que lleguen.'],
   ],
   casa: [['Jason', 'La próxima vez voy a mirar antes de salir.']],
 }
@@ -163,6 +163,8 @@ export class Gear {
     return this.save.plus ? 8 : 6
   }
   pause() {
+    const canvas = document.querySelector('canvas')
+    if (canvas) canvas.style.cursor = ''
     motor('')
     atmosphere('')
     cutEffects()
@@ -222,16 +224,26 @@ export class Gear {
     }
     if (stage === 'pelea') this.fight = new Fight(h, this.capacity)
     if (stage === 'regreso' && !this.save.lot) return this.enter('pelea')
-    if (stage === 'regreso' && this.save.lot) {
+    if (
+      (stage === 'regreso' || stage === 'llamada') &&
+      this.save.lot &&
+      (stage === 'regreso' || !this.fight)
+    ) {
       const lot = this.save.lot
       const f = (this.fight = new Fight(h, this.capacity))
       h.place(lot.x, lot.y)
       f.hp = lot.hp
       f.ammo = this.save.ammo
       f.reserve = this.save.reserve
-      f.cash = this.save.loot
-      f.foes.forEach((e, i) => Object.assign(e, lot.foes[i], { hp: 0, age: 1 }))
-      f.looted = f.foes.filter((e) => e.taken).length
+      f.foes.forEach((e, i) => {
+        const saved = lot.foes[i]
+        e.x = saved.x
+        e.y = saved.y
+        e.dir = saved.dir
+        e.hp = 0
+        e.age = 2
+        if (saved.injury) e.injury = { ...saved.injury }
+      })
     }
     if (stage === 'llamada') {
       h.place(163, 274)
@@ -242,15 +254,13 @@ export class Gear {
     if (checkpoints.includes(stage as Checkpoint)) this.write(stage as Checkpoint)
   }
   private saveLot(f: Fight) {
-    this.save.cash += f.cash - this.save.loot
-    this.save.loot = f.cash
     this.save.ammo = f.ammo
     this.save.reserve = f.reserve
     this.save.lot = {
       x: this.hero.x,
       y: this.hero.y,
       hp: f.hp,
-      foes: f.foes.map(({ x, y, dir, taken }) => ({ x, y, dir, taken })),
+      foes: f.foes.map(({ x, y, dir, injury }) => ({ x, y, dir, injury: { ...injury } })),
     }
     this.stage = 'regreso'
     this.write('regreso')
@@ -282,6 +292,8 @@ export class Gear {
       this.clock,
     )
     if (this.cinematic) {
+      if ((s === 'llamada' || s === 'partida') && this.fight)
+        for (const e of this.fight.foes) e.age += dt
       if (s === 'partida' && this.t >= getOffTime) motor('ruta', limit((this.t - getOffTime) * 0.9))
       if (s === 'llegada' || s === 'partida') {
         for (const at of [0.33, 0.89, 1.28, 1.54]) {
@@ -346,11 +358,11 @@ export class Gear {
       const result = fight.step(dt, down, tap, mouse)
       if (fight.hp <= 0) this.enter('derrota')
       else if (result === 'leave') this.enter('llamada')
-      else if (!fight.alive.length && (s === 'pelea' || fight.cash !== this.save.loot))
-        this.saveLot(fight)
+      else if (!fight.alive.length && s === 'pelea') this.saveLot(fight)
       return
     }
     h.step(dt, down, indoors ? 252 : 242, 321, down('shift') ? 175 : 114)
+    if (s === 'salida') h.x = limit(h.x, 52, 588)
     if (h.move && Math.floor(this.t * 4) !== Math.floor((this.t - dt) * 4))
       fx(indoors ? 'step' : 'gravel')
     if (action && this.near) {
@@ -414,8 +426,17 @@ export class Gear {
       }
       storeRoom(c, a, speaker === 'Andrew')
       if (s === 'compra') shotgun(c, 310, 162, 0.75, this.plus)
-      h.draw(a, 1.17, speaker === 'Jason' ? 'talk' : 'idle')
-      if (s === 'salida') shotgun(c, h.x - 16, h.y - 21, 0.36, this.plus, -1.3)
+      if (s === 'salida')
+        actor(
+          'ride',
+          h.x,
+          h.y,
+          h.move ? 'carryWalk' : 'carryIdle',
+          h.dir,
+          h.move ? h.cycle : a * 3,
+          1.17,
+        )
+      else h.draw(a, 1.17, speaker === 'Jason' ? 'talk' : 'idle')
       c.restore()
       if (s === 'catalogo') catalog(c, this.save.cash, this.plus)
     } else if (s === 'llegada') {
@@ -437,7 +458,7 @@ export class Gear {
       l('CHUCK’S TACKLE & SHOT', 26, 348, 23, ice, false, 'Title')
     } else if (s === 'emboscada') {
       lot(c, a, limit(t / 1.16))
-      actor('duval', 304, 257, speaker === 'Jason' ? 'talk' : 'idle', 3, a * 4)
+      actor('ride', 304, 257, 'carryIdle', 3, a * 3, 1.04)
       for (let i = 0; i < 3; i++) {
         const k = ease((t - 1.13 - i * 0.22) / 1.26)
         if (k > 0)
@@ -456,10 +477,7 @@ export class Gear {
       this.fight!.draw(c, a, mouse)
     } else if (s === 'llamada' || s === 'partida') {
       lot(c, a, 1, s === 'llamada')
-      for (const e of this.fight?.foes ??
-        this.save.lot?.foes.map((e, i) => ({ ...e, key: ['kgreen', 'kblue', 'krust'][i] })) ??
-        [])
-        actor(e.key, e.x, e.y, 'fall', e.dir, 7, 0.98)
+      this.fight?.drawFallen(c)
       if (s === 'llamada') actor('duval', 158, 260, 'phone', 1, a * 4, 1.03)
       else {
         const drive = t - getOffTime
@@ -491,8 +509,8 @@ export class Gear {
       const text = out ? 'Entrar a la armería' : exit ? 'Salir de la tienda' : 'Hablar con Andrew'
       vitals()
       marker(this.target.x, out ? 136 : exit ? 281 : 86, a)
-      tip(c, this.near ? 'E   ' + text : 'WASD   Moverte    Shift   Correr', this.near ? gold : ice)
-      goal(c, out ? 'ENTRÁ A LA ARMERÍA' : exit ? 'SALÍ DE LA TIENDA' : 'ACERCATE A ANDREW')
+      tip(c, this.near ? 'E   ' + text : 'WASD   Moverse    Mayús   Correr', this.near ? gold : ice)
+      goal(c, out ? 'ENTRA A LA ARMERÍA' : exit ? 'SAL DE LA TIENDA' : 'ACÉRCATE A ANDREW')
       b(460, 12, 74, 23, ink)
       l('$' + this.save.cash, 497, 28, 14, mint, true)
     }

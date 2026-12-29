@@ -167,6 +167,10 @@ export function fx(key: string, pan = 0) {
     pulse(481, 481, 0.71, 0.029)
   }
   if (key === 'hangup') pulse(650, 645, 0.16, 0.043)
+  if (key === 'notice') {
+    pulse(880, 880, 0.16, 0.037)
+    pulse(1320, 1320, 0.31, 0.027, 0.095)
+  }
   if (key === 'pickup') {
     pulse(3360, 920, 0.074, 0.12, 0, true)
     pulse(1120, 842, 0.065, 0.044, 0.025)
@@ -291,6 +295,61 @@ export function fx(key: string, pan = 0) {
     pulse(138, 46, 0.18, 0.21)
     pulse(430, 120, 0.19, 0.18, 0, true)
   }
+  if (key === 'cup' || key === 'clatter' || key === 'bell') {
+    const count = key === 'clatter' ? 6 : 2
+    const base = key === 'bell' ? 1260 : key === 'cup' ? 2180 : 880
+    for (let i = 0; i < count; i++) {
+      const delay = i * (key === 'bell' ? 0.135 : 0.077)
+      const hz = base * (i % 2 ? 0.78 : 1) * (1 + Math.random() * 0.04)
+      const v = (key === 'cup' ? 0.032 : 0.062) / (1 + i * 0.3)
+      pulse(hz, hz * 0.995, key === 'bell' ? 0.68 : 0.21, v, delay)
+      pulse(hz * 1.52, hz * 1.52, 0.16, v * 0.58, delay)
+      pulse(4700, 1050, 0.07, v, delay, true)
+    }
+  }
+  if (key === 'alarm' || key === 'alarmFar') {
+    const v = key === 'alarm' ? 0.042 : 0.012
+    for (const d of [0, 0.35]) {
+      const start = t + d
+      const driver = ac.createOscillator(),
+        level = ac.createGain()
+      driver.type = 'triangle'
+      driver.frequency.setValueAtTime(805, start)
+      driver.frequency.exponentialRampToValueAtTime(1160, start + 0.22)
+      level.gain.setValueAtTime(0, start)
+      level.gain.linearRampToValueAtTime(v, start + 0.02)
+      level.gain.setValueAtTime(v * 0.88, start + 0.22)
+      level.gain.exponentialRampToValueAtTime(0.0001, start + 0.32)
+      driver.connect(level).connect(output)
+      driver.start(start)
+      driver.stop(start + 0.33)
+      pulse(1580, 2320, 0.31, v * 0.29, d)
+    }
+  }
+  if (key === 'chair' || key === 'scuff') {
+    pulse(238, 70, 0.32, 0.17, 0, true)
+    pulse(257, 172, 0.27, 0.024, 0.03)
+    pulse(736, 390, 0.17, 0.035, 0.06, true)
+    pulse(140, 67, 0.12, 0.08, 0.23)
+  }
+  if (key === 'drawer' || key === 'bills') {
+    pulse(3200, 730, 0.29, 0.09, 0, true)
+    pulse(184, 71, 0.17, 0.11, 0.19)
+    if (key === 'drawer')
+      for (let i = 0; i < 6; i++) pulse(1210 + 97 * i, 1150 + 97 * i, 0.13, 0.023, 0.2 + i * 0.032)
+  }
+  if (key === 'zip' || key === 'pen')
+    for (let i = 0; i < 14; i++) {
+      const f = key === 'zip' ? 520 + i * 145 : 2450 + Math.random() * 1200
+      pulse(
+        f,
+        f * 0.82,
+        0.047,
+        key === 'zip' ? 0.067 : 0.026,
+        i * (key === 'zip' ? 0.023 : 0.05),
+        true,
+      )
+    }
   if (key === 'ui') pulse(880, 540, 0.075, 0.07)
 }
 // Capas ambientales con un bus por espacio. Todos los tiempos son del reloj
@@ -423,11 +482,21 @@ export function ambience(phase: string, time: number) {
     sirens = bed([])
   }
   const now = ac.currentTime
-  const state = road + '-' + inside
+  const state =
+    road +
+    '-' +
+    inside +
+    '-' +
+    phase +
+    (phase === 'arrest' && time >= 16.6 && time < 30.3 ? 'cafe' : '')
   if (last !== state) {
     city.gain.setTargetAtTime(road, now, road ? 0.26 : 0.055)
     prison.gain.setTargetAtTime(inside, now, inside ? 0.33 : 0.055)
-    sirens.gain.setTargetAtTime(chase ? 1 : phase === 'arrest' ? 0.14 : 0, now, chase ? 0.34 : 0.09)
+    sirens.gain.setTargetAtTime(
+      chase ? 1 : phase === 'arrest' && (time < 16.6 || time >= 30.3) ? 0.14 : 0,
+      now,
+      chase ? 0.34 : 0.09,
+    )
     last = state
   }
   if (muted) return
@@ -447,7 +516,8 @@ export function ambience(phase: string, time: number) {
 
 // Un motor continuo cambia de régimen. La segunda capa es viento, agua o asfalto.
 let driveSound:
-  { engine: OscillatorNode; gain: GainNode; wind: GainNode; filter: BiquadFilterNode } | undefined
+  | { engine: OscillatorNode; gain: GainNode; wind: GainNode; filter: BiquadFilterNode }
+  | undefined
 export function motor(mode: string, speed = 0) {
   if (!ac) return
   if (!driveSound) {

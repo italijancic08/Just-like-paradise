@@ -1,6 +1,9 @@
-import { actor, box as b, label, glow, poly as p } from '../arte'
+import { Focus } from '../habilidad'
+import { type Injury, type Impact, Burst, fallen, marks } from './impactos'
+import { sightMark } from '../miras'
+import { actor, box as b, label, glow } from '../arte'
 import { fx } from '../audio'
-import { type C, limit, ink, pink, gold, ice, mint, disc, line, rnd } from '../pesca/taller'
+import { type C, limit, ink, pink, gold, mint, line, rnd } from '../pesca/taller'
 import { tip, vitals } from '../pesca/hud'
 import { marker, goal } from './local'
 
@@ -48,8 +51,9 @@ class Rival {
   hurt = 0
   hit = 0
   age = 0
+  origin?: Point
   dir = 1
-  taken = false
+  injury: Injury = { bruises: 0, pellets: 0 }
   constructor(
     public x: number,
     public y: number,
@@ -58,12 +62,7 @@ class Rival {
   ) {
     this.cool = 0.43 + id * 0.3
   }
-  draw(c: C, t: number, hero: Walker) {
-    const alive = this.hp > 0
-    if (!alive) {
-      actor(this.key, this.x, this.y, 'fall', this.dir, Math.min(7, this.age * 14), 0.98)
-      return
-    }
+  draw(c: C, t: number, hero: Walker, focus: Focus) {
     const walk = distance(this, hero) > 36
     const pose =
       this.hurt > 0 ? 'hit' : this.wind > 0 || this.hit > 0 ? 'punch' : walk ? 'walk' : 'idle'
@@ -77,7 +76,8 @@ class Rival {
             : walk
               ? t * 8
               : t * 3
-    actor(this.key, this.x, this.y, pose, this.dir, f, 0.98)
+    focus.enemy(c, this.x, this.y, () => actor(this.key, this.x, this.y, pose, this.dir, f, 0.98))
+    marks(c, this, pose, f)
     b(this.x - 16, this.y - 88, 32, 5, ink)
     b(this.x - 15, this.y - 87, this.hp * 10, 3, pink)
     if (this.wind > 0) {
@@ -88,6 +88,7 @@ class Rival {
   }
 }
 export class Fight {
+  focus = new Focus()
   foes = [
     new Rival(417, 261, 'kgreen', 0),
     new Rival(498, 291, 'kblue', 1),
@@ -110,8 +111,7 @@ export class Fight {
   delay = 0
   notice = ''
   until = 0
-  looted = 0
-  cash = 0
+  bursts: Burst[] = []
   trace?: Point
   constructor(
     public hero: Walker,
@@ -127,20 +127,52 @@ export class Fight {
     this.notice = text
     this.until = this.clock + 1.4
   }
-  nearest(list: Rival[]) {
-    return list.sort((a, b) => distance(this.hero, a) - distance(this.hero, b))[0]
+  drawFallen(c: C) {
+    const down = this.foes.filter((e) => !e.hp).sort((a, b) => a.y - b.y)
+    for (const layer of ['floor', 'body', 'piece'] as const)
+      for (const e of down) fallen(c, e, layer)
   }
-  damage(e: Rival, n: number, dir: number) {
+  private land(e: Rival, dir: number) {
+    e.age = 0
+    e.origin = { x: e.x, y: e.y }
+    // Reservar espacio en el asfalto cuando varios rivales caen en el mismo sitio.
+    const others = this.foes.filter((r) => r !== e && !r.hp)
+    let best = Infinity,
+      x = e.x,
+      y = e.y
+    for (const slide of [0, 20, 42, 64]) {
+      const px = limit(e.x + dir * (slide + (e.injury.loss ? 30 : 14)), 42, 598)
+      for (let py = 245; py <= 321; py += 2) {
+        const cost = slide * 1.25 + Math.abs(py - e.y)
+        if (cost >= best || others.some((r) => Math.abs(px - r.x) < 76 && Math.abs(py - r.y) < 26))
+          continue
+        best = cost
+        x = px
+        y = py
+      }
+    }
+    e.x = x
+    e.y = y
+  }
+  damage(e: Rival, n: number, dir: number, impact: Impact) {
+    this.bursts.push(new Burst(e.x, e.y, dir, impact, Math.floor(this.clock * 60) + e.id))
     e.hp = Math.max(0, e.hp - n)
+    const injury = e.injury
+    if (impact === 'punch') injury.bruises++
+    else if (impact === 'spread') injury.pellets = Math.min(10, injury.pellets + 5)
+    else injury.loss = impact
+    if (!e.hp) e.dir = dir > 0 ? 3 : 1
     e.hurt = 0.38
     e.cool = 0.67
     e.wind = e.hit = 0
-    e.x = limit(e.x + dir * (n > 1 ? 21 : 10), 30, 610)
+    if (e.hp) e.x = limit(e.x + dir * (n > 1 ? 21 : 10), 30, 610)
+    else this.land(e, dir)
     fx(e.hp ? 'hit' : 'land')
-    if (!e.hp) e.age = 0
   }
   step(dt: number, down: Keys, tap: Keys, mouse: Point) {
     this.clock += dt
+    for (const burst of this.bursts) burst.age += dt
+    while (this.bursts.length && this.bursts[0].age > 0.5) this.bursts.shift()
     const h = this.hero
     this.hurt -= dt
     this.attack -= dt
@@ -150,27 +182,18 @@ export class Fight {
     const enemies = this.alive.sort((a, b) => distance(h, a) - distance(h, b)),
       nearest = enemies[0]
     if (!nearest) {
-      this.gun = false
+      // Dejar terminar el retroceso o el último golpe antes de guardar el arma.
+      if (this.attack <= 0) this.gun = false
       this.guard = false
-      this.attack = 0
       this.stamina = limit(this.stamina + dt * 0.17)
       for (const e of this.foes) e.age += dt
       h.step(dt, down, 245, 321, down('shift') ? 170 : 110)
-      const target = this.nearest(this.foes.filter((e) => !e.taken))
-      if (tap('e', 'enter')) {
-        if (target && distance(h, target) < 48) {
-          target.taken = true
-          const amount = [14, 23, 18][target.id]
-          this.looted += amount
-          this.cash += amount
-          fx('register')
-          this.tell('Recogiste $' + amount)
-        } else if (distance(h, { x: 115, y: 245 }) < 63) return 'leave'
-      }
+      if (tap('e', 'enter') && distance(h, { x: 115, y: 245 }) < 63) return 'leave'
       return
     }
     if (tap('q') && this.attack <= 0) {
       this.gun = !this.gun
+      if (!this.gun) this.focus.active = false
       this.reload = 0
       fx('metal')
     }
@@ -222,17 +245,23 @@ export class Fight {
           this.attack = 0.74
           fx('shot')
           this.trace = { ...mouse }
-          const angle = Math.atan2(mouse.y - h.y + 47, mouse.x - h.x)
-          // El rival más cercano en el cono absorbe el impacto principal.
+          // Proyectar la mira sobre la silueta, de la gorra hasta las piernas.
+          // Los perdigones secundarios dejan marcas en los rivales que siguen de pie.
+          const aimX = Math.max(1, Math.abs(mouse.x - h.x)),
+            muzzle = h.y - 47
           let direct = true
           for (const e of enemies) {
-            const delta = Math.atan2(e.y - h.y + 4, e.x - h.x) - angle
+            const dx = (e.x - h.x) * sign
+            if (dx <= 0) continue
             const range = distance(h, e)
-            if (
-              (Math.cos(delta) > 0 && Math.abs(Math.sin(delta)) * range < 21 + range * 0.12) ||
-              (range < 46 && sign * (e.x - h.x) > 0)
-            ) {
-              this.damage(e, direct ? (range < 241 ? 3 : 2) : 1, sign)
+            const height = e.y - (muzzle + ((mouse.y - muzzle) * dx) / aimX)
+            const spread = 6 + 0.12 * range
+            const overTarget = Math.abs(mouse.x - e.x) < 16 && mouse.y >= e.y - 82 && mouse.y <= e.y
+            if (overTarget || (height >= 10 - spread && height <= 76 + spread) || range < 46) {
+              const close = (direct || e.hp === 1) && range <= 100
+              const zone = overTarget ? e.y - mouse.y : height
+              const impact = !close ? 'spread' : zone >= 55 ? 'head' : zone <= 25 ? 'leg' : 'arm'
+              this.damage(e, direct ? (range < 241 ? 3 : 2) : 1, sign, impact)
               direct = false
             }
           }
@@ -243,7 +272,7 @@ export class Fight {
         fx('cloth')
         if (distance(h, nearest) < 60) {
           if (distance(h, nearest) > 36) h.x = limit(h.x + sign * 10, 24, 616)
-          this.damage(nearest, nearest.wind > 0 ? 2 : 1, sign)
+          this.damage(nearest, nearest.wind > 0 ? 2 : 1, sign, 'punch')
         }
       }
     }
@@ -309,16 +338,26 @@ export class Fight {
     const out = !alive.length
     const renderHero = () => {
       if (!this.hp) actor('ride', h.x, h.y, 'fall', this.face, 7, 1)
-      else if (out) h.draw(t)
+      else if (out && this.attack <= 0) h.draw(t)
       else if (this.hurt > 0.18) actor('ride', h.x, h.y, 'hit', this.face, 4, 1.04)
       else if (this.reload > 0)
-        actor('jfight', h.x, h.y, 'reload', this.face, (1 - this.reload / 1.23) * 7, 1.04)
+        actor('ride', h.x, h.y, 'loadShell', this.face, (1 - this.reload / 1.23) * 7.99, 1.04)
       else if (this.gun) {
         const flash = this.attack > 0.62
-        actor('ride', h.x, h.y, 'shotgun', this.face, flash ? 2 : 0, 1.04)
+        const firing = this.attack > 0
+        actor(
+          'ride',
+          h.x,
+          h.y,
+          firing ? 'shotgun' : h.move ? 'carryWalk' : 'carryIdle',
+          this.face,
+          firing ? (1 - this.attack / 0.74) * 7.99 : h.move ? h.cycle : t * 3,
+          1.04,
+        )
         if (flash && this.trace) {
-          const x = h.x + (this.face === 1 ? -46 : 46),
-            y = h.y - 53
+          const recoil = this.attack < 0.648 ? 2 : 0,
+            x = h.x + (this.face === 1 ? -1 : 1) * (46 - recoil),
+            y = h.y - 49 - recoil
           glow(x, y, 37, '#ffac49')
           for (let i = 0; i < 5; i++)
             line(
@@ -346,36 +385,20 @@ export class Fight {
         h.draw(t)
       }
     }
-    for (const e of this.foes) if (!e.hp) e.draw(c, t, h)
-    const people = alive.map((e) => ({ y: e.y, draw: () => e.draw(c, t, h) }))
+    this.drawFallen(c)
+    const people = alive.map((e) => ({ y: e.y, draw: () => e.draw(c, t, h, this.focus) }))
     people.push({ y: h.y, draw: renderHero })
     people.sort((a, b) => a.y - b.y).forEach((a) => a.draw())
+    for (const burst of this.bursts) burst.draw()
     if (this.hurt > 0.29) b(0, 0, 640, 360, '#ef174635')
-    vitals(this.hp, this.stamina)
+    if (!out) this.focus.filter(c)
+    vitals(this.hp, this.stamina, this.focus.energy)
     if (!this.hp) return
     if (out) {
-      const near = this.foes.some((e) => !e.taken && distance(e, h) < 48)
       const home = distance(h, { x: 115, y: 245 }) < 63
       marker(115, 173, t)
-      for (const e of this.foes)
-        if (!e.taken && e.age > 0.6) {
-          glow(e.x, e.y - 25, 17, '#ffc65d64')
-          label('$', e.x, e.y - 25, 14, gold, true)
-        }
-      b(401, 12, 135, 22, ink)
-      label('Recogido    $' + this.cash, 468, 27, 11, mint, true)
-      tip(
-        c,
-        near
-          ? 'E   Registrar al Kingfisher'
-          : home
-            ? 'E   Volver a la moto'
-            : this.looted === 3
-              ? 'E   Usar la moto'
-              : 'Acercate a los caídos para recoger dinero.',
-        gold,
-      )
-      goal(c, 'VOLVÉ A LA MOTO')
+      if (home) tip(c, 'E   Volver a la moto', gold)
+      goal(c, 'VUELVE A LA MOTO')
     } else {
       b(384, 12, 154, 22, ink)
       label(
@@ -390,22 +413,17 @@ export class Fight {
         gold,
         true,
       )
-      if (this.gun) {
-        for (const side of [-1, 1]) {
-          b(mouse.x + side * 9 - 2, mouse.y, 5, 1, ice)
-          b(mouse.x, mouse.y + side * 9 - 2, 1, 5, ice)
-        }
-        disc(c, mouse.x, mouse.y, 1.6, pink)
-      }
-      if (this.clock < 8 || this.gun)
+      if (this.gun) sightMark(c, mouse, 'shotgun', limit((this.attack - 0.48) / 0.26))
+      if (this.focus.active) tip(c, 'Habilidad especial activa', gold)
+      else if (this.clock < 8 || this.gun)
         tip(
           c,
           this.gun
-            ? 'Clic   Disparar    R   Recargar\nQ   Guardar escopeta'
+            ? 'Clic   Disparar    R   Recargar\nQ   Guardar escopeta\nMantén el clic derecho o X para ralentizar el tiempo.'
             : 'Clic   Golpear    Clic der.   Bloquear\nEspacio   Esquivar    Q   Escopeta',
         )
-      else if (this.foes.some((e) => e.wind > 0)) tip(c, '¡Bloqueá o esquivá el cuchillo!', gold)
-      goal(c, 'DEFENDETE DE LOS KINGFISHERS    /    ' + alive.length)
+      else if (this.foes.some((e) => e.wind > 0)) tip(c, '¡Bloquea o esquiva el cuchillo!', gold)
+      goal(c, 'DEFIÉNDETE DE LOS KINGFISHERS    /    ' + alive.length)
     }
     if (this.until > this.clock) {
       b(241, 17, 158, 23, ink)

@@ -278,7 +278,7 @@ nav button.active:before {
 }
 .help {
   font-size: 1.48cqw;
-  line-height: 1.65;
+  line-height: 1.45;
   max-width: 48cqw;
   background: #140d23df;
   padding: 1.2cqw 1.8cqw;

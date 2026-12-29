@@ -33,29 +33,29 @@ type Target = {
   passed?: boolean
 }
 const routes = {
-  moto: ['ANDÁ A CHUCK’S TACKLE & SHOT', 36],
-  lancha: ['SEGUÍ A DONNIE', 67],
-  despegue: ['SALÍ DEL PANTANO', 22],
-  vuelo: ['VOLVÉ A LA MARINA', 43],
-  cal: ['LLEVÁ A CAL A CASA', 63],
-  casa: ['VOLVÉ A TU CASA', 60],
+  moto: ['VE A CHUCK’S TACKLE & SHOT', 36],
+  lancha: ['SIGUE A DONNIE', 67],
+  despegue: ['SAL DEL PANTANO', 22],
+  vuelo: ['VUELVE A LA MARINA', 43],
+  cal: ['LLEVA A CAL A CASA', 63],
+  casa: ['VUELVE A TU CASA', 60],
 } as const
 const radio = {
   moto: [],
   lancha: [
     'Cal  ·  ¡Va a pasar por encima del puente!',
-    'Jason  ·  ¡Ahí va el primero! Acercate a la carga.',
+    'Jason  ·  ¡Ahí va el primero! Acércate a la carga.',
     'Cal  ·  Me debe una cerveza por cada uno.',
     'Jason  ·  Está bajando. Se mete en el canal.',
   ],
   despegue: [
-    'Donnie  ·  ¡Dale, que nos siguen disparando!',
+    'Donnie  ·  ¡Vamos, nos siguen disparando!',
     'Jason  ·  ¿Qué le hiciste a este avión?',
   ],
   vuelo: [
     'Donnie  ·  La marina queda del otro lado de la tormenta.',
     'Jason  ·  ¿Qué le vamos a contar a Brian?',
-    'Donnie  ·  Yo hablo. Vos seguime la corriente.',
+    'Donnie  ·  Yo hablaré. Tú sígueme la corriente.',
     'Jason  ·  Ahí están los muelles.',
   ],
   cal: [
@@ -318,7 +318,7 @@ export class Course {
       // Extender la aproximación si se perdió un aro.
       this.add(this.goal + 3, Math.sin(this.goal) * 0.74, 0.32)
       this.goal += 5.5
-      this.msg = 'Buscá el siguiente aro'
+      this.msg = 'Busca el siguiente aro'
       this.notice = 2
     }
     if (this.mode === 'vuelo' && this.score === this.needs && this.distance > this.goal - 1.6) {
@@ -548,9 +548,13 @@ export class Course {
         c.restore()
       }
       if (this.mode === 'moto') {
-        local(c, player, 293, 1, limit(this.vx * 0.12 + a * 0.06, -0.21, 0.21))
-        actor('ride', 0, 0, 'moto', 2, this.distance * 12, 1.37)
-        if (this.speed < 0.7) glow(0, -28, 18, '#ff3311b0')
+        const lean = limit(this.vx * 0.093 + a * 0.045, -0.18, 0.18)
+        const posture = lean < -0.065 ? 'leanLeft' : lean > 0.065 ? 'leanRight' : 'moto'
+        // A la profundidad del jugador los autos miden 63 px de alto.
+        // El conjunto de 82 px comparte escala y pivote con la luz trasera.
+        local(c, player, py(1), 0.8, lean)
+        actor('ride', 0, 0, posture, 2, this.distance * 12)
+        if (this.speed < 0.7) glow(0, -24, 15, '#ff3311c0')
         c.restore()
       } else
         truck(
@@ -621,10 +625,10 @@ export class Course {
     const piece = this.mode === 'lancha' ? limit(t / 67) : f,
       n = Math.floor(piece * 4),
       hint = air
-        ? 'A / D   Girar    W / S   Subir y bajar\nCruzá los aros.'
+        ? 'A / D   Girar    W / S   Subir y bajar\nCruza los aros.'
         : road
           ? 'A / D   Girar    W   Acelerar\nS   Frenar'
-          : 'A / D   Girar    W   Acelerar\nS   Frenar    Recogé la carga.'
+          : 'A / D   Girar    W   Acelerar\nS   Frenar    Recoge la carga.'
     if (!air && !road && this.next && this.next.d - d < 0.15)
       tip(c, this.next.x < this.x ? '←  Carga a babor' : 'Carga a estribor  →', gold)
     else if (this.notice > 0) tip(c, this.msg, this.hit > 0 ? pink : gold)
@@ -638,7 +642,7 @@ export class Course {
           ? last
             ? 'Aproximación al muelle'
             : 'Rumbo a la costa'
-          : 'Seguí el avión hasta el pantano',
+          : 'Sigue el avión hasta el pantano',
         mint,
       )
   }

@@ -55,20 +55,6 @@ export function phone(c: C, group: string, shot: Shot, s: number, t: number) {
     String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
   card(c, name, clock, ring, dial, end, t, Math.min(entrance, exit), !morning)
 }
-export function cafeCall(c: C, s: number, t: number) {
-  if (s < 2.6 || s > 5.12) return
-  card(
-    c,
-    'Desconocido',
-    '00:0' + Math.floor(Math.max(0, s - 3.48)),
-    s < 3.48,
-    false,
-    s > 4.83,
-    t,
-    limit(Math.min(s - 2.6, 5.12 - s) / 0.21),
-    false,
-  )
-}
 function card(
   c: C,
   name: string,

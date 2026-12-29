@@ -1,3 +1,4 @@
+import { pistol } from './pesca/manos'
 import { aftermath, caption, endTime } from './tommy'
 // Planos del recuerdo. El tiempo de escena controla las acciones que ocurren una única vez.
 import {
@@ -27,7 +28,8 @@ const ink = '#191529',
   rose = '#fa7789',
   wood = '#874855'
 export const SHOCK = 0.86
-export const CAFE_TIME = 11.4,
+export const CAFE_CUT = 12,
+  CAFE_TIME = CAFE_CUT + 2.74,
   ENTRY_TIME = 4.5,
   HANDOVER = 2.25,
   STRUGGLE = 2.2,
@@ -189,21 +191,195 @@ function dinerTable(t: number) {
   for (let i = 0; i < 5; i++) b(432 + 3 * i, 256 + i * 5, 40 - i * 3, 2, wood)
   b(456, 284, 28, 3, ink)
 }
-export function diner(c: C, t: number, s: number) {
+// La mesa se ve desde los ojos de Lucía. Las dos apariciones del recuerdo
+// usan el mismo reloj, incluidos los avisos y la mirada al local de enfrente.
+function notifications(c: C, t: number) {
+  gradient(0, 360, ['#884249', '#bc6956', '#733546'])
+  for (let j = 0; j < 11; j++) {
+    b(0, 8 + j * 36, 640, 2, '#52223c58')
+    for (let k = 0; k < 9; k++)
+      b(
+        (j * 137 + k * 67) % 640,
+        14 + j * 36 + ((k * 13) % 22),
+        24 + ((k * 31) % 60),
+        2,
+        '#64293d35',
+      )
+  }
+  function disc(x: number, y: number, r: number, color: string) {
+    for (let j = -r; j <= r; j += 2) {
+      const w = round(Math.sqrt(r * r - j * j))
+      b(x - w, y + j, 2 * w, 2, color)
+    }
+  }
+  disc(518, 146, 78, '#54263b80')
+  disc(523, 135, 76, '#d09573')
+  disc(523, 130, 73, paper)
+  b(546, 141, 44, 32, '#ad7359')
+  b(548, 138, 40, 29, '#fff1cc')
+  b(553, 145, 27, 14, '#ce9a78')
+  disc(518, 131, 53, '#a46a53')
+  disc(518, 123, 52, '#fff4d6')
+  disc(518, 123, 44, '#4b2331')
+  disc(518, 126, 39, '#784132')
+  disc(521, 129, 34, '#452332')
+  for (let i = 0; i < 12; i++)
+    b(485 + i * 3, 108 + round(6 * sin(t * 1.3 + i * 0.24)), 4, 3, '#ffdfa444')
+  p('#f8d5a7', 480, 229, 604, 205, 640, 360, 499, 360)
+  for (let i = 0; i < 9; i++)
+    p(
+      '#9b6459',
+      498 + i * 2,
+      243 + 10 * i,
+      589 + i * 2,
+      225 + 10 * i,
+      589 + i * 2,
+      227 + 10 * i,
+      498 + i * 2,
+      245 + 10 * i,
+    )
+  b(0, 0, 640, 360, '#3b142c44')
+  // Manga, muñeca y dedos por detrás de la carcasa.
+  p(ink, 35, 360, 149, 200, 211, 136, 336, 308, 284, 360)
+  p('#9393ad', 43, 360, 130, 229, 263, 310, 244, 360)
+  p('#c1c2d1', 56, 360, 132, 243, 152, 258, 120, 308, 142, 306, 103, 360)
+  p('#e19a68', 123, 233, 190, 152, 260, 278, 214, 313)
+  p('#ffd480', 125, 227, 134, 217, 226, 290, 218, 300)
+  c.save()
+  c.translate(307 + round(2 * sin(t * 2)), 180 + round(2 * sin(t * 2.6)))
+  function panel(x: number, y: number, w: number, h: number, color: string, r = 5) {
+    b(x + r, y, w - 2 * r, h, color)
+    b(x, y + r, w, h - 2 * r, color)
+    b(x + 2, y + 2, w - 4, h - 4, color)
+  }
+  for (let i = 0; i < 3; i++) {
+    panel(69, -42 + 43 * i, 46 - i * 4, 39, ink, 9)
+    panel(72, -39 + 43 * i, 40 - i * 4, 32, '#bb694c', 7)
+    panel(75, -39 + 43 * i, 36 - i * 4, 21, '#f4aa75', 6)
+  }
+  panel(-103, -161, 206, 347, ink, 16)
+  panel(-100, -158, 200, 338, '#78859a', 14)
+  panel(-98, -156, 196, 334, '#151426', 14)
+  panel(-93, -150, 186, 320, '#313656', 12)
+  c.save()
+  c.beginPath()
+  c.roundRect(-93, -150, 186, 320, 12)
+  c.clip()
+  c.save()
+  c.translate(-93, 0)
+  gradient(-150, 321, ['#23294d', '#a04b75', '#ff936e', '#51375e'], 186)
+  c.restore()
+  disc(50, 55, 35, '#ffc385')
+  for (let i = 0; i < 18; i++) b(-93, 80 + i * 5, 186, 2, '#321a4244')
+  for (let i = 0; i < 24; i++) b(8 + ((i * 29) % 64), 83 + i * 3, 8 + (i % 12), 1, '#ffcc8b66')
+  p('#30203d', -100, 150, -62, 73, -58, 73, -80, 145)
+  for (let i = -3; i <= 3; i++)
+    p('#30203d', -60, 75, -60 + i * 10, 48 + Math.abs(i) * 5, -60 + i * 18, 60 + Math.abs(i) * 9)
+  c.restore()
+  panel(-26, -144, 52, 9, ink, 4)
+  b(16, -142, 4, 4, '#3f5067')
+  label('5G', -78, -133, 9, '#f7eff0')
+  for (let i = 0; i < 4; i++) b(47 + 3 * i, -135 - i * 2, 2, 3 + i * 2, paper)
+  b(65, -141, 16, 9, paper)
+  b(81, -139, 2, 5, paper)
+  b(66, -140, 14, 7, ink)
+  b(67, -139, 9, 5, '#90efc0')
+  label('9:41', 0, -88, 43, '#fff2e2', true, 'Title')
+  label('MIÉRCOLES', 0, -72, 9, '#ffdccc', true)
+  const u = ease((t - 5.78) / 0.28)
+  function alert(y: number, bank: boolean, title: string, body: string, when: string) {
+    panel(-86, y + 2, 172, 57, '#25193160', 8)
+    panel(-86, y, 172, 56, '#fff6eafa', 8)
+    panel(-79, y + 6, 17, 17, bank ? '#187e79' : '#b63a5a', 4)
+    label(bank ? '$' : '!', -71, y + 19, 13, '#fff9dc', true)
+    label(bank ? 'BANCO' : 'PAGOS', -56, y + 18, 10, bank ? '#176663' : '#a13051')
+    label(when, 57, y + 17, 8, '#774958', true)
+    label(title, -77, y + 36, 12, ink)
+    label(body, -77, y + 49, 10, '#523648')
+  }
+  alert(-55 + 62 * u, true, 'Saldo bajo', 'Disponible   $ 12,48', 'ahora')
+  alert(7 + 62 * u, false, 'Factura vencida', 'Quedan $ 146 por pagar', 'ayer')
+  if (u > 0) {
+    c.save()
+    c.globalAlpha = u
+    alert(-55 - 10 * (1 - u), true, 'Pago rechazado', 'Fondos insuficientes', 'ahora')
+    c.restore()
+  }
+  b(-28, 145, 56, 3, '#fff1ec')
+  b(-105, -89, 4, 26, '#8d96ad')
+  b(-105, -55, 4, 26, '#8d96ad')
+  // Pulgar sobre el borde izquierdo.
+  const v = round(4 * sin(t * 2.2))
+  p(
+    ink,
+    -163,
+    46,
+    -139,
+    -12 + v,
+    -110,
+    -37 + v,
+    -96,
+    -34 + v,
+    -89,
+    -23 + v,
+    -103,
+    21,
+    -108,
+    72,
+    -124,
+    104,
+  )
+  p(
+    '#ef9d6a',
+    -160,
+    46,
+    -135,
+    -9 + v,
+    -109,
+    -33 + v,
+    -98,
+    -30 + v,
+    -93,
+    -22 + v,
+    -107,
+    19,
+    -112,
+    72,
+    -125,
+    103,
+  )
+  p('#ffbf8a', -155, 45, -132, -8 + v, -109, -27 + v, -104, -8 + v, -128, 20)
+  panel(-114, -29 + v, 18, 24, '#efb39a', 5)
+  b(-112, -26 + v, 13, 3, '#ffd4b6')
+  c.restore()
+}
+export function diner(c: C, s: number) {
+  const t = s
   c.save()
   if (s < 2.6) {
     focus(c, 226, 178, 1.07 + 0.34 * ease(s / 2.7))
     cafe(t)
-    actor('gray', 185, 233, 'sit', 3, 7, 1.36)
+    actor('gray', 185, 233, 'read', 3, s * 1.1, 1.36)
     c.restore()
+    c.save()
+    c.translate(0, 39)
+    const shade = c.createLinearGradient(0, 0, 438, 0)
+    shade.addColorStop(0, '#190f22e6')
+    shade.addColorStop(0.75, '#190f22bb')
+    shade.addColorStop(1, '#190f2200')
+    c.fillStyle = shade
+    c.fillRect(0, 225, 438, 60)
     portrait('gray', 22, 232, 46)
     b(70, 235, 3, 42, rose)
     label(cafeName.toUpperCase(), 84, 259, 28, paper, false, 'Title')
     label('LEONIDA    /    ANTES DEL ARRESTO', 84, 275, 9, gold)
+    c.restore()
     return
   }
-  if (s < 6.46) {
-    focus(c, 305, 180, 1 + 0.13 * ease((s - 2.6) / 3.86))
+  if (s >= 3.95 && s < 8.15) {
+    notifications(c, t)
+  } else if (s < 9.52) {
+    focus(c, 305, 180, 1 + 0.13 * ease((s - 2.6) / 1.35))
     gradient(0, 360, ['#573048', '#ce7863', '#622f4c'])
     avenue(198, t)
     b(0, 0, 640, 220, '#68244242')
@@ -214,21 +390,21 @@ export function diner(c: C, t: number, s: number) {
     b(0, 149, 640, 11, ink)
     b(0, 180, 279, 91, '#713342')
     b(0, 175, 279, 11, '#e77b60')
-    const u = ease((s - 3.5) / 1.8)
-    actor('gray', 203, 357, u < 0.93 ? 'phone' : 'look', 3, u < 0.93 ? u * 7 : 3, 3.76)
+    const u = ease((s - 8.15) / 1.05)
+    actor('gray', 180, 335, 'read', 3, s < 4 ? (s - 2.6) * 2 : 2 + 5 * u, 4.01)
     dinerTable(t)
     glow(531, 66, 168, '#ffe88b59')
-  } else if (s < 8.66) {
-    focus(c, 430, 151, 1.41 + 0.26 * ease((s - 6.46) / 2.2))
+  } else if (s < CAFE_CUT) {
+    focus(c, 344, 151, 1.18 + 0.19 * ease((s - 9.52) / 2.48))
     avenue(434, t)
     b(0, 0, 640, 360, '#fcbc721c')
     p('#fff4df33', 315, 40, 356, 40, 232, 285, 191, 285)
     b(179, 0, 14, 340, ink)
     b(0, 249, 640, 12, ink)
-    actor('gray', 208, 376, 'idle', 2, t * 3, 3.52)
+    actor('gray', 156, 404, 'idle', 2, t * 3, 4.22)
   } else {
-    const u = ease((s - 8.66) / 1.16),
-      walk = ease((s - 9.83) / 1.51)
+    const u = ease((s - CAFE_CUT) / 1.16),
+      walk = ease((s - CAFE_CUT - 1.17) / 1.51)
     focus(c, 193 + 127 * walk, 198 - 18 * walk, 1.86 - 0.86 * walk)
     cafe(t)
     actor(
@@ -615,12 +791,7 @@ export function discard(c: C, t: number, s: number) {
     )
     c.rotate(k * 5.8 - 0.25)
     c.scale(1 - 0.46 * k, 1 - 0.46 * k)
-    b(-6, -4, 20, 7, ink)
-    b(-6, 0, 6, 10, ink)
-    b(-4, -3, 17, 2, '#b5b9c7')
-    b(-5, 2, 3, 6, '#564556')
-    b(0, 3, 5, 2, ink)
-    b(4, 1, 2, 3, ink)
+    pistol(k === 0)
     c.restore()
   } else if (s < DROP + 0.24) {
     const k = (s - DROP) / 0.24

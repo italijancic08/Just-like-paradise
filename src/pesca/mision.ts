@@ -66,13 +66,13 @@ const root =
     : './musica/'
 const music = ['04-paradise.mp3', '05-gone-fishing.mp3', '06-drive.mp3'].map((file) => {
   const a = new Audio()
-  a.preload = 'none'
+  a.preload = 'metadata'
   a.src = root + file
   return a
 })
 let singing = -1
 export const mouse = { x: 390, y: 174 }
-export function pointer(e: PointerEvent) {
+export function pointer(e: MouseEvent) {
   const canvas = document.querySelector('canvas')
   if (!canvas) return
   const rect = canvas.getBoundingClientRect()
@@ -90,10 +90,10 @@ function cursor() {
   if (canvas) canvas.style.cursor = active && camp && !failed ? 'none' : ''
 }
 // Algunas fuentes todavía no admiten búsquedas cuando se omite el diálogo.
-function rewind(a: HTMLAudioElement) {
-  if (a.readyState < 1 || !a.currentTime) return
+function rewind(a: HTMLAudioElement, offset = 0) {
+  if (!offset && !a.currentTime) return
   try {
-    a.currentTime = 0
+    a.currentTime = offset
   } catch (error) {
     console.warn('No se pudo rebobinar la pista', error)
   }
@@ -168,7 +168,7 @@ function enter(n: number) {
     if (song >= 0) {
       const a = music[song]
       a.volume = 0
-      rewind(a)
+      rewind(a, [70, 80, 0][song])
       a.loop = song === 1
       play()
     }

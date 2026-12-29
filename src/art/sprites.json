@@ -208,7 +208,8 @@
     "use",
     "panic",
     "trapped",
-    "punch"
+    "punch",
+    "read"
   ],
   "soda": [
     "walk",
@@ -506,7 +507,12 @@
     "hit",
     "shotgun",
     "fall",
-    "bajar"
+    "bajar",
+    "carryIdle",
+    "carryWalk",
+    "leanLeft",
+    "leanRight",
+    "loadShell"
   ],
   "andrew": [
     "idle",
@@ -518,20 +524,38 @@
     "walk",
     "punch",
     "hit",
-    "fall"
+    "fall",
+    "fallArm",
+    "fallHead",
+    "piece",
+    "fallLeg"
   ],
   "kblue": [
     "idle",
     "walk",
     "punch",
     "hit",
-    "fall"
+    "fall",
+    "fallArm",
+    "fallHead",
+    "piece",
+    "fallLeg"
   ],
   "krust": [
     "idle",
     "walk",
     "punch",
     "hit",
-    "fall"
+    "fall",
+    "fallArm",
+    "fallHead",
+    "piece",
+    "fallLeg"
+  ],
+  "clientes": [
+    "teresa",
+    "rene",
+    "cesar",
+    "ana"
   ]
 }

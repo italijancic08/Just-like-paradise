@@ -199,11 +199,12 @@ export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 
   const ix = preferred >= 0 ? preferred : Math.max(0, actions.indexOf('idle'))
   // El atlas gira el cuerpo alrededor de la cadera. Anclar el píxel más bajo al suelo.
   const frame = Math.min(7, Math.floor(Math.max(0, f) % 8))
-  const grounded = a === 'fall' && d % 2 === 1
+  const grounded =
+    (a === 'fall' || a === 'fallArm' || a === 'fallHead' || a === 'fallLeg') && d % 2 === 1
   const offset = grounded
     ? [0, 1, 1, 2, 6, 11, key.startsWith('cop') ? 6 : 10, key.startsWith('cop') ? 6 : 10][frame]
     : 0
-  if (a !== 'sit' && a !== 'dive' && !key.startsWith('sofa')) {
+  if (a !== 'piece' && a !== 'sit' && a !== 'read' && a !== 'dive' && !key.startsWith('sofa')) {
     c.fillStyle = '#110f2680'
     c.beginPath()
     c.ellipse(
@@ -678,7 +679,7 @@ function mug(x: number, y: number, t: number, col = '#ebd9a6') {
   box(x + 1, y, 7, 1, '#5d3c36')
   for (let i = 0; i < 3; i++) box(x + 4 + Math.sin(t * 2 - i) * 2, y - 4 - i * 3, 2, 2, '#fbe0bc48')
 }
-function booth(x: number, y: number, t: number) {
+function booth(x: number, y: number, t: number, busy: boolean) {
   box(x, y - 55, 122, 58, N)
   box(x + 3, y - 53, 116, 47, '#a54e57')
   box(x + 3, y - 53, 116, 4, '#d9876a')
@@ -687,15 +688,24 @@ function booth(x: number, y: number, t: number) {
   box(x + 3, y - 11, 116, 8, '#c96567')
   box(x + 13, y + 9, 9, 9, N)
   box(x + 98, y + 9, 9, 9, N)
+  if (busy) {
+    actor('clientes', x + 21, y + 20, 'teresa', 3, t * 2.6, 1.08)
+    actor('clientes', x + 102, y + 20, 'rene', 1, 4 + t * 2.2, 1.08)
+  }
   box(x + 54, y + 6, 9, 29, '#494450')
   box(x + 31, y + 34, 55, 4, N)
   box(x + 24, y + 1, 72, 9, '#723e3d')
   box(x + 23, y - 3, 74, 7, '#e5bb87')
   mug(x + 39, y - 10, t)
-  box(x + 68, y - 5, 13, 3, '#e4d2af')
+  box(x + 52, y - 5, 16, 3, '#e4d2af')
+  if (busy) {
+    mug(x + 76, y - 10, t + 1, '#6ebac0')
+    box(x + 55, y - 8, 11, 3, '#ab5a34')
+    box(x + 56, y - 9, 9, 2, Y)
+  }
 }
 export const cafeName = "Rosita's Cuban Cafe"
-export function cafe(t: number) {
+export function cafe(t: number, busy = true) {
   walls(640, t, true)
   gradientAt(0, 229, 640, 131, ['#9c7970', '#bc9b83', '#69525e'])
   for (let row = 0; row < 9; row++) {
@@ -715,7 +725,18 @@ export function cafe(t: number) {
     label(['2.50', '4.00', '3.50'][i], 505, 96 + i * 10, 7, F, true)
   }
   glassDoor(542, 83, 65, 146, '#658187', 'SALIDA')
-  booth(36, 213, t)
+  booth(36, 213, t, busy)
+  // Macetero y hojas frente a la pared, fuera del camino hacia la salida.
+  box(297, 224, 33, 5, N)
+  poly('#713748', 298, 203, 327, 203, 323, 227, 302, 227)
+  box(300, 207, 21, 4, '#d2845e')
+  for (let i = -4; i <= 4; i++) {
+    const x = 311 + i * 6,
+      y = 153 + Math.abs(i) * 7
+    poly(i % 2 ? '#244e48' : '#3c7163', 311, 207, x - 5, y + 7, x, y, x + 6, y + 10)
+    poly('#80a668', 311, 205, x, y + 2, x + 3, y + 9)
+  }
+  box(295, 202, 34, 5, '#e5a26f')
   // Banco lateral y mesa anclados al piso durante todo el recuerdo y la salida.
   box(159, 159, 16, 77, N)
   box(162, 160, 11, 60, '#ab4a53')
@@ -731,6 +752,17 @@ export function cafe(t: number) {
   mug(239, 175, t)
   box(259, 179, 18, 3, F)
   // Barra, cafetera y vasos de distinta altura.
+  // La barista se mueve detrás de la cafetera.
+  const travel = Math.sin(t * 0.56)
+  actor(
+    'coral',
+    424 + 39 * travel,
+    218,
+    Math.abs(travel) > 0.86 ? 'talk' : 'walk',
+    Math.abs(travel) > 0.86 ? 0 : Math.cos(t * 0.56) > 0 ? 3 : 1,
+    t * 6,
+    1.04,
+  )
   box(342, 194, 174, 53, '#3a2b40')
   box(345, 200, 168, 46, '#a47759')
   for (let i = 0; i < 8; i++) box(350 + i * 21, 202, 2, 43, '#795748')
@@ -747,6 +779,18 @@ export function cafe(t: number) {
     box(x - 9, 266, 24, 3, '#32293e')
     box(x - 12, 234, 30, 8, '#693c4b')
     box(x - 12, 233, 30, 3, '#cc786e')
+  }
+  if (busy) {
+    actor('clientes', 372, 256, 'cesar', 3, t * 2, 1.21)
+    mug(382, 178, t + 2)
+    actor('clientes', 479, 256, 'ana', 1, t * 1.9, 1.18)
+  }
+  box(339, 171, 16, 13, N)
+  box(341, 173, 12, 8, '#6c7e80')
+  box(345, 168, 9, 3, F)
+  for (let x of [445, 452]) {
+    box(x, 173, 5, 11, x === 445 ? '#ad4744' : '#e3a84d')
+    box(x + 1, 170, 3, 4, '#eee3bd')
   }
   poly('#ffdb9a16', 27, 151, 340, 151, 526, 356, 139, 356)
   for (let x of [130, 305, 461]) {

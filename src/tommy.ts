@@ -23,7 +23,7 @@ const cues: [number, string, string][] = [
   [10.1, 'CENTRAL', 'La encargada dice que una clienta dejó un cochecito.'],
   [13.3, 'POLICÍA', 'Recibido. ¿Hay alguien en camino?'],
   [16.6, 'ENCARGADA', 'Me dijo que volvía en cinco minutos.'],
-  [19.7, 'ENCARGADA', 'Cuando empezó a llorar, lo traje acá conmigo.'],
+  [19.7, 'ENCARGADA', 'Cuando empezó a llorar, lo traje aquí conmigo.'],
   [23.4, 'POLICÍA', 'Central, el bebé está bien. Está con la encargada.'],
   [26.8, 'POLICÍA', 'Me quedo hasta que llegue protección infantil.'],
   [30.3, 'CENTRAL', 'Doce, confirman que el bebé está a salvo.'],
@@ -179,7 +179,7 @@ export function aftermath(c: C, t: number, s: number) {
     c.translate(320, 163)
     c.scale(zoom, zoom)
     c.translate(detail ? -296 : s < 19.7 ? -330 : -361, detail ? -221 : -195)
-    cafe(t)
+    cafe(t, false)
     actor('mara', 200, 261, s < 23.4 ? 'talk' : 'idle', 3, t * 4, 1.24)
     const u = ease((s - 16.6) / 2.7)
     actor(

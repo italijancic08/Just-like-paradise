@@ -30,6 +30,46 @@ function arm(
   }
 }
 
+// El centro de la empuñadura es también el pivote del retroceso y del lanzamiento.
+export function pistol(held: boolean, dark = false, slide = 0) {
+  p(ink, -4, -5, 5, -5, 2, 7, -6, 7)
+  p('#423747', -3, -3, 3, -3, 1, 5, -4, 5)
+  for (let y = 0; y < 5; y += 2) b(-3, y, 4, 1, '#765662')
+  b(-6, 5, 9, 2, ink)
+  b(-4, -6, 18, 4, ink)
+  b(2, -3, 2, 4, ink)
+  b(3, 1, 5, 1, ink)
+  b(7, -3, 2, 4, ink)
+  b(4, -3, 1, 3, '#454051')
+  b(-5 - slide, -10, 21, 6, ink)
+  b(-4 - slide, -9, 19, 3, '#4b5468')
+  b(-4 - slide, -9, 19, 1, '#a8b9bd')
+  b(3 - slide, -8, 6, 2, '#292637')
+  b(4 - slide, -8, 5, 1, '#727e91')
+  for (let i = 0; i < 3; i++) b(-4 - slide + i * 2, -8, 1, 3, ink)
+  b(-4 - slide, -11, 3, 2, ink)
+  b(12 - slide, -11, 2, 2, ink)
+  b(13 - slide, -11, 1, 1, '#ec9454')
+  b(10, -5, 5, 1, '#606375')
+  if (slide) {
+    b(16 - slide, -9, slide, 3, ink)
+    b(16 - slide, -8, slide, 1, '#778696')
+  }
+  if (!held) return
+  const skin = dark ? '#d68957' : '#ed9a61',
+    light = dark ? '#f2ab72' : '#ffc087'
+  p('#9f5036', -6, 0, 0, -3, 6, -1, 4, 5, -4, 5)
+  b(-6, -3, 9, 4, skin)
+  b(-5, -3, 7, 1, light)
+  b(1, -2, 6, 2, light)
+  b(6, -1, 1, 1, skin)
+  for (let i = 0; i < 3; i++) {
+    b(-3 - i, 2 * i, 7, 1, skin)
+    b(1 - i, 2 * i, 3, 1, light)
+  }
+  b(-5, 1, 3, 2, skin)
+}
+
 // Estos atlas sólo llevan el hombro. El agarre se dibuja una vez para
 // el combate y los primeros planos, también al desenfundar y retroceder.
 export function armed(
@@ -44,19 +84,47 @@ export function armed(
   angle = 0,
   flash = false,
   draw = 1,
+  reload = 0,
 ) {
-  actor(key, x, y, moving ? 'gunwalk' : 'gunidle', dir > 0 ? 3 : 1, frame, z)
-  local(c, x, y, z)
-  c.scale(dir, 1)
+  const change = Math.sin(Math.PI * reload) ** 2
+  const reach = Math.sin(Math.PI * limit((reload - 0.13) / 0.64)) ** 2
   const bounce = moving ? Math.abs(Math.cos((Math.floor(frame) * Math.PI) / 4)) * 2 : 0
   const lift = 1 - draw
   const sx = 4,
     sy = -46 - bounce
-  const a = angle + 0.81 * lift
-  const length = 26 - 14 * lift - (flash ? 5 : 0)
+  const a = angle + 0.81 * lift - change * 0.38
+  const length = 26 - 8 * change - 14 * lift - (flash ? 5 : 0)
   const hx = sx + Math.cos(a) * length,
     hy = sy + Math.sin(a) * length + 10 * lift - (flash ? 2 : 0)
   const bend = 4 + 4 * lift + (flash ? 3 : 0)
+  const dark = key !== 'jfight'
+  // El torso oculta el hombro opuesto. La mano de apoyo acompaña el cargador.
+  const supportX = hx + 2 - reach * 3,
+    supportY = hy + 2 + reach * 14
+  local(c, x, y, z)
+  c.scale(dir, 1)
+  arm(
+    c,
+    -2,
+    sy,
+    (supportX + sx) * 0.5 - 1,
+    (sy + supportY) * 0.5 + bend + 3,
+    supportX,
+    supportY,
+    true,
+  )
+  c.restore()
+  actor(key, x, y, moving ? 'gunwalk' : 'gunidle', dir > 0 ? 3 : 1, frame, z)
+  local(c, x, y, z)
+  c.scale(dir, 1)
+  if (reach > 0.05) {
+    local(c, supportX, supportY, 1, a + 0.2)
+    b(-3, -9, 6, 11, ink)
+    b(-2, -8, 3, 9, '#627185')
+    b(-3, -9, 5, 1, gold)
+    for (let i = 0; i < 3; i++) b(-4, i * 2 - 2, 7 - i, 1, '#ffc188')
+    c.restore()
+  }
   arm(
     c,
     sx,
@@ -65,18 +133,10 @@ export function armed(
     (sy + hy) / 2 + bend * Math.cos(a),
     hx,
     hy,
-    key !== 'jfight',
+    dark,
   )
   local(c, hx, hy, 1, a - (flash ? 0.1 : 0))
-  p(ink, -3, -5, 5, -5, 2, 6, -5, 6)
-  b(-4, -9, 19, 7, ink)
-  b(-2, -8, 16, 3, '#536178')
-  b(-2, -8, 15, 1, '#adb8bc')
-  b(12, -10, 2, 2, ink)
-  b(9, -5, 5, 2, '#292739')
-  b(-4, -3, 7, 6, '#d98754')
-  b(-4, -3, 10, 2, '#ffc187')
-  b(-3, 0, 5, 1, '#f3aa70')
+  pistol(true, dark, flash ? 3 : 0)
   if (flash) {
     glow(16, -6, 28, '#ff963a')
     p(gold, 15, -6, 26, -15, 23, -8, 37, -5, 22, -2, 24, 5)
