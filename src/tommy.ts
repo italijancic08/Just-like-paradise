@@ -1,4 +1,15 @@
-import { actor, box as b, poly as p, glow, label, cafe, street, gradient, portrait } from './arte'
+import {
+  actor,
+  box as b,
+  poly as p,
+  glow,
+  label,
+  cafeName,
+  cafe,
+  street,
+  gradient,
+  portrait,
+} from './arte'
 import { END } from './ruta'
 import { ease } from './vehiculos'
 type C = CanvasRenderingContext2D
@@ -7,26 +18,31 @@ const ink = '#19162b',
   teal = '#42989b'
 export const endTime = 35.4
 const cues: [number, string, string][] = [
-  [5.1, 'LUCÍA', '¡Esperá! Tengo que volver al café.'],
-  [7.9, 'POLICÍA', '¿Qué dejaste ahí?'],
-  [10.1, 'LUCÍA', 'A mi hijo, Tommy. Es un bebé.'],
-  [13.3, 'POLICÍA', 'Central, manden a alguien al Café del Sol.'],
-  [16.6, 'ENCARGADA', 'Llamé en cuanto vi que ella no volvía.'],
-  [19.7, 'ENCARGADA', 'Lo traje junto a la barra para tenerlo a la vista.'],
-  [23.4, 'POLICÍA', 'Lo encontramos. Está bien. Avisen a su mamá.'],
-  [26.8, 'POLICÍA', 'Ya viene alguien de protección infantil.'],
-  [30.3, 'LUCÍA', '¿Se aseguran de que se lleve el osito?'],
-  [32.7, 'LUCÍA', 'Sin él no se duerme.'],
+  [5.1, 'POLICÍA', 'Cuidado con la cabeza.'],
+  [7.9, 'CENTRAL', `Unidad doce, aviso de ${cafeName}.`],
+  [10.1, 'CENTRAL', 'La encargada dice que una clienta dejó un cochecito.'],
+  [13.3, 'POLICÍA', 'Recibido. ¿Hay alguien en camino?'],
+  [16.6, 'ENCARGADA', 'Me dijo que volvía en cinco minutos.'],
+  [19.7, 'ENCARGADA', 'Cuando empezó a llorar, lo traje acá conmigo.'],
+  [23.4, 'POLICÍA', 'Central, el bebé está bien. Está con la encargada.'],
+  [26.8, 'POLICÍA', 'Me quedo hasta que llegue protección infantil.'],
+  [30.3, 'CENTRAL', 'Doce, confirman que el bebé está a salvo.'],
 ]
 export function caption(s: number) {
   const cue = cues.filter(([start]) => s >= start).pop()
-  if (!cue || s > endTime - 0.47) return
+  if (!cue || s > endTime - 2.1) return
   const [, who, text] = cue
   b(32, 264, 576, 52, '#100d20f2')
   b(32, 264, 3, 52, '#ff7d92')
-  const face = who === 'LUCÍA' ? 'masked' : who === 'POLICÍA' ? 'p38_0' : ''
+  const face = who === 'POLICÍA' ? 'p38_0' : ''
   if (face) portrait(face, 40, 268, 44)
-  else {
+  else if (who === 'CENTRAL') {
+    b(40, 268, 44, 44, '#25304b')
+    for (let i = -4; i <= 4; i++) {
+      const h = [13, 7, 10, 5, 2][Math.abs(i)]
+      b(61 + i * 4, 290 - h, 2, h * 2, '#8de2e4')
+    }
+  } else {
     b(40, 268, 44, 44, '#4a2f41')
     b(51, 285, 18, 14, light)
     b(69, 287, 6, 8, light)
@@ -60,29 +76,46 @@ function stroller(c: C, t: number) {
   p(teal, -51, -63, -48, -88, -33, -102, -9, -107, 10, -100, 21, -88, 2, -63)
   p('#82d5bb', -45, -91, -32, -103, -8, -107, 10, -100, 16, -93, -11, -102, -30, -98)
   p('#17384c', -28, -61, -19, -87, -7, -95, 10, -95, 19, -88, 2, -61)
-  // Manta y peluche
-  const y = -62 + Math.round(Math.sin(t * 3) * 1.2)
-  // Tommy duerme bajo la capota.
+  // Interior acolchado. El borde se pinta al final, por delante de todo.
+  p('#34334b', -36, -62, -25, -73, 27, -73, 45, -62)
   c.save()
-  c.translate(-10, y - 14)
-  b(-11, -8, 22, 18, ink)
-  b(-8, -11, 16, 22, ink)
-  b(-9, -7, 18, 16, '#bf7055')
-  b(-6, -7, 15, 13, '#f5b289')
-  b(-10, -1, 4, 5, '#e59870')
-  b(-4, 0, 4, 2, ink)
-  b(5, 0, 4, 2, ink)
-  b(1, 4, 3, 1, '#aa524b')
-  b(-5, 2, 4, 2, '#ec8a6a')
-  b(-10, -10, 17, 6, '#72b5bf')
-  b(-7, -13, 11, 4, '#a3e2dd')
-  b(-12, -7, 22, 4, '#d6f4df')
+  c.beginPath()
+  c.rect(-45, -100, 90, 41)
+  c.clip()
+  const y = -62 + Math.round(Math.sin(t * 3) * 1.2)
+  // Gorro, mejillas y párpados. La manta se mueve sin taparle la cara.
+  c.save()
+  c.translate(-10, -78)
+  b(-13, -7, 26, 16, ink)
+  b(-10, -11, 20, 22, ink)
+  b(-7, 10, 14, 3, ink)
+  b(-11, -6, 22, 14, '#c87954')
+  b(-8, -6, 18, 15, '#f6b586')
+  b(-6, 8, 13, 3, '#eba176')
+  b(-12, 0, 4, 5, '#e99a70')
+  b(-9, -4, 18, 3, '#df885e')
+  for (const x of [-5, 4]) {
+    b(x, 1, 4, 1, '#502e37')
+    b(x + 1, 2, 2, 1, '#502e37')
+    b(x - 1, 4, 5, 2, '#eb8c6c')
+  }
+  b(0, 4, 3, 1, '#cc7351')
+  b(0, 7, 3, 1, '#974947')
+  b(-12, -11, 20, 7, ink)
+  b(-8, -15, 12, 5, ink)
+  b(-10, -11, 18, 6, '#5994b1')
+  b(-7, -14, 11, 6, '#82c6cf')
+  b(-9, -12, 9, 4, '#a6e0db')
+  b(-13, -8, 25, 4, '#c4e8df')
+  b(-10, -8, 17, 2, '#f6f3d9')
   c.restore()
-  p('#ebac77', -24, -56, -18, y - 8, 6, y - 14, 34, y - 7, 46, -55, 32, -42, -12, -45)
-  for (let i = 0; i < 4; i++) b(-16 + i * 13, y - 3, 4, 4, light)
-  b(-48, -58, 93, 6, '#62bdb6')
-  b(-32, -47, 21, 3, light)
-  c.translate(26, y - 6)
+  p('#bc6e51', -34, -54, -26, -72, -13, -65, 6, y - 13, 37, -68, 43, -54)
+  p('#f4b67d', -29, -56, -26, -70, -12, -64, 7, y - 11, 34, -66, 39, -55)
+  p(light, -12, -64, 6, y - 13, 15, y - 10, 7, y - 10, -10, -61)
+  b(0, y - 3, 3, 3, light)
+  b(10, y - 6, 3, 3, light)
+  c.save()
+  c.translate(26, -70)
   for (const d of [-1, 1]) {
     b(8 * d - 4, -12, 8, 8, ink)
     b(8 * d - 3, -11, 6, 6, '#d17c48')
@@ -97,6 +130,18 @@ function stroller(c: C, t: number) {
   b(-4, 1, 10, 6, light)
   b(-1, 1, 4, 3, ink)
   b(-5, 8, 12, 3, '#ba3449')
+  c.restore()
+  c.restore()
+  p(ink, -54, -62, 51, -62, 43, -32, 29, -25, -35, -25)
+  p('#20516b', -49, -58, 47, -58, 39, -34, 26, -29, -34, -29)
+  p('#327783', -48, -58, 45, -58, 41, -46, -42, -40)
+  b(-53, -62, 103, 5, '#65bdb9')
+  b(-49, -62, 86, 2, '#a4e5cd')
+  b(-34, -48, 20, 3, '#92d4c7')
+  for (const x of [-40, 35]) {
+    b(x, -56, 6, 6, ink)
+    b(x + 1, -55, 4, 4, '#8298a1')
+  }
   c.restore()
 }
 export function aftermath(c: C, t: number, s: number) {

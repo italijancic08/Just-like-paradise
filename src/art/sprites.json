@@ -398,5 +398,46 @@
   ],
   "shockCop": [
     "aim"
+  ],
+  "brian": [
+    "idle",
+    "walk",
+    "talk",
+    "look",
+    "point",
+    "punch"
+  ],
+  "brianSun": [
+    "idle",
+    "walk",
+    "talk",
+    "point"
+  ],
+  "hunter": [
+    "idle",
+    "walk",
+    "talk",
+    "aim",
+    "hit",
+    "fall",
+    "gunidle",
+    "gunwalk"
+  ],
+  "skipper": [
+    "idle",
+    "walk",
+    "talk",
+    "aim",
+    "hit",
+    "fall",
+    "gunidle",
+    "gunwalk"
+  ],
+  "jfight": [
+    "reload",
+    "fall",
+    "hit",
+    "gunidle",
+    "gunwalk"
   ]
 }

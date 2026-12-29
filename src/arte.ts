@@ -9,16 +9,18 @@ const sprites: Record<string, string[]> = data
 const images: Record<string, HTMLImageElement> = {}
 export const url = (key: string) => urls['./art/' + key + '.png']
 export async function load() {
-  // Limitar las decodificaciones simultáneas de hojas grandes.
+  // Esperar la carga y dejar que el navegador decodifique cada atlas al dibujarlo.
   const resources = Object.keys(urls)
-  for (let i = 0; i < resources.length; i += 8)
+  for (let i = 0; i < resources.length; i += 4)
     await Promise.all(
-      resources.slice(i, i + 8).map(async (path) => {
+      resources.slice(i, i + 4).map(async (path) => {
         const im = new Image()
-        im.src = urls[path]
-        await im.decode().catch(() => {
-          throw new Error('Error al cargar ' + path)
+        await new Promise<void>((resolve, reject) => {
+          im.onload = () => resolve()
+          im.onerror = () => reject(new Error('Error al cargar ' + path))
+          im.src = urls[path]
         })
+        im.onload = im.onerror = null
         images[path.slice(6, -4)] = im
       }),
     )
@@ -573,6 +575,7 @@ function booth(x: number, y: number, t: number) {
   mug(x + 39, y - 10, t)
   box(x + 68, y - 5, 13, 3, '#e4d2af')
 }
+export const cafeName = "Rosita's Cuban Cafe"
 export function cafe(t: number) {
   walls(640, t, true)
   gradientAt(0, 229, 640, 131, ['#9c7970', '#bc9b83', '#69525e'])
@@ -587,7 +590,7 @@ export function cafe(t: number) {
   for (let x of [27, 191]) openWindow(x, 62, 145, 86)
   box(362, 60, 163, 68, '#2e2237')
   box(366, 64, 155, 60, '#31494c')
-  label('CAFÉ DEL SOL', 443, 84, 21, Y, true, 'Title')
+  label(cafeName.toUpperCase(), 443, 81, 14, Y, true, 'Title')
   for (let i = 0; i < 3; i++) {
     label(['ESPRESSO', 'TOSTADAS', 'JUGO'][i], 379, 96 + i * 10, 7)
     label(['2.50', '4.00', '3.50'][i], 505, 96 + i * 10, 7, F, true)
@@ -735,7 +738,7 @@ export function avenue(camera: number, t: number) {
   c.save()
   c.translate(-camera, 0)
   pavement(1180)
-  facade(30, 96, 346, 'CAFÉ DEL SOL', '#bd8973', '#f0c38c')
+  facade(30, 96, 346, cafeName.toUpperCase(), '#bd8973', '#f0c38c')
   glassDoor(113, 160, 63, 94, '#827c88', 'CAFÉ')
   openWindow(43, 166, 62, 74)
   openWindow(201, 164, 153, 75)
@@ -809,8 +812,20 @@ export function street(camera: number, t: number) {
   box(41, 139, 79, 24, '#563747')
   label('SERVICIO', 80, 155, 13, '#e4be9b', true, 'Title')
   glassDoor(55, 166, 58, 88, '#68737e', 'SALIDA')
-  box(162, 167, 70, 61, '#43394e')
-  for (let i = 0; i < 6; i++) box(167 + i * 10, 173, 3, 49, '#8b7881')
+  // Conducto de servicio con la rejilla levantada.
+  box(163, 187, 71, 73, '#674953')
+  box(162, 184, 70, 74, '#343142')
+  box(166, 188, 62, 67, '#697383')
+  box(169, 191, 56, 35, '#171426')
+  poly('#38324a', 169, 191, 225, 191, 216, 200, 178, 200)
+  box(169, 227, 56, 26, '#45475f')
+  for (let j = 0; j < 4; j++) box(172, 230 + j * 6, 50, 2, '#898892')
+  box(160, 223, 74, 5, '#a4a2a1')
+  box(159, 181, 76, 6, '#c9b4a7')
+  for (const i of [166, 221]) {
+    box(i, 176, 8, 8, '#534654')
+    box(i + 2, 177, 4, 3, '#baa497')
+  }
   box(288, 261, 63, 40, '#3e655f')
   box(284, 254, 72, 9, '#708b78')
   box(299, 277, 40, 3, '#8fa58c')

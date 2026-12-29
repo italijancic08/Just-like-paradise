@@ -1,10 +1,12 @@
+import * as fishing from './pesca/mision'
+import * as trunk from './maletero'
 import * as prison from './hamlet'
 import * as scenes from './escenas'
 import Phaser from 'phaser'
 import './style.css'
 import * as opening from './apertura'
 import * as art from './arte'
-import { fx, wake, mute, muted } from './audio'
+import { ambience, fx, wake, mute, muted } from './audio'
 import interview from './art/entrevista.json'
 import {
   GROUND,
@@ -29,6 +31,7 @@ const tap = (...ks: string[]) => ks.some((k) => taps.has(k))
 const action = () => tap('e', 'enter')
 const clamp = Phaser.Math.Clamp
 type Phase =
+  | 'fishing'
   | 'menu'
   | 'opening'
   | 'intro'
@@ -40,6 +43,7 @@ type Phase =
   | 'office'
   | 'flash'
   | 'cafe'
+  | 'trunk'
   | 'walkshop'
   | 'arrival'
   | 'shop'
@@ -73,6 +77,7 @@ function read(): Save | null {
         'office',
         'flash',
         'cafe',
+        'trunk',
         'walkshop',
         'arrival',
         'shop',
@@ -122,11 +127,12 @@ let step = 0,
   grace = 0,
   landing = 0,
   fail = 0,
-  alarm = 0,
+  startInAlley = false,
   menuIndex = 0,
   choices: HTMLButtonElement[] = []
 let ctx: CanvasRenderingContext2D
 const cut = () =>
+  (phase === 'fishing' && fishing.cinematic()) ||
   [
     'opening',
     'intro',
@@ -134,6 +140,7 @@ const cut = () =>
     'control',
     'officeDoor',
     'flash',
+    'trunk',
     'arrival',
     'arrest',
     'return',
@@ -167,6 +174,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   const crossing = cleared || (phase === 'hall' && p === 'control')
   const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
   if (phase === 'opening') opening.stop()
+  if (phase === 'fishing' && p !== 'fishing') fishing.stop()
   $('game').classList.toggle('cinema', p === 'opening')
   phase = p
   time = 0
@@ -195,6 +203,7 @@ function goto(p: Phase, fromCheckpoint = false) {
       'office',
       'flash',
       'cafe',
+      'trunk',
       'walkshop',
       'arrival',
       'shop',
@@ -261,8 +270,8 @@ function goto(p: Phase, fromCheckpoint = false) {
       dir = 3
       break
     case 'walkshop':
-      x = 145
-      y = 286
+      x = trunk.exit.x
+      y = trunk.exit.y
       dir = 3
       break
     case 'shop':
@@ -288,9 +297,9 @@ function goto(p: Phase, fromCheckpoint = false) {
       y = groundAt(x)
       dir = 3
       traverse = null
-      copX = x - 195
-      jump = jumpBuffer = fail = alarm = pressure = grace = landing = 0
-      fx('siren')
+      startInAlley = checkpoint === START
+      copX = startInAlley ? -1 : x - 195
+      jump = jumpBuffer = fail = pressure = grace = landing = 0
       break
     case 'arrest':
       if (progress.arrestAt !== undefined) {
@@ -370,11 +379,16 @@ function foot(dt: number, fast = false) {
   }
 }
 function skip() {
+  if (phase === 'fishing') {
+    fishing.skip()
+    return
+  }
   if (phase === 'opening') goto('intro')
   else if (phase === 'intro') goto('cell')
   else if (phase === 'gate' || phase === 'control') goto('hall')
   else if (phase === 'officeDoor') goto('office')
   else if (phase === 'flash') goto('cafe')
+  else if (phase === 'trunk') goto('walkshop')
   else if (phase === 'arrival') goto('shop')
   else if (phase === 'arrest') goto('return')
   else if (phase === 'return') goto('end')
@@ -385,6 +399,19 @@ function update(dt: number) {
   time += dt
   show('skip', cut() && !lines.length)
   show('pause', true)
+  if (phase === 'fishing') {
+    fishing.step(dt, down, tap)
+    if (fishing.done())
+      panel(
+        'Día de pesca<br><em>completada</em>',
+        sandbox ? 'FIN DE LA PRUEBA' : 'CAPÍTULO 01  /  LEÓNIDA',
+        [
+          ['Volver al menú', home],
+          ['Repetir misión', () => fishAt(0, sandbox)],
+        ],
+      )
+    return
+  }
   if (lines.length) {
     dialogAge += dt
     if (tap('e', 'enter', ' ') || (auto && dialogAge > Math.max(3, lines[0][1].length / 15))) next()
@@ -490,16 +517,20 @@ function update(dt: number) {
       move(dt, 50, 589, 265, 319)
       const door = x > 520 && y < 310
       objective(
-        'Recuerdo  /  Café',
-        'Sal del café y continúa por la calle.',
+        `Recuerdo  /  ${art.cafeName}`,
+        'Sal del café y busca el auto.',
         door ? 'E  ·  Salir' : x > 520 ? 'Acércate a la puerta   ↑' : 'Dirígete a la salida   →',
       )
       if (door && action()) {
         fx('door')
-        goto('walkshop')
+        goto('trunk')
       }
       break
     }
+    case 'trunk':
+      for (const [at, key] of trunk.sounds) if (time >= at && time - dt < at) fx(key)
+      if (time >= trunk.duration) skip()
+      break
     case 'walkshop': {
       move(dt, 46, 1085, 263, 313)
       const door = Math.abs(x - 840) < 56 && y < 305
@@ -612,7 +643,7 @@ function update(dt: number) {
       if (time > 3.05 && time - dt <= 3.05) fx('cuffs')
       for (const [at, sound] of [
         [7.76, 'door'],
-        [13.31, 'radio'],
+        [7.95, 'radio'],
         [16.71, 'door'],
         [23.41, 'radio'],
         [29.96, 'radio'],
@@ -624,8 +655,12 @@ function update(dt: number) {
       if (time > 1.35)
         say(
           [
-            ['Stefanie', '¿Cuándo supiste que Tommy estaba a salvo?', 'p12_0'],
-            ['Lucía', 'En la patrulla. Escuché que lo habían encontrado.', 'p1_1'],
+            [
+              'Stefanie',
+              'En el informe dice que llamaron del café. ¿Te avisaron que Tommy estaba bien?',
+              'p12_0',
+            ],
+            ['Lucía', 'Lo escuché por la radio de la patrulla.', 'p1_1'],
             [
               'Lucía',
               'Le dije que volvía enseguida. Dejé el café en la mesa, todavía caliente.',
@@ -674,6 +709,14 @@ function safePoint(at: number) {
   record('street')
 }
 function runRoute(dt: number) {
+  if (startInAlley && time < scenes.RUN) {
+    if (time >= scenes.DROP && time - dt < scenes.DROP) fx('duct')
+    return
+  }
+  if (copX < 0 && time >= scenes.RELEASE + 2) {
+    // Entra por la izquierda si la salida de servicio ya quedó fuera del plano.
+    copX = x > 300 ? x - 226 : Math.min(x - 50, 84)
+  }
   landing = Math.max(0, landing - dt)
   const right = down('d', 'arrowright')
   const dx = Number(right) - Number(down('a', 'arrowleft'))
@@ -686,11 +729,6 @@ function runRoute(dt: number) {
   if (!fail) {
     if (tap(' ')) jumpBuffer = 0.18
     else jumpBuffer = Math.max(0, jumpBuffer - dt)
-  }
-  alarm += dt
-  if (alarm > 3.8) {
-    fx('siren')
-    alarm = 0
   }
   if (fail > 0) {
     fail = Math.max(0, fail - dt)
@@ -711,7 +749,7 @@ function runRoute(dt: number) {
     const k = traverse.elapsed / traverse.link.duration
     const point = pointAlong(traverse.link, k, traverse.fromX)
     x = point.x
-    copX += Math.min(Math.max(0, x - 95 - copX), dt * 176)
+    if (copX >= 0) copX += Math.min(Math.max(0, x - 95 - copX), dt * 176)
     y = point.y
     anim = traverse.link.kind === 'down' ? 'run' : traverse.link.kind === 'vault' ? 'jump' : 'climb'
     dir = traverse.link.kind === 'climb' ? 2 : 3
@@ -730,20 +768,17 @@ function runRoute(dt: number) {
       y = groundAt(x)
       traverse = null
       dir = 3
-      fx('land')
     }
     return
   }
   if (nearLink && jumpBuffer > 0 && !jump) {
     traverse = { link: nextLink, elapsed: 0, fromX: x }
     jumpBuffer = 0
-    fx(nextLink.kind === 'vault' ? 'jump' : 'step')
     return
   }
   if (jumpBuffer > 0 && !jump) {
     jumpBuffer = grace = 0
     jump = 0.88
-    fx('jump')
   }
   if (dx) dir = dx > 0 ? 3 : 1
   const previousJump = jump
@@ -764,17 +799,18 @@ function runRoute(dt: number) {
   } else grace = 0
   if (previousJump > 0 && !jump) {
     landing = 0.23
-    fx('land')
   }
   if (dx && !jump) foot(dt, run)
   for (const g of GAPS) {
     if (x > g.end + 24 && !jump && checkpoint < g.end) safePoint(g.end + 18)
   }
   // Recupera distancia en rectas. Una maniobra nunca cuesta presión.
-  const distance = x - copX
-  const pace = clamp(118 + (distance - 85) * 1.6, 104, 320)
-  copX = Math.min(x - 42 + pressure * 17, copX + dt * pace)
-  pressure = clamp(pressure + (!jump && !grace && x - copX < 75 ? dt * 0.39 : -dt * 0.62), 0, 1)
+  if (copX >= 0) {
+    const distance = x - copX
+    const pace = clamp(118 + (distance - 85) * 1.6, 104, 320)
+    copX = Math.min(x - 42 + pressure * 17, copX + dt * pace)
+    pressure = clamp(pressure + (!jump && !grace && x - copX < 75 ? dt * 0.39 : -dt * 0.62), 0, 1)
+  }
   if (pressure >= 1 || x >= END) {
     goto('arrest')
     return
@@ -826,6 +862,7 @@ function render() {
     frame = t * (anim === 'run' ? 11 : anim === 'idle' ? 4 : 8)
   ctx.save()
   art.box(0, 0, 640, 360, '#140e22')
+  if (phase === 'fishing') fishing.draw(ctx)
   if (phase === 'opening') opening.draw(ctx)
   if (phase === 'menu') art.meeting(t)
   if (phase === 'end') {
@@ -895,12 +932,17 @@ function render() {
     art.actor('gray', x, y, anim, dir, frame)
     diamond(568, 167)
   }
+  if (phase === 'trunk') {
+    trunk.draw(ctx, t, s)
+    film()
+    fade(1 - s * 4)
+  }
   if (phase === 'walkshop') {
     const cam = Math.floor(clamp(x - 300, 0, 540))
     art.avenue(cam, t)
     art.actor('gray', x - cam, y, anim, dir, frame)
+    trunk.parked(ctx, t, cam)
     diamond(840 - cam, 164)
-    fade(1 - s * 2.5)
   }
   if (['shop', 'money', 'grab', 'escape'].includes(phase)) {
     scenes.robbery(
@@ -926,7 +968,9 @@ function render() {
     )
       film()
   }
-  if (phase === 'street') {
+  if (phase === 'street' && startInAlley && s < scenes.RUN) {
+    scenes.discard(ctx, t, s)
+  } else if (phase === 'street') {
     const cam = Math.floor(clamp(x - 220, 0, WORLD - 640))
     art.street(cam, t)
     const cop = officerAt(copX)
@@ -1000,6 +1044,34 @@ function openAt(p: Phase, test: boolean = false, resume = false) {
   show('menu', false)
   goto(p)
 }
+function fishAt(n: number, test = false) {
+  openAt('fishing', test)
+  fishing.start(n, test)
+}
+function chooseFish() {
+  const n = fishing.saved()
+  if (n < 1 || n === fishing.chapters.length - 1) return fishAt(0)
+  panel('Día de <em>pesca</em>', 'CAPÍTULO 01  /  LOS CAYOS', [
+    ['Continuar   ·   ' + fishing.chapters[n], () => fishAt(n)],
+    [
+      'Reiniciar misión',
+      () =>
+        panel('Reiniciar', 'Se reemplazará el punto de control de Día de pesca.', [
+          ['Volver', chooseFish],
+          ['Empezar', () => fishAt(0)],
+        ]),
+    ],
+    ['Volver', home],
+  ])
+}
+function fishTests(second = false) {
+  const n = second ? 8 : 0
+  panel('Día de pesca', 'PRUEBAS  /  NO MODIFICA TU GUARDADO', [
+    ...fishing.chapters.slice(n, n + 8).map((name, i): Choice => [name, () => fishAt(i + n, true)]),
+    [second ? 'Primera parte' : 'Segunda parte', () => fishTests(!second)],
+    ['Volver', home],
+  ])
+}
 function home() {
   goto('menu')
   sandbox = false
@@ -1017,10 +1089,24 @@ function home() {
         else openAt('opening')
       },
     ],
+    ['Día de pesca', chooseFish],
     ['Controles', help],
-    ['Menú de pruebas', tests],
+    [
+      'Menú de pruebas',
+      () =>
+        panel('Pruebas', 'SELECCIONÁ UNA SECUENCIA', [
+          ['Prólogo', tests],
+          ['Día de pesca', () => fishTests()],
+          ['Volver', home],
+        ]),
+    ],
   )
-  panel('JUST LIKE<br><em>PARADISE</em>', 'PRÓLOGO <span>/</span> VICE CITY Y HAMLET', items, false)
+  panel(
+    'JUST LIKE<br><em>PARADISE</em>',
+    'VICE CITY <span>/</span> HAMLET <span>/</span> LOS CAYOS',
+    items,
+    false,
+  )
 }
 function tests() {
   const jumps: [string, Phase][] = [
@@ -1043,10 +1129,11 @@ function help() {
   panel('Controles', 'TECLADO Y MOUSE', [['Volver', phase === 'menu' ? home : pauseGame]])
   $('options').insertAdjacentHTML(
     'afterbegin',
-    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
+    '<p class="help">WASD o flechas · Moverse &nbsp; / &nbsp; Mayús · Correr<br>E · Interactuar o avanzar el diálogo<br>Mantén E o clic derecho · Apuntar en la tienda<br>Espacio · Saltar, trepar o bajar &nbsp; / &nbsp; E o espacio repetidamente · Forcejeo<br>Esc · Omitir cinemática o pausar &nbsp; / &nbsp; P · Pausar<br>Apertura · ← → Retroceder o adelantar 10 s<br>Día de pesca · A/D Girar · W/S Velocidad o altura<br>Combate · WASD Moverse · Mouse Apuntar · Clic Disparar<br>R Recargar · E Interactuar o avanzar un plano<br>M · Sonido &nbsp; / &nbsp; F · Pantalla completa</p>',
   )
 }
 function resume() {
+  if (phase === 'fishing') fishing.resume()
   held.clear()
   taps.clear()
   paused = false
@@ -1059,40 +1146,54 @@ function resume() {
   show('touch', !lines.length && !$('hud').hidden)
 }
 function pauseGame() {
+  if (phase === 'fishing') fishing.pause()
   $('game').classList.remove('hide-cinema-tools')
   if (phase === 'opening') opening.pause()
-  panel('Pausa', sandbox ? 'MODO DE PRUEBAS' : 'CAPÍTULO 01  /  PRÓLOGO', [
-    ['Reanudar', resume],
-    ...(phase === 'opening'
-      ? [
-          [
-            'Ir a Hamlet',
-            () => {
-              resume()
-              skip()
-            },
-          ] as Choice,
-        ]
-      : []),
-    ['Controles', help],
+  panel(
+    'Pausa',
+    sandbox
+      ? 'MODO DE PRUEBAS'
+      : phase === 'fishing'
+        ? 'DÍA DE PESCA  /  ' + fishing.chapters[fishing.index]
+        : 'CAPÍTULO 01  /  PRÓLOGO',
     [
-      'Reintentar tramo',
-      () => {
-        let p: Phase = ['money', 'grab', 'escape'].includes(phase)
-          ? 'shop'
-          : phase === 'control' || phase === 'officeDoor'
-            ? 'hall'
-            : phase === 'gate'
-              ? 'cell'
-              : phase === 'arrest'
-                ? 'street'
-                : phase
-        resume()
-        goto(p, true)
-      },
+      ['Reanudar', resume],
+      ...(phase === 'opening'
+        ? [
+            [
+              'Ir a Hamlet',
+              () => {
+                resume()
+                skip()
+              },
+            ] as Choice,
+          ]
+        : []),
+      ['Controles', help],
+      [
+        'Reintentar tramo',
+        () => {
+          if (phase === 'fishing') {
+            resume()
+            fishing.retry()
+            return
+          }
+          let p: Phase = ['money', 'grab', 'escape'].includes(phase)
+            ? 'shop'
+            : phase === 'control' || phase === 'officeDoor'
+              ? 'hall'
+              : phase === 'gate'
+                ? 'cell'
+                : phase === 'arrest'
+                  ? 'street'
+                  : phase
+          resume()
+          goto(p, true)
+        },
+      ],
+      ['Menú principal', home],
     ],
-    ['Menú principal', home],
-  ])
+  )
 }
 function finish() {
   panel(
@@ -1103,6 +1204,7 @@ function finish() {
         ? 'PROGRESO GUARDADO  /  FIN DE LA SECUENCIA 01'
         : 'FIN DE LA SECUENCIA 01  /  SOLO ESTA SESIÓN',
     [
+      ['Día de pesca', chooseFish],
       ['Volver al menú', home],
       ['Repetir', () => openAt('opening', sandbox)],
     ],
@@ -1134,7 +1236,7 @@ function press(k: string) {
     if (k === 'arrowup' || k === 'w') select(menuIndex - 1)
     if (k === 'enter' || k === ' ') choices[menuIndex]?.click()
     if (k === 'escape' || k === 'p') {
-      if (phase !== 'menu' && phase !== 'end') resume()
+      if (phase !== 'menu' && phase !== 'end' && !(phase === 'fishing' && fishing.done())) resume()
       else home()
     }
     return
@@ -1171,9 +1273,20 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('pointerdown', (e) => {
+  if (phase === 'fishing' && !paused && e.button === 0 && e.target instanceof HTMLCanvasElement) {
+    fishing.pointer(e)
+    if (fishing.camp) press('fire')
+  }
   if (e.button === 2) press('mouse')
 })
-window.addEventListener('pointerup', () => held.delete('mouse'))
+window.addEventListener('pointermove', (e) => {
+  if (phase === 'fishing' && !paused) fishing.pointer(e)
+})
+window.addEventListener('pointerup', (e) => held.delete(e.button === 0 ? 'fire' : 'mouse'))
+window.addEventListener('pointercancel', () => {
+  held.delete('fire')
+  held.delete('mouse')
+})
 $('pause').onclick = pauseGame
 $('fs').onclick = fullscreen
 $('sound').onclick = toggleSound
@@ -1202,6 +1315,7 @@ class Prologue extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05)
     if (phase === 'menu' || phase === 'end') clock += dt
     update(dt)
+    ambience(paused || document.hidden ? 'menu' : phase, time)
     taps.clear()
     render()
     this.buffer.refresh()

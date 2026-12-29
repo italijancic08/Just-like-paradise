@@ -56,6 +56,7 @@ function wheel(x: number, distance: number, police: boolean) {
   disc(x, y, 3, rim)
   b(x - 10, y - 16, 18, 2, '#fff2cf')
 }
+export const trunkAngle = (lift: number) => -0.92 * lift
 export function lateral(
   c: C,
   x: number,
@@ -64,6 +65,7 @@ export function lateral(
   police: boolean,
   t: number,
   distance = 0,
+  trunk = 0,
 ) {
   c.save()
   c.translate(round(x), round(y))
@@ -166,9 +168,23 @@ export function lateral(
     b(27, -57, 13, 4, ink)
     b(-19, -55, 13, 3, ink)
   } else {
-    b(139, -81, 8, 9, ink)
-    b(119, -83, 50, 5, ink)
-    b(118, -85, 53, 3, light)
+    if (trunk > 0) {
+      p(ink, 114, -73, 166, -70, 171, -64, 120, -66)
+      b(125, -71, 23, 2, '#f5af73')
+    }
+    c.save()
+    c.translate(112, -73)
+    c.rotate(trunkAngle(trunk))
+    if (trunk > 0) {
+      b(0, -5, 59, 8, ink)
+      b(0, -6, 57, 3, base)
+      b(1, -6, 54, 1, light)
+      b(52, 1, 4, 6, ink)
+    }
+    b(27, -8, 8, 9, ink)
+    b(7, -10, 50, 5, ink)
+    b(6, -12, 53, 3, light)
+    c.restore()
     for (let j = 0; j < 3; j++)
       p(ink, 64 + j * 7, -57, 69 + j * 7, -57, 65 + j * 7, -46, 60 + j * 7, -46)
   }

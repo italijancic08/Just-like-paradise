@@ -7,6 +7,7 @@ import {
   glow,
   label,
   gradient,
+  cafeName,
   cafe,
   avenue,
   shop,
@@ -197,7 +198,7 @@ export function diner(c: C, t: number, s: number) {
     c.restore()
     portrait('gray', 22, 232, 46)
     b(70, 235, 3, 42, rose)
-    label('CAFÉ DEL SOL', 84, 259, 28, paper, false, 'Title')
+    label(cafeName.toUpperCase(), 84, 259, 28, paper, false, 'Title')
     label('LEONIDA    /    ANTES DEL ARRESTO', 84, 275, 9, gold)
     return
   }
@@ -591,4 +592,40 @@ export function custody(c: C, t: number, s: number, x: number, from: number) {
   if (s < SHOCK) line(c, 'POLICÍA', '¡Alto!')
   else if (s > 1.8 && s < 2.78) line(c, 'POLICÍA', '¡No te muevas!')
   else caption(s)
+}
+// La persecución empieza en la salida de servicio. La cámara vuelve al plano
+// jugable mientras el arma cae por la boca del conducto.
+export const RELEASE = 0.48
+export const DROP = RELEASE + 0.49
+export const RUN = 1.36
+export function discard(c: C, t: number, s: number) {
+  c.save()
+  focus(c, 145, 235, 1 + 1.32 * (1 - ease((s - DROP + 0.12) / (RUN - DROP + 0.12))))
+  street(0, t)
+  const frame =
+    s < RELEASE ? 3 * ease((s - 0.16) / (RELEASE - 0.16)) : 3 + 4 * ease((s - RELEASE) / 0.43)
+  actor('masked', 90, 302, s < 0.95 ? 'punch' : 'idle', 3, frame)
+  if (s < DROP) {
+    const k = max(0, (s - RELEASE) / (DROP - RELEASE))
+    const hand = [10, 12, 17, 26][Math.min(3, Math.floor(frame))]
+    c.save()
+    c.translate(
+      round(k > 0 ? 119 + 78 * k : 93 + hand),
+      round(249 + (2 * Math.min(3, frame)) / 3 - 36 * k - 96 * k * (1 - k)),
+    )
+    c.rotate(k * 5.8 - 0.25)
+    c.scale(1 - 0.46 * k, 1 - 0.46 * k)
+    b(-6, -4, 20, 7, ink)
+    b(-6, 0, 6, 10, ink)
+    b(-4, -3, 17, 2, '#b5b9c7')
+    b(-5, 2, 3, 6, '#564556')
+    b(0, 3, 5, 2, ink)
+    b(4, 1, 2, 3, ink)
+    c.restore()
+  } else if (s < DROP + 0.24) {
+    const k = (s - DROP) / 0.24
+    for (let i = 0; i < 6; i++)
+      b(197 + (i - 2.5) * 9 * k, 219 - ((i % 3) + 1) * 6 * Math.sin(k * Math.PI), 2, 2, gold)
+  }
+  c.restore()
 }

@@ -1,0 +1,743 @@
+import { actor } from '../arte'
+import { plane } from './taller'
+import { palm } from '../costa'
+import { person } from './reparto'
+import { box as b, poly as p, gradient, glow, label } from '../arte'
+import { fx } from '../audio'
+import {
+  type C,
+  limit,
+  rnd,
+  ink,
+  gold,
+  mint,
+  ice,
+  pink,
+  tag,
+  arrow,
+  line,
+  local,
+  disc,
+} from './taller'
+type XY = { x: number; y: number }
+type Enemy = XY & {
+  hp: number
+  angle: number
+  delay: number
+  flash: number
+  lastShot?: number
+  active: boolean
+  moving?: boolean
+  fell?: number
+  facing?: number
+  waypoint?: XY
+  plan?: number
+}
+type Ball = XY & { vx: number; vy: number; life: number; bad: boolean }
+type Obstacle = [number, number, number, number, string]
+export const blocks: Obstacle[] = [
+  [629, 157, 7, 155, 'fence'],
+  [160, 183, 186, 95, 'trailer'],
+  [88, 337, 98, 58, 'boat'],
+  [235, 442, 44, 46, 'crate'],
+  [348, 360, 58, 30, 'drums'],
+  [395, 160, 52, 112, 'car'],
+  [373, 510, 160, 76, 'shed'],
+  [499, 319, 171, 76, 'trailer'],
+  [518, 174, 46, 44, 'crate'],
+  [604, 472, 38, 44, 'drums'],
+  [674, 538, 51, 45, 'crate'],
+  [675, 162, 123, 62, 'shed'],
+  [746, 319, 57, 102, 'car'],
+  [851, 461, 48, 46, 'crate'],
+  [943, 452, 119, 77, 'trailer'],
+  [953, 303, 86, 39, 'drums'],
+  [855, 209, 40, 52, 'crate'],
+]
+const dock = { x: 980, y: 104 },
+  don = { x: 953, y: 557 },
+  W = 1130,
+  H = 676
+const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y)
+function blocked(x: number, y: number, r = 0) {
+  if (
+    x < 37 + r ||
+    x > W - 38 - r ||
+    y > H - 39 - r ||
+    (y < 142 + r && (x < 927 + r || x > 1034 - r || y < 79 + r))
+  )
+    return true
+  return blocks.some(([u, v, w, h]) => x >= u - r && x <= u + w + r && y >= v - r && y <= v + h + r)
+}
+function sight(a: XY, b: XY) {
+  const n = Math.ceil(dist(a, b) / 2)
+  for (let i = 1; i < n; i++)
+    if (blocked(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)) return false
+  return true
+}
+function obstacle(c: C, [x, y, w, h, k]: Obstacle) {
+  b(x + 6, y + 7, w + 3, h + 3, '#1c152968')
+  b(x - 2, y - 2, w + 4, h + 4, ink)
+  if (k === 'fence') {
+    b(x, y, w, h, '#594b42')
+    for (let j = 0; j < 4; j++) b(x - 2, y + 39 * j, 11, 6, ink)
+    for (let j = 0; j < 12; j++) b(x + 2, y + 2 + 13 * j, 2, 5, '#e8d79f')
+  } else if (k === 'crate') {
+    b(x, y, w, h, '#995a39')
+    b(x + 4, y + 4, w - 8, h - 8, '#cb844b')
+    for (let j = 0; j < w; j += 9) b(x + j, y, 2, h, '#8a503b')
+    for (const s of [1, -1])
+      line(c, x + 3, y + (s === 1 ? 3 : h - 3), x + w - 3, y + (s === 1 ? h - 3 : 3), 4, '#edb972')
+    b(x, y, w, 3, '#ffe4a2')
+  } else if (k === 'trailer' || k === 'shed') {
+    const shed = k === 'shed'
+    b(x, y, w, h, shed ? '#436273' : '#bcb5a0')
+    for (let j = 2; j < w - 2; j += 6) {
+      b(x + j, y + 1, 2, h - 2, shed ? '#587e8a' : '#dbd4b7')
+      if (rnd(j + x) > 0.65) b(x + j, y + 3, 3, rnd(j) * h * 0.7, '#a45e4370')
+    }
+    b(x, y + 1, w, 4, shed ? '#79989e' : '#f8edce')
+    b(x, y + h - 9, w, 8, shed ? '#254257' : '#a95e48')
+    for (const u of [x + 19, x + w - 54]) {
+      b(u + 3, y + 20, 35, 26, '#1c263667')
+      b(u, y + 17, 34, 23, ink)
+      b(u + 2, y + 19, 30, 19, shed ? '#8598a1' : '#ece8ce')
+      for (let j = 0; j < 6; j++) b(u + 5 + j * 4, y + 22, 2, 13, '#576570')
+    }
+    b(x + w * 0.46, y + h - 8, 28, 8, ink)
+    b(x + w * 0.46 + 2, y + h - 5, 24, 3, gold)
+  }
+}
+// Vista lateral con profundidad de movimiento. El plano de las balas pasa por el pecho.
+const depth = 0.56
+const ground = (y: number) => y * depth + 86
+const chest = (y: number) => ground(y) - 31
+function cover(c: C, block: Obstacle) {
+  const [x, y, w, h, k] = block,
+    z = ground(y + h)
+  const height =
+    k === 'trailer' ? 68 : k === 'shed' ? 57 : k === 'fence' ? h * depth : k === 'car' ? 46 : 34
+  const top = z - height
+  b(x, ground(y), w, h * depth, '#573a413b')
+  b(x + 3, z - 3, w + 6, 6, '#34203270')
+  if (k === 'drums') {
+    const n = Math.floor(w / 23)
+    for (let i = 0; i < n; i++) {
+      const u = x + (w * i) / n,
+        ww = w / n - 1
+      b(u, top, ww, height, ink)
+      b(u + 2, top + 2, ww - 4, height - 4, '#336183')
+      b(u + 4, top + 2, 4, height - 4, '#5396ad')
+      for (const v of [1, 11, 24]) b(u, top + v, ww, 2, '#93c4c1')
+    }
+  } else if (k === 'car') {
+    b(x, top + 12, w, 30, ink)
+    b(x + 6, top, w - 12, 13, ink)
+    b(x + 9, top + 2, w - 18, 13, '#57839a')
+    b(x + 4, top + 16, w - 8, 21, '#a14334')
+    b(x + 3, top + 16, w - 6, 5, '#dd7550')
+    b(x + 3, z - 7, 10, 8, ink)
+    b(x + w - 13, z - 7, 10, 8, ink)
+    b(x + 5, z - 19, 9, 4, gold)
+    b(x + w - 14, z - 19, 9, 4, gold)
+  } else if (k === 'boat') {
+    p('#623846', x, z - 27, x + w, z - 34, x + w - 19, z, x + 4, z)
+    p('#e9dabc', x + 2, z - 26, x + w - 3, z - 32, x + w - 18, z - 10, x + 5, z - 7)
+    b(x + 23, z - 38, 33, 9, '#385265')
+  } else if (k === 'fence') {
+    for (let i = 0; i < h * depth; i += 9) b(x, top + i, w, 8, '#805646')
+    b(x, top, w, 4, ice)
+  } else {
+    obstacle(c, [x, top, w, height, k])
+    if (k === 'trailer' || k === 'shed') {
+      b(x - 3, top - 3, w + 6, 5, '#fbe2ae')
+      b(x + w * 0.46, top + 9, 23, height - 9, ink)
+      b(x + w * 0.46 + 2, top + 12, 19, height - 14, '#775d4b')
+      b(x + w * 0.46 + 4, top + 22, 14, 11, '#8bb8bf')
+      if (k === 'trailer')
+        for (const u of [x + 20, x + w - 18]) {
+          disc(c, u, z, 8, ink)
+          disc(c, u, z, 4, '#6d7c89')
+        }
+    }
+  }
+}
+// Buscar un rodeo corto por las esquinas libres sin atravesar la cobertura.
+const corners: XY[] = blocks
+  .flatMap(([x, y, w, h]) =>
+    [x - 17, x + w + 17].flatMap((u) => [y - 17, y + h + 17].map((v) => ({ x: u, y: v }))),
+  )
+  .filter((a) => !blocked(a.x, a.y, 13))
+function pass(a: XY, b: XY) {
+  const n = Math.ceil(dist(a, b) / 5)
+  for (let i = 1; i < n; i++)
+    if (blocked(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, 13)) return false
+  return true
+}
+const links = corners.map((a) => corners.filter((b) => b !== a && dist(a, b) < 270 && pass(a, b)))
+function detour(a: XY, goal: XY) {
+  const queue = corners
+    .filter((b) => dist(a, b) < 250 && pass(a, b))
+    .map((b) => ({ b, first: b, cost: dist(a, b) }))
+  const visited = new Set<XY>()
+  while (queue.length) {
+    queue.sort((x, y) => x.cost + dist(x.b, goal) - y.cost - dist(y.b, goal))
+    const { b, first, cost } = queue.shift()!
+    if (visited.has(b)) continue
+    visited.add(b)
+    if (pass(b, goal)) return first
+    for (const q of links[corners.indexOf(b)])
+      if (!visited.has(q)) queue.push({ b: q, first, cost: cost + dist(b, q) })
+  }
+}
+type Stain = XY & { time: number; dx: number; dy: number; fatal: boolean }
+function blood(a: Stain, t: number, floor: boolean) {
+  const age = t - a.time,
+    n = a.fatal ? 46 : 17,
+    seed = Math.floor(a.x * 12 + a.y)
+  const y = ground(a.y)
+  if (a.fatal && floor) {
+    const k = limit((age - 0.31) / 1.05) ** 0.5
+    for (let i = 0; i < 24; i++) {
+      const x = a.x + (rnd(seed + i) - 0.5) * 44 * k + a.dx * 7,
+        v = y - 4 + (rnd(seed + 75 + i) - 0.5) * 11 * k
+      b(x - 7 * k, v - 3 * k, 14 * k, 7 * k, i < 12 ? '#601634' : '#941332')
+      if (i % 4 === 2) b(x, v, 6 * k, 2 * k, '#d9263f')
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const r = rnd(seed + i * 4),
+      life = 0.22 + r * 0.36,
+      q = limit(age / life)
+    if (floor !== (q === 1)) continue
+    const spread = (rnd(seed + i + 19) - 0.5) * 55
+    const x = a.x + q * (a.dx * (7 + 51 * r) - a.dy * spread)
+    const v = y - 32 + (32 + a.dy * r * 23 + spread * 0.27) * q - 4 * q * (1 - q) * (6 + r * 27)
+    const w = 1 + Math.floor(rnd(i + seed + 5) * 3)
+    b(
+      x,
+      v,
+      w + (floor ? 2 : 1),
+      floor ? 2 : w,
+      ['#68152d', '#c81339', '#8d0d27', floor ? '#ac1331' : '#ff4743'][i % 4],
+    )
+    if (!floor && i % 7 === 1) b(x + 2, v, 3, 2, '#ffaba0')
+  }
+}
+function fallen(key: string, x: number, y: number, age: number, dir: number) {
+  const frame = Math.min(7, Math.floor(age * 15))
+  // Compensar el pivote del atlas para que el último cuadro quede apoyado.
+  actor(
+    key,
+    x,
+    y + [0, 0, 0, 0, 1, 2, key === 'jfight' ? 0 : -4, key === 'jfight' ? 0 : -4][frame],
+    'fall',
+    dir > 0 ? 3 : 1,
+    frame,
+    key === 'jfight' ? 0.75 : 0.69,
+  )
+}
+function body(
+  c: C,
+  a: XY,
+  angle: number,
+  index: number,
+  t: number,
+  moving: boolean,
+  flash: boolean,
+  hurt = false,
+) {
+  const y = ground(a.y),
+    dir = Math.cos(angle) > 0 ? 1 : -1
+  if (index === 1) {
+    person(c, 'Donnie', a.x, y, 0.67, dir, t, moving ? 'anda' : 'quieto', false, 'herido')
+    return
+  }
+  if (hurt && Math.floor(t * 18) % 2) c.globalAlpha = 0.58
+  const key = index === 0 ? 'jfight' : index % 2 ? 'skipper' : 'hunter'
+  actor(
+    key,
+    a.x,
+    y,
+    moving ? 'gunwalk' : 'gunidle',
+    dir > 0 ? 3 : 1,
+    t * 10,
+    index === 0 ? 0.75 : 0.69,
+  )
+  c.globalAlpha = 1
+  const theta = Math.atan2(depth * Math.sin(angle), Math.cos(angle))
+  local(c, a.x, y - 31, 1, theta)
+  if (dir < 0) c.scale(1, -1)
+  c.translate(flash ? -3 : 0, 2)
+  b(-4, -2, 23, 8, ink)
+  b(-3, 0, 18, 5, '#9b5137')
+  b(-4, -4, 24, 8, ink)
+  b(-3, -3, 22, 6, '#c17651')
+  b(1, -3, 18, 2, '#f0ac74')
+  b(14, -6, 15, 6, ink)
+  b(15, -5, 13, 2, '#728298')
+  if (flash) {
+    glow(29, -4, 21, '#ff963a')
+    p(gold, 28, -4, 36, -11, 34, -5, 46, -4, 35, 0, 38, 5)
+  }
+  c.restore()
+}
+function map(c: C) {
+  gradient(0, 153, ['#476e83', '#8aaca1', '#fbc484'], W)
+  b(0, 116, W, 64, '#437e79')
+  for (let i = 0; i < 89; i++) {
+    const x = rnd(i) * W
+    b(x, 120 + rnd(i + 2) * 55, 4 + rnd(i + 8) * 26, 2, '#91cbc281')
+    if (i % 3 === 1) palm(x, 132, rnd(i + 2) * 76 + 43, i)
+  }
+  b(0, 165, W, H, '#946949')
+  b(40, 168, W - 79, ground(633) - 168, '#bd955f')
+  for (let i = 0; i < 2000; i++) {
+    const x = rnd(i) * 1056 + 36,
+      y = rnd(i + 2) * 270 + 168
+    b(x, y, 3 + rnd(i * 7) * 11, 1 + (i % 2), i % 3 ? '#76493941' : '#f1d29681')
+  }
+  for (let i = 0; i < 10; i++) b(916, 126 + 5 * i, 129, 4, '#b2794e')
+  plane(c, 959, 100, 1, 0, 0, true)
+  for (let i = 0; i < 85; i++) {
+    const x = i * 14
+    if (x > 904 && x < 1061) continue
+    b(x, 137, 12, 30, '#755444')
+    b(x, 137, 12, 4, '#ae865f')
+    disc(c, x, 164, 10, '#475933')
+  }
+  b(452, 102, 173, 31, ink)
+  label('SUNRISE  RV  PARK', 538, 125, 21, gold, true, 'Title')
+  for (const x of [459, 612]) b(x, 133, 6, 35, '#693d37')
+  for (let i = 0; i < 65; i++) {
+    const x = i * 18
+    disc(c, x, 452, 15, '#315345')
+    disc(c, x, 446, 9, '#527447')
+  }
+}
+export class Camp {
+  hero = { x: 92, y: 553 }
+  friend = { ...don }
+  trail: XY[] = []
+  enemies: Enemy[] = []
+  hp = 100
+  ammo = 12
+  timer = 0
+  reload = 0
+  safe = 0
+  flash = 0
+  time = 0
+  angle = 0
+  walk = false
+  rescued = false
+  shots: Ball[] = []
+  sparks: (XY & { until: number })[] = []
+  blood: Stain[] = []
+  death = 0
+  confirm = 0
+  queued = 0
+  escortMoving = false
+  bleed(a: XY, s: Ball, fatal: boolean) {
+    const v = Math.hypot(s.vx, s.vy)
+    this.blood.push({ x: a.x, y: a.y, time: this.time, dx: s.vx / v, dy: s.vy / v, fatal })
+  }
+  bg?: HTMLCanvasElement
+  constructor(rescued = false, previous?: Camp) {
+    if (rescued) {
+      this.rescued = true
+      if (previous) {
+        this.blood = previous.blood.map((a) => ({ ...a, time: -2 }))
+        this.enemies = previous.enemies.filter((e) => e.hp <= 0).map((e) => ({ ...e, fell: -2 }))
+      }
+      this.hero = { x: 902, y: 554 }
+    }
+    const points = rescued
+      ? [
+          [1071, 389],
+          [910, 274],
+          [767, 270],
+        ]
+      : [
+          [272, 531],
+          [218, 330],
+          [438, 414],
+          [472, 226],
+          [580, 568],
+          [685, 276],
+          [828, 395],
+          [794, 564],
+          [984, 408],
+          [1068, 284],
+        ]
+    points.forEach(([x, y], i) =>
+      this.enemies.push({
+        x,
+        y,
+        hp: 2,
+        delay: 0.64 + rnd(i) * 0.78,
+        angle: 2,
+        flash: 0,
+        active: false,
+      }),
+    )
+  }
+  get cam() {
+    return {
+      x: limit(Math.round(this.hero.x - 320), 0, W - 640),
+      y: limit(Math.round(chest(this.hero.y) - 189), 0, 119),
+    }
+  }
+  get goal() {
+    return this.rescued ? dock : don
+  }
+  get left() {
+    return this.enemies.filter((v) => v.hp > 0)
+  }
+  get near() {
+    return dist(this.hero, this.goal) < 51 && (!this.rescued || dist(this.friend, dock) < 88)
+  }
+  move(a: XY, dx: number, dy: number) {
+    if (!blocked(a.x + dx, a.y, 13)) a.x += dx
+    if (!blocked(a.x, a.y + dy, 13)) a.y += dy
+  }
+  fire(a: XY, angle: number, bad = false) {
+    const speed = bad ? 192 : 583
+    this.shots.push({
+      x: a.x,
+      y: a.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1.63,
+      bad,
+    })
+    fx(bad ? 'enemy' : 'shot')
+  }
+  step(dt: number, down: (...k: string[]) => boolean, tap: (...k: string[]) => boolean, mouse: XY) {
+    this.time += dt
+    if (this.hp <= 0) {
+      this.safe -= dt
+      this.death += dt
+      return this.death > 0.86 ? 'fail' : ''
+    }
+    this.confirm -= dt
+    this.queued -= dt
+    if (tap('fire')) this.queued = 0.16
+    this.safe -= dt
+    this.flash -= dt
+    this.timer -= dt
+    const h = this.hero,
+      dx = +down('arrowright', 'd') - +down('arrowleft', 'a'),
+      dy = +down('s', 'arrowdown') - +down('w', 'arrowup')
+    const v = (dt * (down('shift') ? 156 : 113)) / Math.max(1, Math.hypot(dx, dy))
+    const last = { ...h }
+    this.move(h, dx * v, dy * v)
+    this.walk = dist(h, last) > 0.01
+    if (this.rescued) {
+      const previous = { ...this.friend }
+      if (this.walk && (!this.trail.length || dist(last, this.trail[this.trail.length - 1]) >= 3))
+        this.trail.push(last)
+      let budget = dt * 172
+      while (this.trail.length && budget > 0) {
+        const a = this.trail[0],
+          j = dist(this.friend, a)
+        if (dist(this.friend, h) < 31 && pass(this.friend, h)) {
+          this.trail = []
+          break
+        }
+        if (j < budget) {
+          this.friend = { ...a }
+          this.trail.shift()
+          budget -= j
+        } else {
+          this.friend.x += ((a.x - this.friend.x) * budget) / j
+          this.friend.y += ((a.y - this.friend.y) * budget) / j
+          break
+        }
+      }
+      this.escortMoving = dist(previous, this.friend) > 0.01
+    }
+    const mx = mouse.x + this.cam.x,
+      my = mouse.y + this.cam.y
+    const target = this.left
+      .filter((e) => Math.abs(e.x - mx) < 15 && Math.abs(chest(e.y) - my) < 28 && sight(h, e))
+      .sort((a, b) => Math.abs(chest(a.y) - my) - Math.abs(chest(b.y) - my))[0]
+    this.angle = target
+      ? Math.atan2(target.y - h.y, target.x - h.x)
+      : Math.atan2((my - chest(h.y)) / depth, mx - h.x)
+    if (this.reload > 0) {
+      this.reload -= dt
+      if (this.reload <= 0) this.ammo = 12
+    } else if ((tap('r') && this.ammo < 12) || this.ammo === 0) {
+      this.reload = 0.93
+      fx('cuffs')
+    } else if ((down('fire') || this.queued > 0) && this.timer <= 0) {
+      this.queued = 0
+      this.ammo--
+      this.timer = 0.155
+      this.flash = 0.076
+      this.fire(h, this.angle)
+    }
+    for (const e of this.left) {
+      const r = dist(e, h),
+        sees = r < 266 && sight(e, h)
+      e.flash -= dt
+      if (sees) e.active = true
+      if (!e.active) continue
+      e.angle = Math.atan2(h.y - e.y, h.x - e.x)
+      e.moving = false
+      if (e.flash > 0) {
+        e.delay = Math.max(0.35, e.delay)
+        continue
+      }
+      if (!sees || r > 148) {
+        if (pass(e, h)) e.waypoint = undefined
+        else if (this.time >= (e.plan ?? 0) || (e.waypoint && dist(e, e.waypoint) < 3)) {
+          e.waypoint = detour(e, h)
+          e.plan = this.time + 0.48
+        }
+        const to = e.waypoint ?? h,
+          angle = Math.atan2(to.y - e.y, to.x - e.x)
+        const last = { ...e }
+        for (const turn of [0, 0.85, -0.85]) {
+          const u = Math.cos(angle + turn) * dt * 39,
+            v = Math.sin(angle + turn) * dt * 39
+          if (
+            this.enemies.some(
+              (o) => o.hp > 0 && o !== e && dist(o, { x: e.x + u, y: e.y + v }) < 27,
+            )
+          )
+            continue
+          this.move(e, u, v)
+          if (dist(last, e) > 0.01) {
+            e.moving = true
+            break
+          }
+        }
+      }
+      if (sees && this.time > 0.9) {
+        e.delay -= dt
+        if (e.delay <= 0) {
+          e.lastShot = this.time
+          this.fire(e, e.angle + Math.sin(this.time * 47) * 0.062, true)
+          e.delay = 1.48 + rnd(e.x) * 0.88
+        }
+      } else e.delay = Math.max(e.delay, 0.44)
+    }
+    this.sparks = this.sparks.filter((a) => a.until > this.time)
+    for (const s of this.shots) {
+      s.life -= dt
+      for (let i = 0; i < 5 && s.life > 0; i++) {
+        s.x += (s.vx * dt) / 5
+        s.y += (s.vy * dt) / 5
+        if (blocked(s.x, s.y)) {
+          s.life = 0
+          this.sparks.push({ ...s, until: this.time + 0.12 })
+          break
+        }
+        if (s.bad) {
+          if (dist(h, s) < 12) {
+            s.life = 0
+            if (this.safe <= 0) {
+              this.safe = 0.55
+              this.hp = Math.max(0, this.hp - 16)
+              if (!this.hp) this.shots = []
+              this.bleed(h, s, this.hp === 0)
+              fx('damage')
+            }
+          }
+        } else {
+          const hit = this.enemies.find((e) => e.hp > 0 && dist(e, s) < 17)
+          if (hit) {
+            hit.hp--
+            this.confirm = 0.115
+            this.bleed(hit, s, hit.hp === 0)
+            if (!hit.hp) {
+              hit.fell = this.time
+              hit.facing = s.vx >= 0 ? 1 : -1
+            }
+            hit.flash = 0.15
+            hit.active = true
+            s.life = 0
+            fx('hit')
+          }
+        }
+      }
+    }
+    this.shots = this.shots.filter((s) => s.life > 0)
+    if (this.hp <= 0) return ''
+    if (this.near && tap('e', 'enter') && (this.rescued || !this.left.length)) return 'done'
+    return ''
+  }
+  draw(c: C, mouse: XY) {
+    if (!this.bg) {
+      this.bg = document.createElement('canvas')
+      this.bg.width = W
+      this.bg.height = H
+      const ctx = this.bg.getContext('2d')!
+      bind(ctx)
+      map(ctx)
+      bind(c)
+    }
+    const { x, y } = this.cam,
+      t = this.time,
+      h = this.hero
+    local(c, -x, -y)
+    c.drawImage(this.bg, 0, 0)
+    const layers: { y: number; paint: () => void }[] = []
+    const add = (y: number, paint: () => void) => layers.push({ y, paint })
+    for (const a of this.blood) blood(a, t, true)
+    const people = [h, this.friend, ...this.left]
+    for (const block of blocks)
+      add(block[1] + block[3], () => {
+        const [u, v, w, j] = block
+        if (
+          people.some((a) => a.x >= u - 14 && a.x <= u + w + 14 && a.y < v + j && a.y > v + j - 135)
+        )
+          c.globalAlpha = 0.39
+        cover(c, block)
+        c.globalAlpha = 1
+      })
+    this.enemies.forEach((e, i) =>
+      add(e.y, () => {
+        const y = chest(e.y)
+        if (e.hp <= 0) {
+          const age = t - e.fell!
+          fallen(i % 2 ? 'skipper' : 'hunter', e.x, ground(e.y), age, e.facing!)
+          if (age > 0.3) {
+            const xx = e.x - 25 * e.facing!
+            b(xx, ground(e.y) - 3, 11, 4, ink)
+            b(xx + 2, ground(e.y) - 2, 3, 6, ink)
+          }
+          return
+        }
+        if (e.active && e.delay < 0.43 && dist(e, h) < 266 && sight(e, h))
+          line(c, e.x, y, h.x, chest(h.y), 1, '#f94559ad')
+        body(c, e, e.angle, i + 2, t, !!e.moving, t - (e.lastShot ?? -1) < 0.09, e.flash > 0)
+        b(e.x - 9, y - 32, 18, 4, ink)
+        b(e.x - 8, y - 31, 8 * e.hp, 2, pink)
+      }),
+    )
+    add(this.friend.y, () =>
+      body(c, this.friend, this.rescued ? this.angle : Math.PI, 1, t, this.escortMoving, false),
+    )
+    add(h.y, () => {
+      const dir = Math.cos(this.angle) > 0 ? 3 : 1
+      if (this.hp <= 0) fallen('jfight', h.x, ground(h.y), this.death, dir === 3 ? 1 : -1)
+      else if (this.reload > 0) {
+        actor(
+          'jfight',
+          h.x,
+          ground(h.y),
+          'reload',
+          dir,
+          limit((1 - this.reload / 0.93) * 8, 0, 7),
+          0.75,
+        )
+        b(h.x - 16, chest(h.y) - 38, 32, 4, ink)
+        b(h.x - 15, chest(h.y) - 37, 30 * (1 - this.reload / 0.93), 2, gold)
+      } else body(c, h, this.angle, 0, t, this.walk, this.flash > 0, this.safe > 0.36)
+    })
+    layers.sort((a, b) => a.y - b.y).forEach((l) => l.paint())
+    if (this.rescued || !this.left.length)
+      arrow(this.goal.x, chest(this.goal.y) - 39 + Math.sin(t * 5) * 4)
+    for (const s of this.shots) {
+      line(
+        c,
+        s.x,
+        chest(s.y),
+        s.x - s.vx * 0.028,
+        chest(s.y - s.vy * 0.028),
+        3,
+        s.bad ? '#ff6838' : gold,
+      )
+      disc(c, s.x, chest(s.y), 2, ice)
+    }
+    for (const a of this.blood) if (t - a.time < 0.61) blood(a, t, false)
+    for (const a of this.sparks) {
+      const q = 1 - (a.until - t) / 0.12
+      glow(a.x, chest(a.y), 14, gold)
+      for (let i = 0; i < 6; i++)
+        b(a.x + Math.sin(i) * 14 * q, chest(a.y) + Math.cos(i) * 11 * q, 3, 1, gold)
+    }
+    c.restore()
+    if (this.safe > 0.34) b(0, 0, 640, 360, '#fd283333')
+    b(12, 12, 232, 47, '#101125ef')
+    b(12, 12, 3, 47, pink)
+    label(
+      this.rescued
+        ? 'LLEVÁ A DONNIE AL AVIÓN'
+        : this.left.length
+          ? 'KINGFISHERS  /  ' + this.left.length
+          : 'BUSCÁ A DONNIE',
+      22,
+      30,
+      12,
+      ice,
+    )
+    b(22, 40, 95, 6, '#4f3950')
+    b(22, 40, 95 * limit(this.hp / 100), 6, this.hp < 35 ? pink : mint)
+    label(this.reload > 0 ? 'Recargando…' : 'Pistola   ' + this.ammo + ' / 12', 133, 48, 10, gold)
+    // El radar se aparta cuando el jugador se acerca al muelle.
+    const mapY = h.y < 350 ? 248 : 56
+    c.save()
+    c.translate(505, mapY)
+    if (mouse.x > 494 && mouse.y > mapY - 8 && mouse.y < mapY + 91) c.globalAlpha = 0.23
+    c.beginPath()
+    c.roundRect(0, 0, 124, 84, 8)
+    c.fillStyle = '#2f6f9a'
+    c.fill()
+    c.lineWidth = 2
+    c.strokeStyle = ice
+    c.stroke()
+    c.clip()
+    b(3, 16, 118, 65, '#405646')
+    b(6, 20, 112, 57, '#484a55')
+    b(99, 7, 12, 16, '#9c9daf')
+    b(7, 48, 110, 5, '#9394a0')
+    b(31, 20, 6, 58, '#9394a0')
+    local(c, 5, 7, 0.1)
+    for (const [u, v, w, j] of blocks) b(u, v, w, j, '#1e2735')
+    for (const e of this.left) {
+      disc(c, e.x, e.y, 30, ink)
+      disc(c, e.x, e.y, 22, pink)
+    }
+
+    disc(c, this.goal.x, this.goal.y, 35, gold)
+    if (this.rescued) disc(c, this.friend.x, this.friend.y, 25, mint)
+    local(c, h.x, h.y, 1, this.angle)
+    p(ink, 63, 0, -42, 52, -21, 0, -42, -52)
+    p(ice, 51, 0, -33, 38, -10, 0, -33, -38)
+    c.restore()
+    c.restore()
+    b(0, 0, 85, 13, ink)
+    label('SUNRISE RV', 7, 10, 9, ice)
+    c.restore()
+    if (this.near && (this.rescued || !this.left.length))
+      tag(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', 337, gold)
+    else if (t < 7)
+      tag(
+        c,
+        this.rescued
+          ? 'Llegá al muelle con Donnie.  E para subir.'
+          : 'WASD   Moverte    Clic   Disparar    R   Recargar',
+        336,
+      )
+    else if (!this.left.length && !this.rescued)
+      tag(c, 'Donnie está junto al tráiler del sudeste.', 337, gold)
+    if (this.hp <= 0) return
+    if (this.confirm > 0)
+      for (const a of [-1, 1])
+        for (const j of [-1, 1])
+          line(c, mouse.x + 5 * a, mouse.y + 5 * j, mouse.x + 10 * a, mouse.y + 10 * j, 2, pink)
+    const u = mouse.x,
+      v = mouse.y
+    for (const s of [-1, 1]) {
+      b(u - 1, v + s * 8 - 3, 3, 7, ink)
+      b(u + s * 8 - 3, v - 1, 7, 3, ink)
+      b(u, v + s * 8 - 2, 1, 5, ice)
+      b(u + s * 8 - 2, v, 5, 1, ice)
+    }
+    b(u - 1, v - 1, 3, 3, gold)
+  }
+}
+import { ctx as bind } from '../arte'
