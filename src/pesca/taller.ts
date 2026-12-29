@@ -125,6 +125,11 @@ export function plane(
 ) {
   local(c, x, y, z, bank)
   if (side) {
+    // Flotador de babor, deriva y estabilizador detrás del timón.
+    p(ink, -59, 26, 57, 26, 51, 34, -49, 34)
+    b(-55, 27, 106, 3, '#7f9cad')
+    line(c, -24, 9, -37, 28, 3, ink)
+    line(c, 20, 12, 34, 29, 3, ink)
     p(
       ink,
       -87,
@@ -185,8 +190,12 @@ export function plane(
     p(ink, -55, 31, 65, 31, 57, 40, -46, 40)
     b(-51, 32, 112, 4, ice)
     p('#226494', -87, -27, -61, -9, -80, -12)
-    b(-101, -14, 36, 4, ink)
-    b(-99, -14, 31, 2, ice)
+    p(ink, -105, -14, -91, -18, -64, -14, -58, -9, -98, -9)
+    p(ice, -102, -13, -90, -16, -66, -13, -63, -11, -97, -11)
+    b(-88, -35, 3, 17, '#75a0bd')
+    b(-89, -38, 6, 3, pink)
+    b(-75, -7, 17, 2, ice)
+    b(-70, -5, 10, 2, '#124e76')
     b(-37, -13, 2, 23, '#698ba4')
     b(-16, -13, 1, 25, '#698ba4')
     b(-21, 4, 4, 2, ice)
@@ -226,6 +235,13 @@ export function plane(
     p('#218ab6', -19, 9, 19, 9, 15, 17, -15, 17)
     p(ink, -65, 15, 65, 15, 58, 26, -58, 26)
     b(-60, 16, 120, 6, ice)
+    // El cono posterior une el fuselaje con el conjunto de cola.
+    p(ink, -64, 13, -49, 7, -12, 10, 0, 16, 12, 10, 49, 7, 64, 13, 57, 22, -57, 22)
+    p('#dbe9de', -60, 14, -48, 10, -4, 14, 48, 10, 60, 14, 55, 19, -55, 19)
+    for (const k of [-1, 1]) {
+      b(44 * k - 4, 11, 8, 10, '#2783b5')
+      line(c, k * 7, 27, k * 38, 21, 2, '#52687c')
+    }
     b(-9, -41, 18, 70, ink)
     b(-6, -39, 12, 65, ice)
     b(-5, -30, 10, 14, '#3583bd')
@@ -286,11 +302,16 @@ export function truck(
   b(-6, -30, 12, 3, ink)
   for (const u of [-44, 34]) {
     b(u - 1, -33, 12, 16, ink)
-    const col = front ? '#fffdc8' : brake ? '#ffb566' : '#ff4e48'
+    const col = front ? '#fff6cd' : brake ? '#ff4540' : '#b43345'
     b(u, -32, 10, 12, col)
     b(u, -26, 10, 2, '#862b37')
-    b(u, -31, 8, 3, ice)
-    glow(u + 5, -26, front || brake ? 37 : 19, front ? '#ffefadaa' : '#ff493a95')
+    b(u, -31, 8, 3, front ? ice : brake ? '#ffd1a1' : '#ff8362')
+    glow(
+      u + 5,
+      -26,
+      front ? 26 : brake ? 29 : 15,
+      front ? '#ffefad99' : brake ? '#ff382fbd' : '#ff493a75',
+    )
   }
   c.restore()
 }

@@ -6,7 +6,13 @@ export function wake() {
   if (!ac) {
     ac = new AudioContext()
     master = ac.createGain()
-    master.connect(ac.destination)
+    const limiter = ac.createDynamicsCompressor()
+    limiter.threshold.value = -9
+    limiter.knee.value = 6
+    limiter.ratio.value = 8
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.13
+    master.connect(limiter).connect(ac.destination)
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
     let d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -33,23 +39,46 @@ export function mute() {
   muted = !muted
   wake()
 }
-export function fx(key: string) {
+// Cambiar de plano desconecta las colas programadas, incluido el timbre.
+let effects: GainNode | undefined
+export function cutEffects() {
+  if (!ac || !effects) return
+  const old = effects
+  old.gain.setTargetAtTime(0, ac.currentTime, 0.008)
+  effects = undefined
+}
+export function fx(key: string, pan = 0) {
   if (!ac || muted) return
   const t = ac.currentTime
+  if (!effects) {
+    effects = ac.createGain()
+    effects.connect(master)
+  }
+  let output: AudioNode = effects
+  if (pan) {
+    const stereo = ac.createStereoPanner()
+    stereo.pan.value = Math.max(-1, Math.min(1, pan))
+    stereo.connect(output)
+    output = stereo
+  }
   function pulse(freq: number, end: number, len: number, vol: number, delay = 0, hiss = false) {
     let g = ac.createGain(),
       start = t + delay
     g.gain.setValueAtTime(0.0001, start)
-    g.gain.linearRampToValueAtTime(vol, start + 0.01)
+    g.gain.linearRampToValueAtTime(
+      vol,
+      start + (key === 'shot' || key === 'enemy' ? 0.0015 : 0.008),
+    )
     g.gain.exponentialRampToValueAtTime(0.0001, start + len)
-    g.connect(master)
+    g.connect(output)
     if (hiss) {
       let src = ac.createBufferSource(),
         filter = ac.createBiquadFilter()
       src.buffer = noise
-      filter.frequency.value = freq
+      filter.frequency.setValueAtTime(freq, start)
+      filter.frequency.exponentialRampToValueAtTime(end, start + len)
       src.connect(filter).connect(g)
-      src.start(start)
+      src.start(start, Math.random() * 0.45)
       src.stop(start + len)
     } else {
       let o = ac.createOscillator()
@@ -61,11 +90,107 @@ export function fx(key: string) {
     }
   }
   if (key === 'shot' || key === 'enemy') {
-    const v = key === 'shot' ? 1 : 0.53
-    pulse(4500, 1950, 0.09, 0.43 * v, 0, true)
-    pulse(182, 46, 0.22, 0.43 * v)
-    pulse(1230, 400, 0.35, 0.25 * v, 0.026, true)
-    pulse(890, 210, 0.43, 0.079 * v, 0.087, true)
+    // Chasquido, expansión de gases, corredera y dos reflexiones del campamento.
+    const near = key === 'shot',
+      v = near ? 1 : 0.52
+    const detune = 0.89 + Math.random() * 0.22
+    pulse((near ? 10300 : 5300) * detune, 1400, 0.061, 0.62 * v, 0, true)
+    pulse(2980 * detune, 185, 0.25, 0.61 * v, 0.003, true)
+    pulse((near ? 212 : 156) * detune, 45, 0.19, 0.32 * v, 0.002)
+    pulse(730, 98, 0.42, 0.61 * v, 0.01, true)
+    pulse(5600, 1130, 0.043, 0.17 * v, 0.041, true)
+    pulse(1850, 840, 0.044, 0.051 * v, 0.054)
+    pulse(2600, 370, 0.28, 0.23 * v, 0.082 + Math.random() * 0.015, true)
+    pulse(1260, 172, 0.57, 0.18 * v, 0.154, true)
+    if (near && Math.random() < 0.45) {
+      pulse(3690, 3140, 0.08, 0.024, 0.32)
+      pulse(5880, 4970, 0.04, 0.012, 0.39)
+    }
+  }
+  if (key === 'horn') {
+    for (const base of [372, 465]) {
+      pulse(base, base * 0.98, 0.48, 0.048)
+      pulse(base * 2, base * 1.96, 0.33, 0.012)
+      pulse(base, base * 0.97, 0.29, 0.03, 0.27)
+    }
+  }
+  if (key === 'drizzle') {
+    pulse(5100, 2800, 1.65, 0.046, 0, true)
+    for (let i = 0; i < 5; i++)
+      pulse(3400 + Math.random() * 1300, 1150, 0.07, 0.018, i * 0.08, true)
+  }
+  if (key === 'surf') {
+    pulse(690, 210, 2.3, 0.12, 0, true)
+    pulse(2400, 570, 1.75, 0.073, 0.36, true)
+  }
+  if (key === 'pass' || key === 'overtake') {
+    const fast = key === 'pass'
+    pulse(fast ? 244 : 145, 84, 0.63, 0.055, 0.085)
+    pulse(1950, 560, 0.8, 0.085, 0.13, true)
+    pulse(fast ? 168 : 119, 67, 0.46, 0.059)
+    pulse(fast ? 3300 : 1750, 460, 0.62, fast ? 0.185 : 0.092, 0, true)
+  }
+  if (key === 'splash') {
+    pulse(412, 96, 0.49, 0.37, 0, true)
+    pulse(6400, 880, 0.82, 0.135, 0.06, true)
+    for (let i = 0; i < 8; i++)
+      pulse(380 + Math.random() * 410, 189, 0.087, 0.026, 0.08 + i * 0.037)
+  }
+  if (key === 'gull') {
+    pulse(906, 1570, 0.21, 0.029)
+    pulse(1510, 614, 0.43, 0.024, 0.15)
+    pulse(1820, 1280, 0.32, 0.009, 0.14)
+  }
+  if (key === 'cricket') {
+    for (let i = 0; i < 4; i++) pulse(4190, 3880, 0.048, 0.008, i * 0.062)
+  }
+  if (key === 'bird') {
+    for (let i = 0; i < 3; i++) pulse(2140 + i * 193, 3230, 0.121, 0.013, i * 0.143)
+  }
+  if (key === 'frog') {
+    pulse(481, 173, 0.25, 0.033)
+    pulse(715, 212, 0.14, 0.026, 0.17)
+    pulse(915, 370, 0.37, 0.088, 0, true)
+  }
+  if (key === 'thunder') {
+    pulse(310, 56, 1.45, 0.64, 0, true)
+    pulse(107, 27, 1.28, 0.099, 0.058)
+    pulse(550, 69, 1.15, 0.37, 0.33, true)
+  }
+  if (key === 'metal') {
+    pulse(1350, 1062, 0.32, 0.027)
+    pulse(2620, 2070, 0.34, 0.011, 0.019)
+    pulse(5560, 1774, 0.096, 0.11, 0, true)
+  }
+  if (key === 'dial') {
+    pulse(440, 440, 0.71, 0.044)
+    pulse(481, 481, 0.71, 0.029)
+  }
+  if (key === 'hangup') pulse(650, 645, 0.16, 0.043)
+  if (key === 'pickup') {
+    pulse(3360, 920, 0.074, 0.12, 0, true)
+    pulse(1120, 842, 0.065, 0.044, 0.025)
+  }
+  if (key === 'bark') {
+    for (const at of [0, 0.28]) {
+      pulse(345, 119, 0.19, 0.076, at)
+      pulse(1550, 310, 0.23, 0.23, at, true)
+    }
+  }
+  if (key === 'gravel') {
+    pulse(850, 137, 0.14, 0.16, 0, true)
+    pulse(3290, 736, 0.14, 0.076, 0.034, true)
+  }
+  if (key === 'plank') {
+    pulse(154, 76, 0.144, 0.087)
+    pulse(640, 186, 0.18, 0.27, 0, true)
+    pulse(429, 315, 0.21, 0.025, 0.02)
+  }
+  if (key === 'reload') {
+    for (const at of [0, 0.16, 0.55, 0.72]) {
+      pulse(5340, 750, 0.115, 0.15, at, true)
+      pulse(472, 149, 0.089, 0.062, at)
+    }
   }
   if (key === 'damage' || key === 'crash') {
     pulse(185, 31, 0.53, 0.36)
@@ -73,11 +198,12 @@ export function fx(key: string) {
     if (key === 'crash') pulse(653, 88, 0.68, 0.38, 0.1, true)
   }
   if (key === 'hit') {
-    pulse(119, 46, 0.12, 0.24)
+    pulse(143, 38, 0.17, 0.28)
+    pulse(1340, 234, 0.22, 0.27, 0.012, true)
     pulse(3400, 880, 0.08, 0.13, 0, true)
   }
-  if (key === 'ring')
-    for (const d of [0, 0.23, 0.88, 1.11]) {
+  if (key === 'ring' || key === 'shortRing')
+    for (const d of key === 'shortRing' ? [0, 0.23] : [0, 0.23, 0.88, 1.11]) {
       pulse(816, 816, 0.21, 0.065, d)
       pulse(1020, 1020, 0.21, 0.047, d)
     }
@@ -355,4 +481,71 @@ export function motor(mode: string, speed = 0) {
     0.11,
   )
   wind.gain.setTargetAtTime(mode ? 0.085 * speed : 0, t, 0.11)
+}
+
+// Solo se crean tres fuentes continuas. Se interpolan frecuencia y nivel
+// al cambiar de espacio para evitar clics o acumulación de bucles.
+let space = '',
+  nextAccent = 0
+const layers: { filter: BiquadFilterNode; level: GainNode }[] = []
+const spaces = {
+  sea: [220, 1720, 0.22, 0.078, 'gull'],
+  marsh: [285, 2740, 0.15, 0.048, 'frog'],
+  flight: [149, 1080, 0.38, 0.105, ''],
+  storm: [310, 4990, 0.36, 0.092, 'thunder'],
+  bridge: [287, 2230, 0.26, 0.066, ''],
+  street: [146, 970, 0.23, 0.075, 'pass'],
+  forest: [391, 2870, 0.147, 0.037, 'cricket'],
+  night: [193, 1360, 0.153, 0.055, 'cricket'],
+  dock: [215, 1105, 0.194, 0.057, 'metal'],
+  hangar: [126, 552, 0.16, 0.052, 'metal'],
+  kitchen: [121, 989, 0.096, 0.022, ''],
+  prison: [243, 1790, 0.128, 0.048, 'metal'],
+  dawn: [241, 1950, 0.17, 0.042, 'bird'],
+  hold: [115, 490, 0.177, 0.077, ''],
+  camp: [234, 1690, 0.16, 0.063, 'bird'],
+  phone: [211, 1600, 0.11, 0.033, ''],
+} as const
+export type Place = keyof typeof spaces | ''
+export function atmosphere(place: Place, time = 0) {
+  if (!ac || (!place && !space)) return
+  const now = ac.currentTime
+  if (!place || place !== space) {
+    space = place
+    nextAccent = time + 0.5 + Math.random() * 0.7
+    if (!layers.length)
+      for (let i = 0; i < 3; i++) {
+        const src = ac.createBufferSource(),
+          filter = ac.createBiquadFilter(),
+          level = ac.createGain()
+        level.gain.value = 0
+        filter.type = i === 0 ? 'lowpass' : 'bandpass'
+        filter.Q.value = i === 2 ? 4 : 0.85
+        src.buffer = noise
+        src.playbackRate.value = 0.79 + i * 0.17
+        src.loop = true
+        src.connect(filter).connect(level).connect(master)
+        src.start(now, 0.2 * i)
+        layers.push({ filter, level })
+      }
+    if (!place) {
+      for (const l of layers) l.level.gain.setTargetAtTime(0, now, 0.018)
+      return
+    }
+    const [low, high] = spaces[place]
+    layers.forEach(({ filter }, i) =>
+      filter.frequency.setTargetAtTime([low, high, low * 1.76][i], now, 0.18),
+    )
+  }
+  if (!place) return
+  const [, , base, hiss, accent] = spaces[place]
+  const waves = ['sea', 'marsh', 'night', 'dock', 'dawn'].includes(place)
+  const surf = waves ? 0.66 + 0.31 * Math.sin(time * 1.6) + 0.09 * Math.sin(time * 3.9) : 1
+  const levels = [base, hiss * surf, base * (waves ? surf : 0.36)]
+  layers.forEach(({ level }, i) => level.gain.setTargetAtTime(levels[i], now, 0.129))
+  if (accent && time > nextAccent && !muted) {
+    fx(accent, (Math.random() - 0.5) * 1.45)
+    nextAccent =
+      time + (place === 'forest' || place === 'night' ? 1.45 : 3.1) + Math.random() * 3.15
+  }
 }

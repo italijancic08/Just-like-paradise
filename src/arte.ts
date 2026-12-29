@@ -1,10 +1,10 @@
 import { lateral, ease } from './vehiculos'
 import data from './art/sprites.json'
 import { GROUND, END, WORLD, ROOFS, LINKS, GAPS, START } from './ruta'
-const urls = import.meta.glob('./art/*.png', { eager: true, import: 'default' }) as Record<
-  string,
-  string
->
+const urls = import.meta.glob(['./art/*.png', '!./art/calBoat.png', '!./art/donAir.png'], {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>
 const sprites: Record<string, string[]> = data
 const images: Record<string, HTMLImageElement> = {}
 export const url = (key: string) => urls['./art/' + key + '.png']

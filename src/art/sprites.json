@@ -439,5 +439,63 @@
     "hit",
     "gunidle",
     "gunwalk"
+  ],
+  "duval": [
+    "fly",
+    "drive",
+    "phone",
+    "walkphone",
+    "answer",
+    "exit",
+    "binocular",
+    "aim",
+    "fix",
+    "walk",
+    "idle",
+    "talk",
+    "drawgun"
+  ],
+  "luCall": [
+    "phone"
+  ],
+  "calKeys": [
+    "idle",
+    "walk",
+    "talk",
+    "drink",
+    "helm",
+    "point",
+    "drive"
+  ],
+  "donKeys": [
+    "idle",
+    "walk",
+    "talk"
+  ],
+  "donDust": [
+    "idle",
+    "walk",
+    "talk",
+    "wipe",
+    "hold",
+    "haul",
+    "exchange",
+    "point"
+  ],
+  "donHurt": [
+    "idle",
+    "walk",
+    "talk",
+    "point",
+    "wound",
+    "help"
+  ],
+  "receiver": [
+    "idle",
+    "walk",
+    "talk",
+    "hold",
+    "haul",
+    "exchange"
   ]
 }

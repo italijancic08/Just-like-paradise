@@ -1,6 +1,7 @@
+import { vitals, objective } from './hud'
 import { Track } from './gps'
 import { box as b, poly as p, gradient, glow, label } from '../arte'
-import { palm } from '../costa'
+import { highway, channel } from './cayos'
 import { fx } from '../audio'
 import {
   type C,
@@ -22,7 +23,15 @@ import {
   truck,
 } from './taller'
 type Mode = 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa'
-type Target = { d: number; x: number; h: number; id: number; done: boolean }
+type Target = {
+  d: number
+  x: number
+  h: number
+  id: number
+  done: boolean
+  velocity: number
+  passed?: boolean
+}
 const routes = {
   lancha: ['SEGUÍ A DONNIE', 67],
   despegue: ['SALÍ DEL PANTANO', 22],
@@ -155,11 +164,11 @@ export class Course {
     this.goal = routes[mode][1]
     this.h = mode === 'vuelo' ? 0.53 : 0
     if (this.road) {
-      for (let d = 5, i = 1; d < this.goal - 2; d += 2.95 - rnd(i) * 0.8, i++) {
-        const lane = Math.floor(rnd(i + this.goal) * 3)
-        this.add(d, (lane - 1) * 0.78, 0)
-        if (i % 4 === 3) this.add(d, (((lane + 1) % 3) - 1) * 0.78, 0)
-      }
+      this.x = 0.34
+      this.spawn(3.7, false)
+      this.spawn(5.4, true)
+      this.spawn(8.3, false)
+      this.spawn(10.4, true)
     } else {
       let lanes =
         mode === 'lancha'
@@ -181,8 +190,19 @@ export class Course {
       )
     }
   }
-  add(d: number, x: number, h: number) {
-    this.targets.push({ d, x, h, id: this.targets.length, done: false })
+  private spawn(d: number, oncoming: boolean) {
+    const n = this.targets.length,
+      seed = n + this.goal
+    const sign = oncoming ? -1 : 1
+    let x = sign * (rnd(seed) > 0.5 ? 0.33 : 0.96)
+    const busy = (x: number) =>
+      this.targets.some((e) => !e.done && e.x === x && Math.abs(e.d - d) < 2.4)
+    if (busy(x)) x = sign * (Math.abs(x) < 0.5 ? 0.96 : 0.33)
+    if (!busy(x)) this.add(d, x, 0, sign * (oncoming ? 0.56 : 0.44))
+  }
+  private spawnIn = 1.45
+  add(d: number, x: number, h: number, velocity = 0) {
+    this.targets.push({ d, x, h, id: this.targets.length, velocity, done: false })
   }
   get road() {
     return this.mode === 'casa' || this.mode === 'cal'
@@ -212,6 +232,21 @@ export class Course {
     this.speed += (speed * (this.hit > 0.48 ? 0.23 : 1) - this.speed) * dt * 3
     // El reloj de lanzamiento es independiente del acelerador. Cada bulto queda a flote hasta recogerlo.
     this.distance += dt * this.speed
+    if (this.road) {
+      this.spawnIn -= dt
+      if (this.spawnIn <= 0 && this.distance < this.goal - 5) {
+        this.spawn(this.distance + 10.8, this.targets.length % 2 === 0)
+        this.spawnIn = 1.03 + rnd(this.targets.length + this.goal) * 0.58
+      }
+      for (const e of this.targets)
+        if (!e.done) {
+          e.d += e.velocity * dt
+          if (!e.passed && e.d - this.distance < 0.38) {
+            e.passed = true
+            fx(e.velocity < 0 ? 'pass' : 'overtake', (e.x - this.x) * 0.55)
+          }
+        }
+    }
     if (this.mode === 'lancha') {
       for (const e of this.targets) {
         const release = 15 + 20 * e.id
@@ -236,9 +271,9 @@ export class Course {
       if (e.done || (this.mode === 'lancha' && this.time < 15 + 20 * e.id)) continue
       const dz = e.d - this.distance,
         hit =
-          Math.abs(this.x - e.x) < (this.road ? 0.46 : this.air ? 0.49 : 0.39) &&
+          Math.abs(this.x - e.x) < (this.road ? 0.52 : this.air ? 0.49 : 0.39) &&
           (!this.air || Math.abs(this.h - e.h) < 0.29)
-      if (dz < 0.14 && hit) {
+      if (dz < 0.14 && (!this.road || dz > -0.09) && hit) {
         e.done = true
         if (this.road) {
           if (this.hit <= 0) {
@@ -257,7 +292,7 @@ export class Course {
       } else if (dz < -0.21) {
         e.done = true
         if (!this.road) {
-          this.msg = this.air ? 'Baliza perdida' : 'Se escapó un paquete'
+          this.msg = this.air ? 'Aro perdido' : 'Se escapó un paquete'
           this.notice = 1.2
           fx('radio')
         }
@@ -268,7 +303,7 @@ export class Course {
       // Extender la aproximación si se perdió un aro.
       this.add(this.goal + 3, Math.sin(this.goal) * 0.74, 0.32)
       this.goal += 5.5
-      this.msg = 'Buscá la siguiente baliza'
+      this.msg = 'Buscá el siguiente aro'
       this.notice = 2
     }
     if (this.mode === 'vuelo' && this.score === this.needs && this.distance > this.goal - 1.6) {
@@ -284,8 +319,6 @@ export class Course {
       d = this.distance,
       h = this.horizon,
       f = this.final
-    const bridge = (pos: number) =>
-      this.mode === 'cal' ? pos >= 17 && pos < 31 : this.mode === 'casa' && pos >= 9 && pos < 42
     const last = this.mode === 'vuelo',
       storm = last
         ? limit(1.3 - f)
@@ -296,10 +329,15 @@ export class Course {
             : 0
     const a = this.bend,
       pan = -this.x * 24 + a * 31
-    const center = (q: number) =>
-      320 -
-      91 * this.x * q +
-      (1 - q) ** 2 * (a * 51 + this.track.at(d + Math.max(0, 1 - q) * 2.6).k * 88)
+    // Integrar la curvatura de la ruta por delante del eje de la cámara.
+    const preview = road ? this.track.preview(d) : undefined
+    const center = (q: number) => {
+      const ahead = Math.max(0, 1 - q)
+      const turn = preview
+        ? preview(q)
+        : ahead ** 2 * (a * 51 + this.track.at(d + ahead * 2.6).k * 88)
+      return 320 - 91 * this.x * q + turn
+    }
     const lane = (q: number, x: number) => center(q) + x * 185 * q
     const py = (q: number) => h + q * (air ? 191 : road ? 173 : 169)
     const scale = (dz: number) => 1 / (1 + Math.max(-0.29, dz) * (road ? 1.26 : air ? 0.8 : 1.02))
@@ -332,177 +370,89 @@ export class Course {
         if (!air && Math.abs(x - 457 - pan * 0.3) < 18 + q * 57)
           b(x, y, 10 + q * 12, 1 + q, '#fff5c4a8')
       }
-    } else {
-      gradient(h, 360 - h, ['#241d33', '#151d32', '#0b1421'])
-      {
-        c.save()
-        c.globalAlpha = limit(
-          Math.min(d - (this.mode === 'cal' ? 14 : 6), (this.mode === 'cal' ? 32 : 43) - d),
-        )
-        for (let i = 0; i < 400; i++) {
-          const x = rnd(i) * 640,
-            y = h + ((rnd(i + 18) + d * 0.046) % 1) ** 2 * 244
-          b(
-            x,
-            y,
-            2 + (y - h) * 0.12,
-            1 + (y - h) * 0.008,
-            Math.abs(x - (457 + pan * 0.3)) < 25 + (y - h) * 0.29
-              ? '#b9e7fa74'
-              : i % 4
-                ? '#3687aa36'
-                : '#8d86c042',
-          )
-        }
-        c.restore()
-      }
-      for (let y = h + 1; y < 361; y += 2) {
-        const q = (y - h) / 173,
-          x = center(q),
-          w = 241 * q
-        b(x - w, y, w * 2 + 1, 2.3, Math.floor(d * 10 + 13 - 7 / q) % 2 ? '#35354b' : '#343349')
-        for (const sign of [-1, 1]) {
-          b(x + sign * w - 3 * q, y, Math.max(1, 6 * q), 2.4, gold)
-          if (bridge(d + (1 / q - 1) / 1.26)) {
-            const u = x + sign * 260 * q
-            b(u - 14 * q, y, 29 * q + 1, 3, '#505570')
-            b(u - 9 * q, y - 16 * q, 19 * q + 1, 2.7, '#8692a9')
-            b(u - 9 * q, y - 19 * q, 19 * q + 1, 2.6, '#bacbd3')
-          }
-          if ((7000 + 5 * d - 3.6 / q) % 2 < 1)
-            b(x + sign * w * 0.3, y, Math.max(1, 4 * q), 2.5, '#f1e9d9')
-        }
-      }
-      p(
-        '#ffecaf1d',
-        lane(1, this.x) - 51,
-        279,
-        lane(0.23, this.x) - 77,
-        158,
-        lane(0.23, this.x) + 77,
-        158,
-        lane(1, this.x) + 51,
-        279,
-      )
-    }
+    } else
+      highway(c, this.mode, d, t, center, this.targets, lane(1, this.x), (s) => this.track.at(s).k)
     if (!road && !air) {
       const lift = Math.exp(-(((d - 5.2) / 2.15) ** 2))
       const u = lane(0.27, this.planeX) + lift * 46,
         v = 72 + Math.sin(t * 1.4) * 5 - 30 * lift
       plane(c, u, v, 0.32, -0.15 * a - 0.13 * lift, t)
     }
-    for (let i = Math.ceil(d + 12); i >= Math.floor(d); i--) {
-      const dz = i - d
-      if (dz < -0.35 && (i !== 8 || air || road)) continue
-      const q = scale(dz),
-        y = py(q)
-      for (const side of [-1, 1]) {
-        const x =
-          center(q) +
-          side * q * (road ? 281 : air ? 200 + rnd(i + side) * 310 : 300 + rnd(i - side) * 260)
-        if (road) {
-          local(c, x, y, q)
-          b(-4, -202, 8, 202, '#101528')
-          b(-3, -202, 2, 202, '#617087')
-          const u = -side * 55
-          b(Math.min(0, u), -202, 58, 4, '#101522')
-          b(u - 12, -201, 26, 5, '#fff7c4')
-          glow(u, -197, 84, i % 3 ? '#ffac4caa' : '#7feaffbb')
-          if (bridge(i)) {
-            b(-side * 20 - 4, -18, 8, 19, '#788597')
-            b(-side * 20 - 4, -20, 8, 6, ice)
-            if (i % 4 === 0) {
-              b(-4, -26, 8, 21, '#ff6349')
-              glow(0, -14, 21, '#fd6c51bb')
+    if (!road)
+      for (let i = Math.ceil(d + 12); i >= Math.floor(d); i--) {
+        const dz = i - d
+        if (last && i >= this.goal - 12) continue
+        if (dz < -0.35 && (i !== 8 || air)) continue
+        const q = scale(dz),
+          y = py(q)
+        for (const side of [-1, 1]) {
+          const x =
+            center(q) + side * q * (air ? 200 + rnd(i + side) * 310 : 300 + rnd(i - side) * 260)
+          {
+            const seed = i * 7 + side
+            if (rnd(seed) > 0.48 || f > 0.8)
+              keyIsland(
+                c,
+                x,
+                y,
+                q * (air ? 0.52 + rnd(seed + 8) * 0.75 : 0.78 + rnd(seed + 9) * 0.95),
+                seed,
+              )
+            else if (i % 4 === 0) {
+              local(c, x, y, q)
+              b(-57, -2, 114, 3, '#d9ffff98')
+              p(ink, -42, -14, 49, -14, 33, 0, -31, 0)
+              b(-39, -13, 79, 5, ice)
+              b(0, -103, 3, 90, ink)
+              p(i % 8 ? ice : '#ffa073', -3, -100, -3, -18, -37, -18)
+              p('#ffdeaa', 6, -85, 35, -18, 6, -18)
+              c.restore()
+            } else if (i % 5 === 1) {
+              local(c, x, y, q)
+              for (let j = -2; j < 3; j++) b(j * 28, -40, 7, 42, '#734434')
+              b(-64, -49, 142, 12, '#cb875f')
+              b(-42, -96, 84, 47, '#ffe19f')
+              p('#98483d', -59, -94, -25, -121, 29, -121, 57, -94)
+              b(-11, -84, 22, 35, '#336477')
+              c.restore()
             }
-          } else if (i % 6 === 1 || (this.mode === 'cal' && i < 10 && side === -1)) {
-            for (let k = 0; k < 3; k++) {
-              const x = side * (58 + k * 51)
-              b(x - 2, -174 + k * 32, 3, 175 - k * 32, '#697694')
-              p('#ffe9c5', x + side * 3, -165 + k * 32, x + side * 34, -47, x + side * 3, -47)
-              p('#3195a4', x - 28, -39, x + 28, -39, x + 15, -16, x - 14, -16)
-              b(x - 31, -41, 62, 5, ice)
-            }
-          } else if ((i + side) % 3) {
-            const name = ['BAIT & TACKLE', 'SUNSET INN', 'KEYS GAS', 'CORAL BAR', 'FRESH FISH'][
-              Math.abs(i + side) % 5
-            ]
-            b(side * 126 - 70, -132, 140, 36, ink)
-            label(name, side * 126, -107, 18, i % 2 ? pink : mint, true, 'Title')
-            glow(side * 126, -110, 74, i % 2 ? '#ff607055' : '#48ecdf44')
-            b(side > 0 ? 38 : -217, -89, 179, 88, '#211e35')
-            b(side > 0 ? 32 : -223, -96, 191, 8, i % 3 === 1 ? pink : '#41cbea')
-            for (let j = 0; j < 5; j++)
-              b(side * (52 + j * 32) - 9, -57, 20, 28, j % 3 ? '#feaa66' : '#3b5060')
-          } else palm(side * 80, 0, 150, i)
-          c.restore()
-        } else {
-          const seed = i * 7 + side
-          if (rnd(seed) > 0.48 || f > 0.8)
-            keyIsland(
-              c,
-              x,
-              y,
-              q * (air ? 0.52 + rnd(seed + 8) * 0.75 : 0.78 + rnd(seed + 9) * 0.95),
-              seed,
-            )
-          else if (i % 4 === 0) {
-            local(c, x, y, q)
-            b(-57, -2, 114, 3, '#d9ffff98')
-            p(ink, -42, -14, 49, -14, 33, 0, -31, 0)
-            b(-39, -13, 79, 5, ice)
-            b(0, -103, 3, 90, ink)
-            p(i % 8 ? ice : '#ffa073', -3, -100, -3, -18, -37, -18)
-            p('#ffdeaa', 6, -85, 35, -18, 6, -18)
-            c.restore()
-          } else if (i % 5 === 1) {
-            local(c, x, y, q)
-            for (let j = -2; j < 3; j++) b(j * 28, -40, 7, 42, '#734434')
-            b(-64, -49, 142, 12, '#cb875f')
-            b(-42, -96, 84, 47, '#ffe19f')
-            p('#98483d', -59, -94, -25, -121, 29, -121, 57, -94)
-            b(-11, -84, 22, 35, '#336477')
-            c.restore()
           }
         }
+        if (!air && i === 8 && dz > -0.8) {
+          const z = dz >= 0 ? q : 1 / (1 + dz)
+          local(c, center(q), py(z), z)
+          for (let j = -5; j <= 5; j++) {
+            b((j + 0.5) * 600 - 20, -257, 40, 258, '#44495b')
+            b((j + 0.5) * 600 - 20, -257, 11, 255, '#898a82')
+            b((j + 0.5) * 600 - 38, -265, 76, 28, '#44495b')
+          }
+          b(-2100, -307, 4200, 44, '#2d3e55')
+          b(-2100, -305, 4200, 16, '#9fa9ac')
+          b(-2100, -280, 4200, 8, '#596578')
+          for (let j = -6; j < 7; j++) {
+            const x = j * 320 + ((t * 68) % 320)
+            b(x, -333, 72, 26, ink)
+            b(x + 11, -349, 40, 17, '#508694')
+            b(x, -333, 72, 15, j % 2 ? ice : '#ae5454')
+            const u = j * 320 + 213 - ((t * 74) % 320)
+            b(u, -330, 56, 18, ink)
+            b(u + 7, -343, 31, 15, '#3b6d89')
+            b(u, -330, 56, 12, j % 2 ? gold : '#528e86')
+          }
+          b(-2100, -319, 4200, 7, '#9cacae')
+          c.restore()
+        }
       }
-      if (road && i === (this.mode === 'casa' ? 45 : 27) && dz > 0) {
-        local(c, center(q), y, q)
-        for (const side of [-1, 1]) b(side * 262 - 5, -197, 10, 197, '#8d91a1')
-        b(-270, -193, 540, 13, '#49506a')
-        b(-148, -225, 296, 68, ice)
-        b(-145, -222, 290, 62, '#145856')
-        label(
-          this.mode === 'casa' ? 'KEY LENTO   ↑' : 'LOS CAYOS   ↑',
-          0,
-          -183,
-          25,
-          ice,
-          true,
-          'Title',
-        )
+    if (!road) {
+      if (last) {
+        c.save()
+        c.globalAlpha = limit((f - 0.6) * 2.5)
+        gradient(0, h, ['#101333', '#442e54', '#d77975'])
+        for (let i = 0; i < 56; i++) b(rnd(i) * 640, rnd(i + 85) * 62, 1, 1, ice)
+        b(0, h, 640, 360 - h, '#15183699')
         c.restore()
       }
-      if (!road && !air && i === 8 && dz > -0.8) {
-        const z = dz >= 0 ? q : 1 / (1 + dz)
-        local(c, center(q), py(z), z)
-        for (let j = -5; j <= 5; j++) {
-          b((j + 0.5) * 600 - 20, -257, 40, 258, '#44495b')
-          b((j + 0.5) * 600 - 20, -257, 11, 255, '#898a82')
-          b((j + 0.5) * 600 - 38, -265, 76, 28, '#44495b')
-        }
-        b(-2100, -307, 4200, 44, '#2d3e55')
-        b(-2100, -305, 4200, 16, '#9fa9ac')
-        b(-2100, -280, 4200, 8, '#596578')
-        for (let j = -6; j < 7; j++) {
-          const x = j * 320 + ((t * 68) % 320)
-          b(x, -333, 72, 26, ink)
-          b(x + 11, -349, 40, 17, '#508694')
-          b(x, -333, 72, 15, j % 2 ? ice : '#ae5454')
-        }
-        b(-2100, -319, 4200, 7, '#9cacae')
-        c.restore()
-      }
+      channel(c, this.mode, d, this.goal, t, center)
     }
     if (air) {
       for (let i = 0; i < 19; i++) {
@@ -512,55 +462,70 @@ export class Course {
       }
     }
     const player = lane(1, this.x)
-    for (let k = this.targets.length - 1; k >= 0; k--) {
-      const e = this.targets[k],
-        dz = e.d - d
-      if (e.done || (!road && !air ? t < 15 + 20 * e.id : dz > (road ? 9 : 4.95))) continue
-      const q = scale(dz),
-        x = lane(q, e.x),
-        y = py(q)
-      if (road) {
-        truck(
-          c,
-          x,
-          y,
-          q * 0.94,
-          ['#923849', '#b07937', '#287d85', '#65588a', '#667487'][k % 5],
-          k % 3 === 0,
-          true,
-        )
-      } else if (air) {
-        const vy = 132 + (88 - e.h * 127) * q
-        c.save()
-        c.strokeStyle = k === this.next?.id ? gold : '#419ea7'
-        c.lineWidth = Math.max(2, 6 * q)
-        c.beginPath()
-        c.ellipse(x, vy, 96 * q, 48 * q, 0, 0, Math.PI * 2)
-        c.stroke()
-        for (const s of [-1, 1]) {
-          b(x + s * 96 * q - 3, vy - 7, 6, 14, ice)
-          b(x - 6, vy + s * 48 * q - 2, 12, 4, ice)
+    if (!road)
+      for (let k = this.targets.length - 1; k >= 0; k--) {
+        const e = this.targets[k],
+          dz = e.d - d
+        if (e.done || (!air ? t < 15 + 20 * e.id : dz > 4.95)) continue
+        const q = scale(dz),
+          x = lane(q, e.x),
+          y = py(q)
+        if (air) {
+          const vy = 132 + (88 - e.h * 127) * q
+          c.save()
+          c.strokeStyle = k === this.next?.id ? gold : '#419ea7'
+          c.lineWidth = Math.max(2, 6 * q)
+          c.beginPath()
+          c.ellipse(x, vy, 96 * q, 48 * q, 0, 0, Math.PI * 2)
+          c.stroke()
+          for (const s of [-1, 1]) {
+            b(x + s * 96 * q - 3, vy - 7, 6, 14, ice)
+            b(x - 6, vy + s * 48 * q - 2, 12, 4, ice)
+          }
+          c.restore()
+        } else {
+          const fall = limit((t - 15 - 20 * e.id) / 1.45),
+            sx = lane(0.27, this.planeX),
+            sy = 90 + Math.sin(t * 1.4) * 7
+          const xx = sx + (x - sx) * fall,
+            yy = sy + (y - sy) * fall ** 2 + Math.sin(t * 5 + k) * q * 4
+          local(c, xx, yy, Math.max(0.28, q))
+          glow(0, -14, 51, '#ffd47cb4')
+          if (fall === 1) b(-35, -4, 70, 4, ice)
+          b(-23, -32, 46, 31, ink)
+          b(-21, -30, 42, 27, '#f98140')
+          b(-21, -30, 42, 7, gold)
+          for (const u of [-15, 9]) b(u, -30, 6, 26, '#594146')
+          b(-5, -19, 10, 9, ice)
+          c.restore()
+          if (fall === 1) arrow(x, y - 34 * q - 14 + Math.sin(t * 6) * 3)
         }
-        c.restore()
-      } else {
-        const fall = limit((t - 15 - 20 * e.id) / 1.45),
-          sx = lane(0.27, this.planeX),
-          sy = 90 + Math.sin(t * 1.4) * 7
-        const xx = sx + (x - sx) * fall,
-          yy = sy + (y - sy) * fall ** 2 + Math.sin(t * 5 + k) * q * 4
-        local(c, xx, yy, Math.max(0.28, q))
-        glow(0, -14, 51, '#ffd47cb4')
-        if (fall === 1) b(-35, -4, 70, 4, ice)
-        b(-23, -32, 46, 31, ink)
-        b(-21, -30, 42, 27, '#f98140')
-        b(-21, -30, 42, 7, gold)
-        for (const u of [-15, 9]) b(u, -30, 6, 26, '#594146')
-        b(-5, -19, 10, 9, ice)
-        c.restore()
-        if (fall === 1) arrow(x, y - 34 * q - 14 + Math.sin(t * 6) * 3)
       }
-    }
-    if (road)
+    if (road) {
+      // Un cartel en cada cambio de isla.
+      for (const [at, title] of (this.mode === 'cal'
+        ? [
+            [12, 'MANGLAR SUR'],
+            [28, 'LOS CAYOS'],
+            [51, 'CASA DE CAL'],
+          ]
+        : [
+            [12, 'VIADUCTO'],
+            [28, 'ISLA MANGLE'],
+            [43, 'KEY LENTO'],
+          ]) as [number, string][]) {
+        const dz = at - d
+        if (dz < -0.17 || dz > 19) continue
+        const q = scale(dz)
+        local(c, center(q), py(q), q)
+        c.globalAlpha = limit((19 - dz) / 10)
+        for (const side of [-1, 1]) b(side * 265 - 4, -226, 9, 228, '#9297ad')
+        b(-270, -223, 540, 12, '#768898')
+        b(-151, -258, 302, 68, ice)
+        b(-147, -254, 294, 60, '#14645f')
+        label(title + '  ↑', 0, -214, 26, ice, true, 'Title')
+        c.restore()
+      }
       truck(
         c,
         player,
@@ -570,38 +535,41 @@ export class Course {
         true,
         this.hit > 0 || this.speed < 0.83,
       )
-    else if (air) {
+      if (this.mode === 'casa') {
+        b(0, 0, 640, 360, '#4974ab15')
+        for (let i = 0; i < 148; i++) {
+          const v = (rnd(i) * 383 + t * (187 + rnd(i + 34) * 138)) % 383
+          const x = rnd(i + 8) * 688 - v * 0.1
+          line(c, x, v, x - 1, v + 4 + rnd(i) * 5, 1, i % 4 ? '#d8ebff4f' : '#cee3ff80')
+        }
+      }
+    } else if (air) {
       plane(c, player, 220 - this.h * 127, 0.69, 0.24 * this.vx, t)
-      if (last) rain(c, t, storm * 0.87)
+      if (last && storm > 0.36) rain(c, t, limit((storm - 0.36) * 1.4) * 0.87)
     } else boat(c, player, 298, t, 0.043 * this.vx)
     c.restore()
     if (this.hit > 0.89) b(0, 0, 640, 360, '#ff514841')
-    b(12, 12, 224, 42, '#101225e6')
-    b(12, 12, 3, 42, pink)
-    label(routes[this.mode][0], 23, 29, 11, ice)
-    label(
-      road
-        ? 'Chasis  ' + (4 - this.damage) + '/4'
-        : (air ? 'Balizas  ' : 'Carga  ') + this.score + '/' + this.needs,
-      23,
-      45,
-      10,
-      gold,
-    )
-    b(118, 39, 106, 4, '#5a4d62')
-    b(118, 39, 106 * f, 4, mint)
+    vitals()
+    objective(c, routes[this.mode][0])
     if (!road) {
       const next = this.next
-      if (next && (air || t >= 15 + 20 * next.id)) {
+      if (air || (next && t >= 15 + 20 * next.id)) {
+        local(c, 11, 181, 0.87)
+        c.translate(-245, -12)
         b(245, 12, 150, 24, '#101225df')
         b(255, 23, 130, 2, '#5a5365')
-        b(318 + next.x * 55, 17, 5, 14, gold)
+        b(318 + (next?.x ?? 0) * 55, 17, 5, 14, gold)
         b(316 + this.x * 55, 21, 9, 6, mint)
+        c.restore()
         if (air) {
+          local(c, 147, 211, 0.76)
+          c.translate(-602, -105)
           b(602, 105, 23, 146, '#101225de')
           b(612, 114, 2, 128, '#75748e')
-          b(606, 239 - 127 * next.h, 15, 5, gold)
+          for (let j = 0; j <= 8; j++) b(604, 114 + j * 16, j % 2 ? 3 : 6, 1, ice)
+          b(606, 239 - 127 * (next?.h ?? (last ? 0 : 0.65)), 15, 5, gold)
           b(608, 238 - 127 * this.h, 11, 7, mint)
+          c.restore()
         }
       }
     }

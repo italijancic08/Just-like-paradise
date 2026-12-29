@@ -393,10 +393,34 @@ nav button.active:before {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cinema.hide-cinema-tools { cursor: none; }
+  .cinema.hide-cinema-tools {
+    cursor: none;
+  }
   .cinema.hide-cinema-tools #tools,
   .cinema.hide-cinema-tools #skip {
     opacity: 0;
     pointer-events: none;
   }
+}
+#objective {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 2%;
+  width: max-content;
+  text-align: center;
+  color: #d9a0ff;
+  border: 0;
+  padding: 0.5cqw 1.2cqw;
+}
+#objective b {
+  display: inline;
+  color: #b186dd;
+  margin-right: 1cqw;
+}
+#message {
+  bottom: 10%;
+}
+#meter {
+  bottom: 20%;
 }

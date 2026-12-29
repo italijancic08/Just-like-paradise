@@ -64,7 +64,7 @@ export const script: Record<string, Shot[]> = {
     [3.6, 'lluvia', 'Donnie', 'Llevanos a la marina de Brian. Yo lo arreglo.'],
   ],
   marina: [
-    [3.2, 'amariza', 'Jason', 'Suave como la seda.', 'land'],
+    [3.2, 'amariza', 'Jason', 'Suave como la seda.'],
     [3.4, 'pantalan'],
     [3.8, 'nervios', 'Donnie', 'Escuchame. Hablamos de la tormenta y listo.'],
     [3.6, 'bajan', 'Donnie', 'Seguí mi juego. Vos no digas nada.', 'door'],
@@ -100,9 +100,9 @@ export const script: Record<string, Shot[]> = {
     [2.7, 'solo', 'Jason', 'Gracias a vos.'],
   ],
   llamada: [
-    [3.6, 'casa', '', '', 'shut'],
-    [3.4, 'escalones', 'Teléfono', 'Número desconocido · Llamada entrante', 'ring'],
-    [3.2, 'puerta', 'Jason', '¿Hola? ¿Estás ahí?', 'unlatch'],
+    [4.3, 'casa'],
+    [3.4, 'escalones', '', '', 'ring'],
+    [3.2, 'puerta', 'Jason', '¿Hola? ¿Estás ahí?'],
     [
       4.5,
       'central',
@@ -127,10 +127,11 @@ export const script: Record<string, Shot[]> = {
     [3.6, 'hamlet', 'Lucía', 'Entonces vas a venir a buscarme, ¿no?'],
     [3.6, 'noche', 'Jason', 'Ahí voy a estar.'],
     [3.4, 'lu', 'Lucía', 'Nos vemos afuera.'],
-    [3.4, 'cuelga', 'Jason', 'Nos vemos afuera.', 'radio'],
+    [3.4, 'cuelga', 'Jason', 'Nos vemos afuera.'],
   ],
   manana: [
-    [3.3, 'alba'],
+    [2.6, 'alba'],
+    [5.6, 'llegadaBrian'],
     [3.4, 'grito', 'Brian', '¡Jason! ¿Qué hacés ahí arriba?'],
     [3.6, 'arriba', 'Jason', '¡Estaba arreglando el techo!'],
     [4.4, 'encargo', 'Brian', '¿Otra vez? Bajá un segundo. Necesito que me hagas un favor.'],
@@ -142,10 +143,9 @@ export const script: Record<string, Shot[]> = {
     [2.6, 'entra', 'Jason', 'Dale.', 'door'],
     [2.8, 'leche', '', '', 'unlatch'],
     [2.6, 'ropa', '', '', 'cloth'],
-    [2.5, 'zapas'],
-    [3.2, 'escondite', '', '', 'slide'],
+
     [2.7, 'bahia'],
-    [3.7, 'chuck', 'Jason', '¿Armería de Chuck? Habla Jason Duval.', 'ring'],
+    [3.7, 'chuck', 'Jason', '¿Armería de Chuck? Habla Jason Duval.', 'dial'],
     [4.1, 'cuelgam', 'Chuck', 'Sí, Brian me avisó. Pasate cuando quieras, te ayudo.'],
     [3.3, 'sale', 'Jason', 'Perfecto. Voy para allá.', 'door'],
     [

@@ -1,5 +1,6 @@
+import { soundscape } from './sonido'
 import { box, label } from '../arte'
-import { muted, fx, motor } from '../audio'
+import { muted, fx, motor, atmosphere, cutEffects } from '../audio'
 import { type C, gold, ice, pink, tag, limit } from './taller'
 import { script } from './guion'
 import { scene } from './cine'
@@ -96,6 +97,8 @@ function play() {
 export function pause() {
   active = false
   cursor()
+  atmosphere('')
+  cutEffects()
   motor('')
   music.forEach((a) => a.pause())
 }
@@ -156,6 +159,8 @@ function enter(n: number) {
       play()
     }
   }
+  atmosphere('')
+  cutEffects()
   motor('')
   if (key === 'fin') stop()
   const sound = script[key]?.[0][4]
@@ -169,6 +174,7 @@ export function skip() {
 }
 function nextShot() {
   const list = script[parts[index]]
+  cutEffects()
   frame++
   time = 0
   if (frame >= list.length) enter(index + 1)
@@ -193,12 +199,28 @@ export function step(
   }
   elapsed += dt
   time += dt
+  soundscape(
+    parts[index],
+    script[parts[index]]?.[frame]?.[1] ?? '',
+    time,
+    elapsed,
+    dt,
+    course,
+    camp,
+  )
   if (cinematic()) {
     const q = script[parts[index]][frame]
     const id = q[1]
+    if (
+      id === 'llegadaBrian' &&
+      time > 3.45 &&
+      Math.floor(time / 0.42) > Math.floor((time - dt) / 0.42)
+    )
+      fx('gravel')
+    if (id === 'fierro' && time - dt < 0.87 && time >= 0.87) fx('metal')
     if (id === 'golpe' && time - dt < 1.04 && time >= 1.04) fx('damage')
     if (
-      ['pasarela', 'porton', 'aparte', 'camioneta', 'huida', 'bajan', 'escalera'].includes(id) &&
+      ['porton', 'aparte', 'camioneta', 'huida', 'escalera'].includes(id) &&
       Math.floor(time / 0.46) > Math.floor((time - dt) / 0.46)
     )
       fx('step')
@@ -216,6 +238,8 @@ export function step(
   else if (result === 'fail') {
     failed = true
     cursor()
+    atmosphere('')
+    cutEffects()
     motor('')
   }
 }

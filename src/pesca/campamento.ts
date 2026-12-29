@@ -1,3 +1,5 @@
+import { vitals, objective } from './hud'
+import { radar, mapBase, mapFrame, playerMarker } from './gps'
 import { actor } from '../arte'
 import { plane } from './taller'
 import { palm } from '../costa'
@@ -21,6 +23,7 @@ import {
 } from './taller'
 type XY = { x: number; y: number }
 type Enemy = XY & {
+  wounds: { x: number; y: number }[]
   hp: number
   angle: number
   delay: number
@@ -33,7 +36,7 @@ type Enemy = XY & {
   waypoint?: XY
   plan?: number
 }
-type Ball = XY & { vx: number; vy: number; life: number; bad: boolean }
+type Ball = XY & { vx: number; vy: number; life: number; bad: boolean; aimY?: number }
 type Obstacle = [number, number, number, number, string]
 export const blocks: Obstacle[] = [
   [629, 157, 7, 155, 'fence'],
@@ -69,11 +72,42 @@ function blocked(x: number, y: number, r = 0) {
     return true
   return blocks.some(([u, v, w, h]) => x >= u - r && x <= u + w + r && y >= v - r && y <= v + h + r)
 }
-function sight(a: XY, b: XY) {
-  const n = Math.ceil(dist(a, b) / 2)
-  for (let i = 1; i < n; i++)
-    if (blocked(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)) return false
-  return true
+// Intervalo de intersección de todo el segmento, incluso en esquinas o vallas finas.
+function firstCover(a: XY, b: XY, projected: boolean) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y
+  let first = Infinity
+  for (const block of blocks) {
+    const [x, y, w, h] = block
+    const xmax = x + w + 2,
+      xmin = x - 2
+    // Cubrir tanto la huella como la cara visible en la proyección a la altura del pecho.
+    const ymax = y + h + (projected ? 33 / depth : 0),
+      ymin = y - 2
+    let enter = 0,
+      exit = 1
+    if (!dx) {
+      if (a.x < xmin || a.x > xmax) continue
+    } else {
+      const left = (xmin - a.x) / dx,
+        right = (xmax - a.x) / dx
+      enter = Math.max(enter, Math.min(left, right))
+      exit = Math.min(exit, Math.max(left, right))
+    }
+    if (!dy) {
+      if (a.y < ymin || a.y > ymax) continue
+    } else {
+      const top = (ymin - a.y) / dy,
+        bottom = (ymax - a.y) / dy
+      enter = Math.max(enter, Math.min(top, bottom))
+      exit = Math.min(exit, Math.max(top, bottom))
+    }
+    if (enter <= exit) first = Math.min(first, enter)
+  }
+  return first
+}
+function sight(a: XY, b: XY, enemy = false) {
+  return firstCover(a, b, enemy) === Infinity
 }
 function obstacle(c: C, [x, y, w, h, k]: Obstacle) {
   b(x + 6, y + 7, w + 3, h + 3, '#1c152968')
@@ -224,6 +258,31 @@ function blood(a: Stain, t: number, floor: boolean) {
     if (!floor && i % 7 === 1) b(x + 2, v, 3, 2, '#ffaba0')
   }
 }
+// Las marcas están en coordenadas del torso. El pivote acompaña los ocho
+// cuadros de caída y queda inmóvil al volver del rescate.
+function wounds(c: C, e: Enemy, t: number) {
+  if (!e.wounds.length) return
+  const f = e.fell === undefined ? -1 : Math.min(7, Math.floor((t - e.fell) * 15))
+  const sign = f < 0 ? (Math.cos(e.angle) > 0 ? 1 : -1) : e.facing!
+  const x = f < 0 ? 0 : [0, 1, 3, 5, 7, 8, 8, 8][f]
+  const y =
+    f < 0
+      ? -32 - (e.moving ? Math.abs(Math.cos((Math.floor(t * 10) * Math.PI) / 4)) * 1.4 : 0)
+      : [-32, -32, -31, -27, -21, -14, -8, -8][f]
+  local(c, e.x, ground(e.y) + y)
+  c.scale(sign, 1)
+  c.translate(x, 0)
+  if (f >= 0) c.rotate([0, 0.12, 0.34, 0.68, 1.05, 1.38, Math.PI / 2, Math.PI / 2][f])
+  for (const { x, y } of e.wounds) {
+    b(x - 2, y - 2, 5, 5, '#720d2b')
+    b(x - 3, y - 1, 6, 3, '#a80d2e')
+    b(x - 1, y + 1, 2, 4, '#ac1031')
+    b(x - 1, y - 1, 3, 3, '#360f22')
+    b(x - 2, y - 2, 3, 1, '#ff6357')
+    b(x + 2, y + 2, 1, 2, '#e42438')
+  }
+  c.restore()
+}
 function fallen(key: string, x: number, y: number, age: number, dir: number) {
   const frame = Math.min(7, Math.floor(age * 15))
   // Compensar el pivote del atlas para que el último cuadro quede apoyado.
@@ -266,22 +325,36 @@ function body(
   )
   c.globalAlpha = 1
   const theta = Math.atan2(depth * Math.sin(angle), Math.cos(angle))
-  local(c, a.x, y - 31, 1, theta)
+  local(c, a.x, y - 29, 1, theta)
   if (dir < 0) c.scale(1, -1)
-  c.translate(flash ? -3 : 0, 2)
-  b(-4, -2, 23, 8, ink)
-  b(-3, 0, 18, 5, '#9b5137')
-  b(-4, -4, 24, 8, ink)
-  b(-3, -3, 22, 6, '#c17651')
-  b(1, -3, 18, 2, '#f0ac74')
-  b(14, -6, 15, 6, ink)
-  b(15, -5, 13, 2, '#728298')
+  const grip = flash ? 13 : 17
+  c.lineCap = 'round'
+  for (const side of [-1, 1]) {
+    const elbow = side === 1 ? 8 : 11,
+      ey = side === 1 ? 6 : 2
+    for (const [w, col] of [
+      [8, ink],
+      [5, side === 1 ? '#cf825a' : '#a25c43'],
+    ] as const) {
+      line(c, 1, side * 2, elbow, ey, w, col)
+      line(c, elbow, ey, grip + side, 0, w, col)
+    }
+  }
+  c.translate(grip - 17, flash ? -2 : 0)
+  b(15, -6, 14, 6, ink)
+  b(16, -5, 12, 2, '#8394aa')
+  b(16, -1, 5, 6, ink)
+  b(14, -1, 6, 4, '#efa477')
+  b(23, -7, 3, 1, ink)
   if (flash) {
     glow(29, -4, 21, '#ff963a')
     p(gold, 28, -4, 36, -11, 34, -5, 46, -4, 35, 0, 38, 5)
   }
   c.restore()
 }
+// Mantener el borde de la costa dentro del encuadre para que el radar
+// quede sobre el agua al entrar por el oeste.
+const shore = 134
 function map(c: C) {
   gradient(0, 153, ['#476e83', '#8aaca1', '#fbc484'], W)
   b(0, 116, W, 64, '#437e79')
@@ -314,12 +387,35 @@ function map(c: C) {
     disc(c, x, 452, 15, '#315345')
     disc(c, x, 446, 9, '#527447')
   }
+  local(c, -shore, 0)
+  gradient(0, 153, ['#476e83', '#8aaca1', '#fbc484'], shore)
+  b(0, 116, shore, 560, '#437e79')
+  for (let j = 0; j < 230; j++) {
+    const x = rnd(j + 9) * shore,
+      y = 119 + rnd(j) * 370
+    b(x, y, 6 + rnd(j + 17) * 14, 2, j % 2 ? '#7bb3a6' : '#30726f')
+  }
+  for (let j = 0; j < 24; j++) {
+    const y = 164 + j * 15
+    b(shore - 5, y, 40, 16, '#946949')
+    b(shore - 12, y, 14, 14, '#855637')
+    b(shore - 12, y, 4, 13, '#d99752')
+    if (j % 4 === 0) disc(c, shore - 4, y, 9, '#334739')
+    if (j % 7 === 0) palm(shore + 4, y + 22, 83 + j * 1.3, j + 31)
+  }
+  for (let i = 0; i < 12; i++) {
+    b(11 * i, 344, 10, 54, '#aa704e')
+    b(11 * i, 344, 4, 54, '#dc965f')
+    if (i % 3 === 0) b(11 * i, 333, 9, 17, '#623643')
+  }
+  c.restore()
 }
 export class Camp {
   hero = { x: 92, y: 553 }
   friend = { ...don }
   trail: XY[] = []
   enemies: Enemy[] = []
+  stamina = 1
   hp = 100
   ammo = 12
   timer = 0
@@ -373,6 +469,7 @@ export class Camp {
       this.enemies.push({
         x,
         y,
+        wounds: [],
         hp: 2,
         delay: 0.64 + rnd(i) * 0.78,
         angle: 2,
@@ -383,7 +480,7 @@ export class Camp {
   }
   get cam() {
     return {
-      x: limit(Math.round(this.hero.x - 320), 0, W - 640),
+      x: limit(Math.round(this.hero.x - 320), -shore, W - 640),
       y: limit(Math.round(chest(this.hero.y) - 189), 0, 119),
     }
   }
@@ -400,7 +497,7 @@ export class Camp {
     if (!blocked(a.x + dx, a.y, 13)) a.x += dx
     if (!blocked(a.x, a.y + dy, 13)) a.y += dy
   }
-  fire(a: XY, angle: number, bad = false) {
+  fire(a: XY, angle: number, bad = false, aimY?: number) {
     const speed = bad ? 192 : 583
     this.shots.push({
       x: a.x,
@@ -409,8 +506,9 @@ export class Camp {
       vy: Math.sin(angle) * speed,
       life: 1.63,
       bad,
+      aimY,
     })
-    fx(bad ? 'enemy' : 'shot')
+    fx(bad ? 'enemy' : 'shot', bad ? (a.x - this.hero.x) / 285 : 0)
   }
   step(dt: number, down: (...k: string[]) => boolean, tap: (...k: string[]) => boolean, mouse: XY) {
     this.time += dt
@@ -432,6 +530,7 @@ export class Camp {
     const last = { ...h }
     this.move(h, dx * v, dy * v)
     this.walk = dist(h, last) > 0.01
+    this.stamina = limit(this.stamina + dt * (this.walk && down('shift') ? -0.12 : 0.18))
     if (this.rescued) {
       const previous = { ...this.friend }
       if (this.walk && (!this.trail.length || dist(last, this.trail[this.trail.length - 1]) >= 3))
@@ -469,19 +568,20 @@ export class Camp {
       if (this.reload <= 0) this.ammo = 12
     } else if ((tap('r') && this.ammo < 12) || this.ammo === 0) {
       this.reload = 0.93
-      fx('cuffs')
+      fx('reload')
     } else if ((down('fire') || this.queued > 0) && this.timer <= 0) {
       this.queued = 0
       this.ammo--
       this.timer = 0.155
       this.flash = 0.076
-      this.fire(h, this.angle)
+      this.fire(h, this.angle, false, target ? limit(my - chest(target.y), -6, 6) : undefined)
     }
     for (const e of this.left) {
       const r = dist(e, h),
-        sees = r < 266 && sight(e, h)
+        sees = r < 266 && sight(e, h, true)
       e.flash -= dt
-      if (sees) e.active = true
+      // Detectar por la base del obstáculo. Si la boca del arma queda tapada, reposicionarse.
+      if (r < 266 && sight(e, h)) e.active = true
       if (!e.active) continue
       e.angle = Math.atan2(h.y - e.y, h.x - e.x)
       e.moving = false
@@ -489,7 +589,7 @@ export class Camp {
         e.delay = Math.max(0.35, e.delay)
         continue
       }
-      if (!sees || r > 148) {
+      if ((!sees && r > 40) || r > 148) {
         if (pass(e, h)) e.waypoint = undefined
         else if (this.time >= (e.plan ?? 0) || (e.waypoint && dist(e, e.waypoint) < 3)) {
           e.waypoint = detour(e, h)
@@ -514,7 +614,7 @@ export class Camp {
           }
         }
       }
-      if (sees && this.time > 0.9) {
+      if (sees && this.time > 0.9 && sight(e, h, true)) {
         e.delay -= dt
         if (e.delay <= 0) {
           e.lastShot = this.time
@@ -526,16 +626,24 @@ export class Camp {
     this.sparks = this.sparks.filter((a) => a.until > this.time)
     for (const s of this.shots) {
       s.life -= dt
-      for (let i = 0; i < 5 && s.life > 0; i++) {
-        s.x += (s.vx * dt) / 5
-        s.y += (s.vy * dt) / 5
-        if (blocked(s.x, s.y)) {
+      const dx = s.vx * dt,
+        dy = s.vy * dt
+      const collisions = firstCover(s, { x: s.x + dx, y: s.y + dy }, s.bad)
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4))
+      const startX = s.x,
+        startY = s.y
+      for (let i = 1; i <= steps && s.life > 0; i++) {
+        const u = Math.min(i / steps, collisions)
+        s.x = startX + dx * u
+        s.y = startY + dy * u
+        if (u === collisions || blocked(s.x, s.y)) {
           s.life = 0
+          if (!s.bad) fx('metal', (s.x - h.x) / 340)
           this.sparks.push({ ...s, until: this.time + 0.12 })
           break
         }
         if (s.bad) {
-          if (dist(h, s) < 12) {
+          if (dist(h, s) < 12 && sight(s, h, true)) {
             s.life = 0
             if (this.safe <= 0) {
               this.safe = 0.55
@@ -549,6 +657,11 @@ export class Camp {
           const hit = this.enemies.find((e) => e.hp > 0 && dist(e, s) < 17)
           if (hit) {
             hit.hp--
+            const side = s.vx * Math.cos(hit.angle) > 0 ? -1 : 1
+            const first = hit.wounds[0]
+            let height = Math.round(s.aimY ?? (hit.hp ? -4 : 5))
+            if (first && Math.abs(first.y - height) < 5) height = first.y < 0 ? 5 : -5
+            hit.wounds.push({ x: first ? -first.x : side * 2, y: height })
             this.confirm = 0.115
             this.bleed(hit, s, hit.hp === 0)
             if (!hit.hp) {
@@ -558,7 +671,7 @@ export class Camp {
             hit.flash = 0.15
             hit.active = true
             s.life = 0
-            fx('hit')
+            fx('hit', (hit.x - h.x) / 345)
           }
         }
       }
@@ -571,10 +684,11 @@ export class Camp {
   draw(c: C, mouse: XY) {
     if (!this.bg) {
       this.bg = document.createElement('canvas')
-      this.bg.width = W
+      this.bg.width = W + shore
       this.bg.height = H
       const ctx = this.bg.getContext('2d')!
       bind(ctx)
+      ctx.translate(shore, 0)
       map(ctx)
       bind(c)
     }
@@ -582,7 +696,7 @@ export class Camp {
       t = this.time,
       h = this.hero
     local(c, -x, -y)
-    c.drawImage(this.bg, 0, 0)
+    c.drawImage(this.bg, -shore, 0)
     const layers: { y: number; paint: () => void }[] = []
     const add = (y: number, paint: () => void) => layers.push({ y, paint })
     for (const a of this.blood) blood(a, t, true)
@@ -603,6 +717,7 @@ export class Camp {
         if (e.hp <= 0) {
           const age = t - e.fell!
           fallen(i % 2 ? 'skipper' : 'hunter', e.x, ground(e.y), age, e.facing!)
+          wounds(c, e, t)
           if (age > 0.3) {
             const xx = e.x - 25 * e.facing!
             b(xx, ground(e.y) - 3, 11, 4, ink)
@@ -610,11 +725,8 @@ export class Camp {
           }
           return
         }
-        if (e.active && e.delay < 0.43 && dist(e, h) < 266 && sight(e, h))
-          line(c, e.x, y, h.x, chest(h.y), 1, '#f94559ad')
         body(c, e, e.angle, i + 2, t, !!e.moving, t - (e.lastShot ?? -1) < 0.09, e.flash > 0)
-        b(e.x - 9, y - 32, 18, 4, ink)
-        b(e.x - 8, y - 31, 8 * e.hp, 2, pink)
+        wounds(c, e, t)
       }),
     )
     add(this.friend.y, () =>
@@ -661,56 +773,46 @@ export class Camp {
     }
     c.restore()
     if (this.safe > 0.34) b(0, 0, 640, 360, '#fd283333')
-    b(12, 12, 232, 47, '#101125ef')
-    b(12, 12, 3, 47, pink)
-    label(
+    vitals(this.hp, this.stamina)
+    objective(
+      c,
       this.rescued
         ? 'LLEVÁ A DONNIE AL AVIÓN'
         : this.left.length
           ? 'KINGFISHERS  /  ' + this.left.length
           : 'BUSCÁ A DONNIE',
-      22,
-      30,
-      12,
-      ice,
     )
-    b(22, 40, 95, 6, '#4f3950')
-    b(22, 40, 95 * limit(this.hp / 100), 6, this.hp < 35 ? pink : mint)
-    label(this.reload > 0 ? 'Recargando…' : 'Pistola   ' + this.ammo + ' / 12', 133, 48, 10, gold)
-    // El radar se aparta cuando el jugador se acerca al muelle.
-    const mapY = h.y < 350 ? 248 : 56
+    b(415, 12, 122, 21, '#101125ef')
+    label(
+      this.reload > 0 ? 'Recargando…' : 'Pistola   ' + this.ammo + ' / 12',
+      476,
+      27,
+      11,
+      gold,
+      true,
+    )
+    // El mapa nunca se desplaza. Se vuelve translúcido para no ocultar al jugador ni la mira.
+    const overlaps = (x: number, y: number) => x < radar.x + radar.w + 12 && y > 196 && y < 333
     c.save()
-    c.translate(505, mapY)
-    if (mouse.x > 494 && mouse.y > mapY - 8 && mouse.y < mapY + 91) c.globalAlpha = 0.23
-    c.beginPath()
-    c.roundRect(0, 0, 124, 84, 8)
-    c.fillStyle = '#2f6f9a'
-    c.fill()
-    c.lineWidth = 2
-    c.strokeStyle = ice
-    c.stroke()
-    c.clip()
-    b(3, 16, 118, 65, '#405646')
-    b(6, 20, 112, 57, '#484a55')
-    b(99, 7, 12, 16, '#9c9daf')
-    b(7, 48, 110, 5, '#9394a0')
-    b(31, 20, 6, 58, '#9394a0')
-    local(c, 5, 7, 0.1)
-    for (const [u, v, w, j] of blocks) b(u, v, w, j, '#1e2735')
-    for (const e of this.left) {
-      disc(c, e.x, e.y, 30, ink)
-      disc(c, e.x, e.y, 22, pink)
+    if (overlaps(mouse.x, mouse.y) || overlaps(h.x - x, chest(h.y) - y)) c.globalAlpha = 0.31
+    mapBase(c)
+    const mx = (x: number) => radar.x + 6 + x * 0.101
+    const my = (y: number) => radar.y + 11 + y * 0.111
+    b(12, my(142) - 4, 125, 77, '#42705a')
+    b(mx(37), my(142), 106, 55, '#464955')
+    b(mx(927), my(79), 11, 10, '#9294a4')
+    b(mx(37), my(416), 106, 3, '#868b99')
+    b(mx(310), my(278), 3, 40, '#868b99')
+    for (const [u, v, w, j] of blocks) b(mx(u), my(v), Math.max(1, w * 0.101), j * 0.111, '#20273a')
+    const marker = (point: XY, color: string, size: number) => {
+      disc(c, mx(point.x), my(point.y), size + 1.3, ink)
+      disc(c, mx(point.x), my(point.y), size, color)
     }
-
-    disc(c, this.goal.x, this.goal.y, 35, gold)
-    if (this.rescued) disc(c, this.friend.x, this.friend.y, 25, mint)
-    local(c, h.x, h.y, 1, this.angle)
-    p(ink, 63, 0, -42, 52, -21, 0, -42, -52)
-    p(ice, 51, 0, -33, 38, -10, 0, -33, -38)
-    c.restore()
-    c.restore()
-    b(0, 0, 85, 13, ink)
-    label('SUNRISE RV', 7, 10, 9, ice)
+    for (const e of this.left) marker(e, pink, 2.1)
+    marker(this.goal, gold, 3.6)
+    if (this.rescued) marker(this.friend, mint, 2.7)
+    playerMarker(c, mx(h.x), my(h.y), this.angle + Math.PI / 2)
+    mapFrame(c, this.rescued ? 'Muelle de Sunrise' : 'Sunrise RV Park')
     c.restore()
     if (this.near && (this.rescued || !this.left.length))
       tag(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', 337, gold)

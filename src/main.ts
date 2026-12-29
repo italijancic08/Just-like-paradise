@@ -1,3 +1,5 @@
+import { vitals } from './pesca/hud'
+import { cafeCall } from './pesca/telefono'
 import * as fishing from './pesca/mision'
 import * as trunk from './maletero'
 import * as prison from './hamlet'
@@ -130,6 +132,7 @@ let step = 0,
   startInAlley = false,
   menuIndex = 0,
   choices: HTMLButtonElement[] = []
+let stamina = 1
 let ctx: CanvasRenderingContext2D
 const cut = () =>
   (phase === 'fishing' && fishing.cinematic()) ||
@@ -397,6 +400,16 @@ function update(dt: number) {
   if (paused || phase === 'menu') return
   clock += dt
   time += dt
+  stamina = clamp(
+    stamina +
+      dt *
+        (down('shift') &&
+        ['a', 'd', 's', 'w', 'arrowright', 'arrowleft', 'arrowup', 'arrowdown'].some((k) => down(k))
+          ? -0.12
+          : 0.18),
+    0,
+    1,
+  )
   show('skip', cut() && !lines.length)
   show('pause', true)
   if (phase === 'fishing') {
@@ -507,6 +520,8 @@ function update(dt: number) {
       break
     }
     case 'flash':
+      if (time >= 2.6 && time - dt < 2.6) fx('shortRing')
+      if (time >= 3.48 && time - dt < 3.48) fx('pickup')
       if (time >= scenes.CAFE_TIME) skip()
       break
     case 'arrival':
@@ -920,6 +935,7 @@ function render() {
   }
   if (phase === 'flash') {
     scenes.diner(ctx, t, s)
+    cafeCall(ctx, s, t)
     film()
     fade(1 - s * 1.75, true)
   }
@@ -1000,6 +1016,7 @@ function render() {
     film()
     fade((s - scenes.ARREST_TIME + 0.83) / 0.83)
   }
+  if (phase !== 'fishing' && !$('hud').hidden && !lines.length && !cut()) vitals(100, stamina)
   ctx.restore()
 }
 type Choice = [string, () => void]

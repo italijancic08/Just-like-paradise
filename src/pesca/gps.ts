@@ -1,5 +1,41 @@
+import { zone } from './cayos'
 import { box as b, poly as p, label } from '../arte'
 import { type C, disc, ice, gold, ink, limit, rnd } from './taller'
+// Un único marco para todos los modos del nivel.
+export const radar = { x: 11, y: 234, w: 127, h: 88 }
+function border(c: C) {
+  const { x, y, w, h } = radar
+  c.beginPath()
+  c.roundRect(x, y, w, h, 9)
+}
+export function mapBase(c: C) {
+  c.save()
+  border(c)
+  c.fillStyle = '#2f6f9a'
+  c.fill()
+  c.clip()
+}
+export function mapFrame(c: C, name: string, heading = 0) {
+  c.restore()
+  c.save()
+  border(c)
+  c.lineWidth = 1.5
+  c.strokeStyle = '#e4efff'
+  c.stroke()
+  disc(c, 125, 247, 10, ink)
+  label('N', 125 - Math.sin(heading) * 4, 250 - Math.cos(heading) * 4, 9, ice, true)
+  b(11, 211, 127, 18, '#0b1021de')
+  label(name, 74, 224, 10, ice, true)
+  c.restore()
+}
+export function playerMarker(c: C, x: number, y: number, angle = 0) {
+  c.save()
+  c.translate(x, y)
+  c.rotate(angle)
+  p(ink, 0, -11, 9, 8, 0, 5, -9, 8)
+  p(ice, 0, -8, 6, 6, 0, 3, -6, 6)
+  c.restore()
+}
 // Trazado acumulado y proyección en el sentido de marcha como en Viaje.
 export class Track {
   points: { x: number; y: number; h: number; k: number }[] = []
@@ -49,6 +85,26 @@ export class Track {
   at(d: number) {
     return this.points[limit(200 + Math.round(d * 10), 0, this.points.length - 1)]
   }
+  preview(d: number) {
+    // Muestras a décimas de distancia y suavizado entre dos posiciones de la cámara.
+    const offset = [0]
+    let slope = 0
+    for (let i = 0; i < 100; i++) {
+      const pos = (d + i * 0.1) * 10,
+        f = pos - Math.floor(pos),
+        index = Math.floor(pos) / 10
+      const k = this.at(index).k * (1 - f) + this.at(index + 0.1).k * f
+      slope += k * 0.1
+      offset.push(offset[i] + slope * 0.1)
+    }
+    return (q: number) => {
+      if (q >= 1) return 0
+      const n = Math.min(99.999, (10 * (1 / Math.max(q, 0.01) - 1)) / 1.26)
+      const j = Math.floor(n)
+      const delta = offset[j] + (offset[j + 1] - offset[j]) * (n - j)
+      return 168 * Math.tanh((delta * 41) / (1 + n * 0.126) / 168)
+    }
+  }
   draw(
     c: C,
     d: number,
@@ -59,28 +115,25 @@ export class Track {
     road: boolean,
     air: boolean,
   ) {
-    const X = 11,
-      Y = 234,
-      W = 127,
-      H = 88,
+    const { x: X, y: Y, w: W, h: H } = radar,
       cx = X + W / 2,
       cy = Y + H * 0.68
     const m = this.at(d),
       a = m.h
     const point = (s: number, l = 0) => {
+      if (road && s < d) {
+        const back = (d - s) * 8.6
+        return [
+          m.x - Math.sin(a) * back + Math.cos(a) * l,
+          m.y + Math.cos(a) * back + Math.sin(a) * l,
+        ] as const
+      }
       const n = this.at(s)
       return [n.x + Math.cos(n.h) * l, n.y + Math.sin(n.h) * l] as const
     }
     const [px, py] = point(d, lateral * 4)
-    const rect = () => {
-      c.beginPath()
-      c.roundRect(X, Y, W, H, 9)
-    }
+    mapBase(c)
     c.save()
-    rect()
-    c.fillStyle = '#2f6f9a'
-    c.fill()
-    c.clip()
     c.translate(cx, cy)
     c.rotate(-a)
     c.translate(-px, -py)
@@ -96,17 +149,16 @@ export class Track {
     for (let i = Math.floor(d - 14); i <= d + 14; i++)
       for (const sign of [-1, 1]) {
         const side = i + sign * 63
-        const open =
-          road &&
-          ((this.mode === 'casa' && i > 9 && i < 42) || (this.mode === 'cal' && i > 16 && i < 31))
+        const region = zone(this.mode, i)
+        const open = road && region.bridge
         if ((!open && road) || rnd(side) > 0.58)
           disc(
             c,
             ...point(i, sign * (road && !open ? 34 : 46 + rnd(side) * 33)),
             road && !open ? 36 : 13 + rnd(side) * 21,
-            road && !open ? '#464955' : '#42705a',
+            road && !open && !region.woods ? '#464955' : '#42705a',
           )
-        if (road && !open && i % 3 === 0) {
+        if (road && region.street && i % 5 === 1) {
           c.beginPath()
           c.moveTo(...point(i))
           c.lineTo(...point(i, sign * 53))
@@ -128,10 +180,6 @@ export class Track {
     for (const e of traffic)
       if (!e.done && e.d - d < 9) disc(c, ...point(e.d, e.x * 4), road ? 1.7 : 3, road ? ice : gold)
     c.restore()
-    rect()
-    c.lineWidth = 1.5
-    c.strokeStyle = '#e4efff'
-    c.stroke()
     const end = this.at(goal),
       dx = end.x - px,
       dy = end.y - py,
@@ -140,10 +188,7 @@ export class Track {
     const r = Math.min(1, 61 / (Math.abs(vx) || 1), (vy > 0 ? 25 : 58) / (Math.abs(vy) || 1))
     disc(c, cx + vx * r, cy + vy * r, 5, ink)
     disc(c, cx + vx * r, cy + vy * r, 3.6, gold)
-    p(ink, cx, cy - 11, cx + 9, cy + 8, cx, cy + 5, cx - 9, cy + 8)
-    p(ice, cx, cy - 8, cx + 6, cy + 6, cx, cy + 3, cx - 6, cy + 6)
-    disc(c, 125, 247, 10, ink)
-    label('N', 125 - Math.sin(a) * 4, 250 - Math.cos(a) * 4, 9, ice, true)
+    playerMarker(c, cx, cy)
     const meters = air ? 51 : road ? 21 : 16,
       left = Math.max(0, (goal - d) * meters)
     b(15, 302, 52, 16, '#080e20dd')
@@ -155,17 +200,9 @@ export class Track {
       ice,
       true,
     )
-    const names =
-      this.mode === 'cal'
-        ? ['Marina de Brian', 'Bahía Coral', 'Los Cayos', 'Casa de Cal']
-        : this.mode === 'casa'
-          ? ['Los Cayos', 'Viaducto', 'Viaducto', 'Key Lento']
-          : air
-            ? ['Manglares', 'Los Cayos', 'Bahía Coral', 'Key Lento']
-            : ['Puente del Cayo', 'Bahía Coral', 'Los Cayos', 'Sunrise RV Park']
-    b(11, 211, 127, 18, '#0b1021de')
-    label(names[Math.floor(limit(d / goal) * 3.99)], 74, 224, 10, ice, true)
-    b(541, 12, 87, 22, '#101225dc')
-    label(Math.round(speed * meters * 3.6) + ' km/h', 584, 27, 12, ice, true)
+    const names = air
+      ? ['Manglares', 'Los Cayos', 'Bahía Coral', 'Key Lento']
+      : ['Puente del Cayo', 'Bahía Coral', 'Los Cayos', 'Sunrise RV Park']
+    mapFrame(c, road ? zone(this.mode, d).name : names[Math.floor(limit(d / goal) * 3.99)], a)
   }
 }

@@ -1,22 +1,47 @@
-# Just Like Paradise · Prólogo · Vice City y Hamlet
+# Just Like Paradise · Capítulo 01
 
-La partida nueva comienza dos años antes de Hamlet, cuando se conocen Jason y Lucía. La apertura dura 5 min 17 s y enlaza con la presentación de la prisión y el prólogo jugable.
+## Día de pesca · Los Cayos
 
-## Instalar el parche y jugar en Windows
+Para jugar en Windows, extrae el ZIP completo y abre **JUGAR.html** en Chrome o Edge. Mantén la carpeta **public** junto al HTML para conservar el audio. También puedes abrir el proyecto en Visual Studio Code y usar los comandos de la sección Desarrollo.
 
-Este parche es acumulativo respecto del ZIP base. Incluye los cambios de la apertura y la revisión de las cinemáticas del recuerdo. Se puede instalar sobre el proyecto base o sobre las versiones anteriores del parche, incluida la v4.
+Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche requiere el proyecto que incluye Día de pesca.
 
-1. Descomprimí el parche **dentro de la carpeta donde ya está JUGAR.html**. Aceptá reemplazar los archivos con el mismo nombre. Conservá la estructura de carpetas.
-2. Abrí **JUGAR.html** en Chrome o Edge. El juego funciona sin conexión. La carpeta `public` debe quedar junto al HTML.
-3. Elegí **Iniciar prólogo**. Si ya tenés una partida, usá **Menú de pruebas → 00 Jason y Lucía** para ver la apertura sin afectar el guardado. **Continuar** retoma la escena guardada.
+Elige **Día de pesca** en el menú principal. Para probar escenas sin cambiar tu progreso, entra en **Menú de pruebas → Día de pesca**.
 
-Si instalaste el parche anterior, podés borrar el archivo viejo `public/cine/encuentro.webm`. Esta versión funciona sin él.
+| Sección | Secuencia | Qué revisar |
+| --- | --- | --- |
+| Primera parte | Los Cayos y Los binoculares | Carga del hidroavión, pasajeros, lancha y observación del muelle |
+| Primera parte | Paquetes en el agua | Recoge los tres paquetes que suelta el avión |
+| Primera parte | Sunrise RV Park y Al muelle | Radar, impactos, recarga y salida con Donnie |
+| Primera parte | El hidroavión y Despegue | Embarque y balizas de salida |
+| Segunda parte | Tormenta y Regreso por aire | Vista frontal del piloto, lluvia y aproximación a la marina |
+| Segunda parte | La marina y Despedida | Llegada, hangar, estacionamiento y conversación con Cal |
+| Segunda parte | Llevar a Cal y Volver solo | Tráfico en ambos sentidos, manglares, zonas pobladas y puentes |
+| Segunda parte | La llamada y A la mañana siguiente | Casa, teléfono, techo, mensaje y buzón |
 
-## Cambios de la v5
+### Controles del nivel
 
-La patrulla llega con dos agentes visibles. El policía habla con las manos libres. El montaje incluye la playa al amanecer, una piscina vista desde arriba, la terraza, la fila del club y una inmersión con linterna. El patio de Hamlet tiene su propio fondo, separado de la entrada principal. Los bancos, el sofá y la litera permanecen en el escenario al cambiar de postura.
+- **A y D** cambian de dirección. **W y S** controlan la velocidad en la camioneta y la lancha o la altura durante el vuelo. También funcionan las flechas.
+- En combate, usa **WASD** para moverte, **Mayús** para correr, el mouse para apuntar, clic izquierdo para disparar y **R** para recargar. Cuando desaparezcan los enemigos, acércate a Donnie y pulsa **E**. Al llegar al muelle, espera a Donnie y usa **E** para subir.
+- **E** avanza un plano, **Esc** omite la secuencia, **P** pausa, **M** silencia y **F** alterna la pantalla completa. Las llamadas avanzan solas.
+- El guardado de la misión usa la clave local paradise.pesca.v1. Conserva el navegador y la ubicación del proyecto para facilitar el acceso a los avances anteriores.
 
-Para revisar los cambios en el menú de pruebas, elegí 00 para la apertura, 01 para la celda o 05 para el café. En la apertura, la patrulla llega a los 24 segundos. La piscina aparece cerca de 4:20, el buceo en 4:55 y el patio en 5:14.
+### Archivos del nivel
+
+| Ruta | Función |
+| --- | --- |
+| src/pesca/mision.ts y guion.ts | Secuencias, puntos de control, diálogos y transiciones |
+| src/pesca/cine.ts, avion.ts y casa.ts | Planos, cabina, porche y techo |
+| src/pesca/telefono.ts | Identificación, cronómetro y avisos |
+| src/pesca/recorrido.ts, cayos.ts y gps.ts | Conducción, paisajes, tráfico y minimapa compartido |
+| src/pesca/campamento.ts | Enemigos, rescate, colisiones, daños y marcas persistentes |
+| src/pesca/taller.ts y reparto.ts | Vehículos, elementos gráficos y personajes |
+| src/pesca/sonido.ts y src/audio.ts | Entornos, eventos y síntesis con Web Audio |
+| src/art/duval.png, donAir.png, calBoat.png y luCall.png | Animaciones adaptadas del catálogo de personajes aportado |
+
+## Prólogo
+
+Para jugar desde el comienzo elige **Iniciar prólogo**. La partida nueva empieza dos años antes de Hamlet, cuando Jason y Lucía se conocen. La apertura enlaza con la presentación de la prisión y el prólogo jugable.
 
 ## Apertura en pixel art
 
@@ -31,7 +56,7 @@ La música sube durante 3,2 segundos desde el primer plano. El archivo `public/m
 
 Los dos MP3 musicales contienen cortes y fundidos de las canciones aportadas, ajustados al montaje. Conservan el canto original. Si una pista no está disponible, la apertura sigue con los diálogos escritos. El juego no necesita archivos de video.
 
-## Controles
+## Controles del prólogo
 
 | Acción | Teclas |
 | --- | --- |
@@ -49,13 +74,13 @@ Los dos MP3 musicales contienen cortes y fundidos de las canciones aportadas, aj
 
 En pantallas táctiles usa la orientación horizontal. Toca el cuadro de diálogo para avanzar. Los avisos de acciones usan las teclas de PC. El botón Acción equivale a E.
 
-## Recorrido
+## Recorrido del prólogo
 
 - **Hamlet**. Ve a la izquierda si quieres hablar con la reclusa. A la derecha, llama a Wilson y síguelo. Acércate al puesto de control. Cuando autoricen el paso, sigue a Wilson hasta la puerta de orientación y pulsa E. Puedes omitir los planos de llegada, la cerradura, el control y la entrada a la oficina con Esc.
 - **Entrevista**. Los diálogos con Stefanie avanzan solos. Puedes adelantarlos con E.
 - **Café y avenida**. Tras la escena del café, sal del café con E, recorre la acera y entra en Payday Loan con E.
 - **Payday Loan**. Acércate al empleado, llena el medidor de intimidación, suelta E, espera a que el cajero deje el dinero y vuelve a pulsarla delante de los billetes. Para soltarte, pulsa E o espacio unas tres veces por segundo hasta llenar la barra. Tienes 10 segundos por intento. Si se acaba el tiempo, solo se repite el forcejeo. Sal por la derecha.
-- **Persecución**. Avanza a la derecha. Usa Espacio para trepar, pasar los obstáculos y bajar por la escalera de emergencia. En los tres huecos espera el aviso de salto y mantén la dirección hasta aterrizar. La barra roja indica la cercanía del agente. Si te alcanza o llegás a la avenida, el agente usa el táser y comienza la detención. El regreso a la oficina cierra el prototipo.
+- **Persecución**. Avanza a la derecha. Usa Espacio para trepar, pasar los obstáculos y bajar por la escalera de emergencia. En los tres huecos espera el aviso de salto y mantén la dirección hasta aterrizar. La barra roja indica la cercanía del agente. Si te alcanza o llegás a la avenida, el agente usa el táser y comienza la detención. Al terminar puedes iniciar Día de pesca.
 
 El progreso se guarda por escena en localStorage bajo la clave paradise.prologo.1. Las caídas te devuelven a un punto seguro de la misma persecución. Continuar recupera la escena de detención si ya te alcanzaron. La apertura se reanuda desde el principio de la escena. Mover el HTML, cambiar de navegador o bloquear el almacenamiento puede dejar el guardado fuera de alcance.
 
@@ -94,8 +119,6 @@ Abre la dirección local que muestra Vite. Para comprobar los tipos y regenerar 
 | offline.mjs | Empaquetado de la versión autónoma tras compilar |
 
 Cada hoja contiene ocho columnas de fotogramas de 96 × 96 píxeles. Cada animación ocupa cuatro filas en orden de frente, izquierda, espalda y derecha. p1_1 corresponde a Lucía en prisión. gray y escort contienen su sudadera y los pasos bajo custodia. El encuentro usa jc y lc, con seatJ y seatL para el ingreso en el coche. En el departamento se emplean jh, lh, soda, sofaJ y sofaL. Las hojas extra corresponden al reparto del montaje final. El estado opening da paso a intro, que presenta Hamlet. Mantén sincronizados los cortes, sonidos y la transición a cell.
-
-Para ampliar el juego, añade el siguiente estado a Phase y conecta el final de return con esa escena. Actualiza también read, record y el menú de pruebas si quieres iniciar desde allí. El ZIP solo cubre el prólogo. La policía sigue una ruta guionizada.
 
 ## Materiales
 
