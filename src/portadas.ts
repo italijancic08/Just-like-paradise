@@ -1,4 +1,5 @@
 import { box as b, glow, gradient, exterior, label, poly as p, actor } from './arte'
+import { yard } from './unwanted/patio'
 import { island } from './costa'
 import { type C, disc, line, local, plane, rnd } from './pesca/taller'
 import { lot } from './equipate/local'
@@ -11,6 +12,7 @@ export const titles = {
   gear: 'Equípate',
   lab: 'Lab Fees',
   scratch: 'Just a Scratch',
+  unwanted: 'Unwanted Attention',
 }
 export type Chapter = keyof typeof titles
 
@@ -277,6 +279,7 @@ export function cover(c: C, id: Chapter, color = -1, t = 0) {
   b(0, 0, 640, 360, '#1d1d2b')
   if (id === 'prologo') hamlet(c, t)
   else if (id === 'fishing') keys(c, t)
+  else if (id === 'unwanted') yard(c, t, undefined, 'puerta', true)
   else street(c, id, t, color)
   c.restore()
 }

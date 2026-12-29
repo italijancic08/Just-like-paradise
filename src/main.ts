@@ -1,3 +1,7 @@
+import {
+  Unwanted, names as unwantedNames, progress as unwantedProgress,
+  refreshSave as refreshUnwanted, summary as unwantedSummary, type Point as UnwantedPoint,
+} from './unwanted/mision'
 import * as saves from './partidas'
 import * as ui from './menu'
 import type { Choice } from './menu'
@@ -7,7 +11,6 @@ import {
   Scratch,
   names as scratchNames,
   progress as scratchProgress,
-  paint,
   paintIndex,
   refreshSave as refreshScratch,
   type Point as ScratchPoint,
@@ -75,6 +78,7 @@ type Phase =
   | 'gear'
   | 'lab'
   | 'scratch'
+  | 'unwanted'
   | 'menu'
   | 'opening'
   | 'rositas'
@@ -169,12 +173,14 @@ let step = 0,
   landing = 0,
   fail = 0,
   startInAlley = false
+let unwanted: Unwanted
 let scratch: Scratch
 let lab: LabFees
 let gear: Gear
 let stamina = 1
 let ctx: CanvasRenderingContext2D
 const cut = () =>
+  (phase === 'unwanted' && unwanted.cinematic) ||
   (phase === 'scratch' && scratch.cinematic) ||
   (phase === 'lab' && lab.cinematic) ||
   (phase === 'gear' && gear.cinematic) ||
@@ -226,6 +232,7 @@ function goto(p: Phase, fromCheckpoint = false) {
     p === 'fishing' ||
     p === 'gear' ||
     p === 'lab' ||
+    p === 'unwanted' ||
     p === 'scratch' ||
     p === 'end'
   )
@@ -237,6 +244,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   // La pausa en la garita no exige volver a presionar la flecha al terminar.
   const crossing = cleared || (phase === 'hall' && p === 'control')
   const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
+  if (phase === 'unwanted' && unwanted) unwanted.pause()
   if (phase === 'scratch' && scratch) scratch.pause()
   if (phase === 'lab' && lab) lab.pause()
   if (phase === 'gear' && gear) gear.pause()
@@ -458,6 +466,11 @@ function foot(dt: number, fast = false) {
   }
 }
 function skip() {
+  if (phase === 'unwanted') {
+    pendingAdvances = 0
+    unwanted.skip()
+    return
+  }
   if (phase === 'scratch') {
     pendingAdvances = 0
     scratch.skip()
@@ -515,6 +528,19 @@ function update(dt: number) {
     0,
     1,
   )
+  if (phase === 'unwanted') {
+    const prev = unwanted.stage
+    unwanted.step(dt, down, tap, unwanted.cinematic && takeAdvance())
+    if (prev !== unwanted.stage) pendingAdvances = 0
+    show('skip', unwanted.cinematic)
+    show('pause')
+    show('touch', !unwanted.finished && !unwanted.cinematic && !unwanted.menu)
+    if (unwanted.finished)
+      panel('Unwanted Attention<br><em>completada</em>',
+        unwanted.test ? 'PRUEBA   /   SIN GUARDAR' : unwantedSummary(),
+        [['Volver al menú', home], ['Repetir misión', () => unwantedAt(true, 'inicio')]])
+    return
+  }
   if (phase === 'scratch') {
     const prev = scratch.stage
     scratch.step(dt, down, tap, scratch.cinematic && takeAdvance())
@@ -522,15 +548,10 @@ function update(dt: number) {
     show('skip', scratch.cinematic)
     show('pause', true)
     show('touch', !scratch.finished && !scratch.cinematic && !scratch.menu)
-    if (scratch.finished)
-      panel(
-        'Just a Scratch<br><em>completada</em>',
-        (scratch.test ? 'PRUEBA   /   ' : '') + 'VAPID ’70 GANADO   /   ' + scratch.finishName,
-        [
-          ['Volver al menú', home],
-          ['Repetir misión', () => scratchAt(true, 'inicio')],
-        ],
-      )
+    if (scratch.finished) {
+      const test = scratch.test || (!!unwantedProgress() && unwantedProgress() !== 'inicio')
+      blendTo(() => unwantedAt(test, 'inicio'))
+    }
     return
   }
   if (phase === 'lab') {
@@ -1070,6 +1091,7 @@ function render() {
     frame = t * (anim === 'run' ? 11 : anim === 'idle' ? 4 : 8)
   ctx.save()
   art.box(0, 0, 640, 360, '#140e22')
+  if (phase === 'unwanted') unwanted.draw(ctx)
   if (phase === 'scratch') scratch.draw(ctx)
   if (phase === 'lab') lab.draw(ctx)
   if (phase === 'gear') gear.draw(ctx, fishing.mouse)
@@ -1264,6 +1286,10 @@ function labAt(test = false, at?: LabPoint, cash = gearProgress() === 'fin' ? ge
   openAt('lab', test)
   lab = new LabFees(test, cash, at)
 }
+function unwantedAt(test = false, at?: UnwantedPoint) {
+  openAt('unwanted', test)
+  unwanted = new Unwanted(test, at)
+}
 function scratchAt(test = false, at?: ScratchPoint) {
   openAt('scratch', test)
   scratch = new Scratch(test, at)
@@ -1276,11 +1302,12 @@ const prologueNames: Partial<Record<Phase, string>> = {
   street: 'Persecución', arrest: 'Arresto y Tommy', return: 'Regreso a Hamlet',
 }
 function currentChapter(): Chapter {
-  return phase === 'fishing' || phase === 'lab' || phase === 'gear' || phase === 'scratch'
+  return phase === 'fishing' || phase === 'lab' || phase === 'gear' || phase === 'unwanted' || phase === 'scratch'
     ? phase : 'prologo'
 }
 function checkpointLabel() {
   switch (saves.active()) {
+    case 'unwanted': return unwantedNames[unwantedProgress() ?? 'inicio']
     case 'scratch': return scratchNames[scratchProgress() ?? 'inicio']
     case 'lab': return labNames[labProgress() ?? 'ruta']
     case 'gear': return gearNames[gearProgress()]
@@ -1290,16 +1317,17 @@ function checkpointLabel() {
 }
 function continueGame() {
   switch (saves.active()) {
-    case 'scratch':
-      if (scratchProgress() === 'fin') {
-        ui.page({ title: 'Capítulo completado', summary: 'Ganado · ' + paint(), actions: [
-          ['Repetir Just a Scratch en pruebas', () => scratchAt(true, 'inicio')],
+    case 'unwanted':
+      if (unwantedProgress() === 'fin') {
+        ui.page({ title: 'Unwanted Attention completada', summary: unwantedSummary(), actions: [
+          ['Repetir misión en pruebas', () => unwantedAt(true, 'inicio')],
           ['Cargar partida', () => slots(false)],
           ['Volver', ui.closePage],
         ] })
         return
       }
-      return scratchAt()
+      return unwantedAt()
+    case 'scratch': return scratchProgress() === 'fin' ? unwantedAt() : scratchAt()
     case 'lab': return labProgress() === 'fin' ? scratchAt() : labAt()
     case 'gear': return gearProgress() === 'fin' ? labAt() : gearAt()
     case 'fishing':
@@ -1325,6 +1353,7 @@ function replaceGame(n?: number) {
   refreshGear()
   refreshLab()
   refreshScratch()
+  refreshUnwanted()
   if (data) continueGame()
   else openAt('opening')
 }
@@ -1382,6 +1411,7 @@ function parts(id: Chapter) {
       break
     case 'gear': steps = rows(gearNames, at => gearAt(true, at)); break
     case 'lab': steps = rows(labNames, at => labAt(true, at)); break
+    case 'unwanted': steps = rows(unwantedNames, at => unwantedAt(true, at)); break
     case 'scratch': steps = rows(scratchNames, at => scratchAt(true, at)); break
     default:
       steps = (Object.keys(prologueNames) as Phase[]).map(at => [prologueNames[at]!, () => openAt(at, true)])
@@ -1396,6 +1426,7 @@ function help() {
     fishing: 'Recoge los tres paquetes en la lancha. En el campamento, busca cobertura, libera a Donnie y acompáñalo al muelle. En vuelo, atraviesa los aros.',
     gear: 'Ve a la armería, habla con Andrew y compra la Moreland. Busca cobertura en el estacionamiento y vuelve a la moto.',
     lab: 'Cobra el alquiler en Moonstone, revisa la trastienda y lleva la bolsa al depósito de Brian.',
+    unwanted: 'En el depósito camina fuera de los conos y usa E en cada marca. Arranca el Phoenix pulsando E tres veces en verde. Para perder a la policía, cruza tres de los cinco desvíos por el lado indicado a 60 km/h o más. Repinta el auto, estacionalo en la zona verde de Brian y ve a la tienda.',
     scratch: 'Lleva la Ganado al taller. Habla con Joey, alinea la camioneta y elige cómo repararla y pintarla.',
   }
   ui.page({ title: 'Ayuda', summary: titles[currentChapter()],
@@ -1466,6 +1497,7 @@ function resume() {
 function retryCheckpoint() {
   clearChanges()
   resume()
+  if (phase === 'unwanted') return unwanted.retry()
   if (phase === 'scratch') return scratch.retry()
   if (phase === 'lab') return lab.retry()
   if (phase === 'gear') return gear.retry()
@@ -1477,6 +1509,7 @@ function retryCheckpoint() {
 }
 function restartMission() {
   switch (phase) {
+    case 'unwanted': return unwantedAt(sandbox, 'inicio')
     case 'scratch': return scratchAt(sandbox, 'inicio')
     case 'lab': return labAt(sandbox, 'ruta')
     case 'gear': return gearAt(sandbox, 'inicio')
@@ -1487,6 +1520,7 @@ function restartMission() {
 function pauseGame() {
   if (paused || phase === 'menu') return
   silence()
+  if (phase === 'unwanted') unwanted.pause()
   if (phase === 'scratch') scratch.pause()
   if (phase === 'lab') lab.pause()
   if (phase === 'gear') gear.pause()
@@ -1567,6 +1601,7 @@ function press(k: string) {
     (k === 'e' || k === 'enter' || k === ' ') &&
     (lines.length ||
       (phase === 'lab' && lab.cinematic) ||
+      (phase === 'unwanted' && unwanted.cinematic) ||
       (phase === 'scratch' && scratch.cinematic) ||
       (phase === 'gear' && gear.cinematic) ||
       (phase === 'fishing' && fishing.cinematic()))
@@ -1620,13 +1655,14 @@ window.addEventListener('auxclick', (e) => {
 })
 window.addEventListener('pointerdown', (e) => {
   if (
-    (phase === 'lab' || phase === 'scratch') &&
+    (phase === 'lab' || phase === 'scratch' || phase === 'unwanted') &&
     !paused &&
     e.button === 0 &&
     e.target instanceof HTMLCanvasElement
   ) {
     fishing.pointer(e)
-    if (phase === 'scratch') scratch.click(fishing.mouse.x, fishing.mouse.y)
+    if (phase === 'unwanted') unwanted.click(fishing.mouse.x, fishing.mouse.y)
+    else if (phase === 'scratch') scratch.click(fishing.mouse.x, fishing.mouse.y)
     else lab.click(fishing.mouse.x, fishing.mouse.y)
     return
   }
@@ -1686,15 +1722,16 @@ class Prologue extends Phaser.Scene {
     if (
       this.retryFrame &&
       paused &&
-      (phase === 'fishing' || phase === 'gear' || phase === 'lab' || phase === 'scratch')
+      (phase === 'fishing' || phase === 'gear' || phase === 'lab' || phase === 'scratch' || phase === 'unwanted')
     )
       return
     try {
       if (phase === 'menu' || phase === 'end') clock += dt
       update(dt)
-      if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch')
+      if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch' && phase !== 'unwanted')
         prologueMix(phase, time, dt, anim === 'aim', startInAlley)
-      ambience(paused || document.hidden ? 'menu' : phase, time)
+      const sirens = phase === 'unwanted' && unwanted.wanted
+      ambience(paused || document.hidden ? 'menu' : sirens ? 'street' : phase, time)
       // La pausa conserva el último fotograma completo, incluso al abrir submenús.
       if (phase === 'menu' && !document.hidden) {
         menuTime += dt
@@ -1707,7 +1744,7 @@ class Prologue extends Phaser.Scene {
       this.retryFrame = false
     } catch (error) {
       const mission =
-        phase === 'scratch'
+        phase === 'unwanted' ? unwanted : phase === 'scratch'
           ? scratch
           : phase === 'lab'
             ? lab

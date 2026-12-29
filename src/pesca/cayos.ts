@@ -5,6 +5,12 @@ import { type C, line, disc, ice, ink, gold, pink, mint, limit, local, rnd, truc
 // Las distancias se comparten entre perspectiva, radar y audio.
 export const roadScale = 1.55
 const stops = {
+  hamlet: [[0,'Los Cayos'], [6,'Manglar Sur'], [11,'Viaducto'], [21,'Bosque costero'],
+    [26,'Hamlet Sur'], [33,'Old Hamlet'], [40,'Distrito industrial'], [46,'Depósito H.P.D.']],
+  fuga: [[0,'Depósito H.P.D.'], [4,'Old Hamlet'], [11,'Riverside'], [16,'Distrito industrial']],
+  pintura: [[0,'Distrito industrial'], [5,'Hamlet Sur'], [10,'Pay ’n’ Spray']],
+  almacen: [[0,'Hamlet Sur'], [5,'Bosque costero'], [8,'Viaducto'], [15,'Key Lento'],
+    [20,'Marina de Brian'], [23,'Depósito de Brian']],
   taller: [
     [0, 'Barrio del Faro'],
     [4, 'Manglar Sur'],
@@ -54,14 +60,7 @@ const stops = {
 } as const
 export function zone(mode: string, distance: number) {
   const d = distance / roadScale
-  const route =
-    mode === 'taller' ||
-    mode === 'boutique' ||
-    mode === 'deposito' ||
-    mode === 'moto' ||
-    mode === 'cal'
-      ? stops[mode]
-      : stops.casa
+  const route = stops[mode as keyof typeof stops] ?? stops.casa
   let name: string = route[0][1]
   for (const [start, place] of route) if (d >= start) name = place
   const bridge = ['Puente del Cayo', 'Viaducto', 'Canal Norte'].includes(name)
@@ -70,12 +69,14 @@ export function zone(mode: string, distance: number) {
   const marina = name === 'Marina de Brian'
   const street = !bridge && !woods && !marina
   const downtown = ['Key Lento', 'Bahía Coral', 'Los Cayos', 'Moonstone'].includes(name)
-  return { name, bridge, woods, suburb, marina, street, downtown }
+  const hamlet = ['Hamlet Sur','Old Hamlet','Distrito industrial','Depósito H.P.D.','Riverside','Pay ’n’ Spray'].includes(name)
+  return { name, bridge, woods, suburb, marina, street, downtown, hamlet }
 }
 // Semiancho en píxeles en el plano del jugador. La transición también desplaza
 // vehículos, bordillos y señales, que se proyectan desde las mismas coordenadas.
 const section = (mode: string, d: number) => {
   const area = zone(mode, d)
+  if (area.hamlet && mode !== 'fuga' && area.name !== 'Hamlet Sur') return 159
   if (area.suburb || area.name === 'Depósito de Brian') return 134
   if (area.woods || area.name === 'Canal Norte' || area.name === 'Moonstone' || area.name.startsWith('Chuck')) return 159
   return 241
@@ -231,7 +232,7 @@ function horizon(c: C, mode: string, d: number, night: boolean, curve: number) {
         p(night ? '#2a233b' : '#95575a', x - 3, 122 - h, x + 10, 113 - h, x + 24, 122 - h)
         b(x + 4, 125 - h, 5, 5, night ? gold : '#4b7080')
       } else {
-        const col = night ? i % 2 ? '#262643' : '#363253' : i % 2 ? '#789cb2' : '#83b9c0'
+        const col = area.hamlet ? i % 2 ? '#7d4a60' : '#543d54' : night ? i % 2 ? '#262643' : '#363253' : i % 2 ? '#789cb2' : '#83b9c0'
         b(x, 121 - h, 23, h, col)
         b(x + 3, 118 - h, 13, 4, col)
         b(x, 121 - h, 3, h, '#e6e2cc50')
@@ -285,8 +286,35 @@ export function highway(
   cars: Car[],
   player: number,
   curvature: (s: number) => number,
+  checkpoint?: { next: number; side: number },
 ) {
   const daylight = mode !== 'cal' && mode !== 'casa'
+  const inland = mode === 'hamlet' ? limit((d / roadScale - 19) / 8)
+    : mode === 'almacen' ? limit(1 - d / (8 * roadScale)) : +(mode === 'pintura' || mode === 'fuga')
+  if (inland) {
+    c.save()
+    // Desplazar un único sol entre costa y ciudad sin superponer los dos cielos.
+    const tint = (from: number[], to: number[]) =>
+      'rgb(' + from.map((v,i) => Math.round(v + (to[i]-v)*inland)).join(',') + ')'
+    const sunset = c.createLinearGradient(0, 0, 0, 124)
+    sunset.addColorStop(0, tint([39,85,148],[80,59,106]))
+    sunset.addColorStop(0.5+inland*0.18, tint([91,189,227],[238,124,117]))
+    sunset.addColorStop(1, tint([255,237,193],[255,214,151]))
+    c.fillStyle = sunset
+    c.fillRect(0, 0, 640, 124)
+    const x = 457 - 36*inland + (center(0.1) - 320) * 0.24
+    const y = 55 + 24*inland
+    disc(c, x, y, 23 + 2*inland, tint([255,249,223],[255,221,161]))
+    glow(x, y, 110 - 35*inland, '#ffd47594')
+    c.globalAlpha = inland
+    for (let j = 0; j < 8; j++) {
+      const u = (j * 125 + x * 0.2 - d * 1.3 + 880) % 880 - 75
+      b(u, 52 + j % 3 * 9, 11, 72, '#54334b')
+      b(u, 56 + j % 3 * 9, 11, 5, '#e5ad91')
+      for (let k=0;k<11;k++) b(u+k*4, 46 + j%3*9 - k*2 + 2*Math.sin(t+k), 13, 9, '#6226483c')
+    }
+    c.restore()
+  }
   horizon(c, mode, d, !daylight, center(0.08) - 320)
   // Distancia inversa de la misma proyección que usan coches y objetos.
   for (let y = 122; y < 360; y++) {
@@ -434,8 +462,30 @@ export function highway(
       },
     })
   }
+  // La salida usa la misma distancia y perspectiva que el tráfico y el eje de la ruta.
+  if (checkpoint && checkpoint.side) {
+    const { next, side } = checkpoint
+    add(next, side * 128, () => {
+      b(-110,-6,220,12,'#ffdb7470')
+      b(-110,-4,220,3,gold)
+      for (let i=0; i<3; i++) {
+        const y=-22-i*19
+        p('#ffdc86cd',-54,y,0,y-15,54,y,54,y+8,0,y-7,-54,y+8)
+      }
+    })
+    add(next, side * 252, () => {
+      b(-5,-130,10,130,ink)
+      b(-33,-132,66,76,ink)
+      b(-30,-129,60,70,gold)
+      for (const x of [-15, 9]) {
+        p(ink,side*(x-9),-120,side*(x+3),-120,side*(x+19),-95,
+          side*(x+3),-68,side*(x-9),-68,side*(x+7),-95)
+      }
+      glow(0,-133,25+7*Math.sin(t*10),'#ffb352b9')
+    })
+  }
   for (let i = Math.floor(d) - 1; i <= d + 20; i++) {
-    const { bridge, woods, marina, suburb, street } = zone(mode, i)
+    const { bridge, woods, marina, suburb, street, hamlet, name } = zone(mode, i)
     for (const side of [-1, 1]) {
       const edge = roadWidth(mode, i)
       const seed = i * 17 + side * 5 + (mode === 'cal' ? 8 : 0)
@@ -482,6 +532,40 @@ export function highway(
           b(-5, -44, 10, 44, '#81534a')
           b(-6, -44, 12, 6, ice)
         })
+      } else if (hamlet && junction(i) > 0.6) {
+        add(i, side * (edge + 200), () => block(c, seed, name, t))
+        add(i + 0.46, side * (edge + 482), () => {
+          const h = 260 + rnd(seed+99)*210
+          b(-191,-h,382,h,'#534055')
+          b(-190,-h,380,7,'#dd9979')
+          for (let level=30;level<h-20;level+=48) {
+            b(-185,-h+level,370,26,'#382e48')
+            for (let u=0;u<10;u++)
+              b(-177+u*36,4-h+level,27,18,rnd(u+seed+level)<0.36 ? '#efb268' : '#71546b')
+          }
+          if (seed%3===0) {
+            for (const x of [-62,56]) b(x,-h-76,6,76,ink)
+            line(c,-59,-h,58,-h-72,4,ink)
+            line(c,58,-h,-59,-h-72,4,ink)
+            b(-72,-h-164,144,92,'#754155')
+            b(-68,-h-161,18,86,'#985760')
+            b(-73,-h-149,146,4,ink)
+            b(-73,-h-89,146,4,ink)
+            p(ink,-84,-h-164,0,-h-205,84,-h-164)
+            label('HAMLET',0,-h-106,32,gold,true,'Title')
+          }
+        })
+        if (i % 3 === 0) add(i + 0.22, side * (edge + 67), () => {
+          b(-4,-162,8,162,'#372b41')
+          for (let j=0; j<3; j++) {
+            b(-34,-148+j*12,68,4,'#422738')
+            line(c, -29,-148+j*12, side*145,-173+j*12,2,ink)
+          }
+          b(-14,-95,28,37,'#5f5364')
+          b(-14,-95,28,4,'#bab5a0')
+        })
+        if (r < 0.52) add(i + 0.16, side * (edge + 40), () =>
+          actor(i%2 ? 'nico' : 'jen', 0,0,'walk',side>0 ? 2:0,t*6,0.92))
       } else if (!street || junction(i) > 0.6) {
         add(i, side * (edge + 218), () => facade(c, seed, suburb, false))
         if (i % 3 === 1 || suburb) add(i - 0.23, side * (edge + 80), () => roadside(c, seed, side, suburb))
@@ -678,5 +762,48 @@ export function channel(
       b(-9, -61, 16, 7, ice)
     }
     c.restore()
+  }
+}
+
+// Hamlet sustituye los comercios costeros por ladrillo, portones y escaleras exteriores.
+function block(c: C, seed: number, name: string, t: number) {
+  const old = name === 'Old Hamlet' || name === 'Riverside'
+  const variant = Math.abs(seed) % 6
+  const shops = old
+    ? ['THE MARLIN','HAMLET HOTEL','LA LUNA','RIVER BAR','DINER 24H','SOUTH BANK']
+    : ['AUTO PARTS','IRON WORKS','FREIGHT 04','HARDWARE','TIRE CO.','HAMLET GAS']
+  const title = name === 'Depósito H.P.D.' && seed % 3 === 0 ? 'H.P.D.  •  LOT 04'
+    : name === 'Pay ’n’ Spray' && seed % 2 === 0 ? 'PAY ’N’ SPRAY' : shops[variant]
+  const walls = old ? ['#954e49','#a67462','#81495b'] : ['#62475a','#4b5261','#795352']
+  const h = 164 + Math.floor(rnd(seed) * (old ? 175 : 82))
+  b(-123,-h,246,h,ink)
+  b(-119,-h+5,238,h-6,walls[variant%3])
+  for (let j=0; j<75; j++) b(rnd(seed+j)*216-115,-rnd(j)*h,19,4,'#e9987239')
+  b(-126,-h,252,11,'#332334')
+  b(-126,-h,252,3,'#dfac82')
+  for (let y=-h+24;y<-119;y+=49) for (let k=-97;k<100;k+=54) {
+    b(k,y,36,36,ink)
+    b(k+3,y+3,30,30,rnd(seed+k+y)>0.52 ? '#ffbd71' : '#506076')
+    b(k+16,y,3,35,ink)
+    b(k,y+14,35,4,ink)
+  }
+  b(-100,-115,200,32,ink)
+  label(title,0,-92,21,variant%3===0 ? mint : gold,true,'Title')
+  b(-96,-79,192,79,'#392c43')
+  for(let i=0;i<10;i++) b(-93,-75+i*7,186,5,old?'#834545':'#555263')
+  if (old) {
+    for (let k=0;k<5;k++) {
+      b(-91+k*37,-68,33,61,ink)
+      b(-88+k*37,-63,27,44,k===2?'#345475':'#d28a68')
+      b(-87+k*37,-49,26,4,ink)
+    }
+    for(let k=0;k<13;k++)b(-104+k*16,-82,16,19,k%2 ? ice : '#be5559')
+    for(let j=0;j<3;j++) {
+      b(-113,-h+40+j*51,79,6,ink)
+      line(c,-110,-h+40+j*51,-41,-h+91+j*51,5,ink)
+    }
+  } else {
+    b(-94,-123,188,3,'#f7a952')
+    glow(0,-121,52+3*Math.sin(t*5),'#ff88397a')
   }
 }

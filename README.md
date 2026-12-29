@@ -4,7 +4,7 @@
 
 Para jugar en Windows, extrae el ZIP completo y abre **JUGAR.html** en Chrome o Edge. Mantén la carpeta **public** junto al HTML para conservar el audio. También puedes abrir el proyecto en Visual Studio Code y usar los comandos de la sección Desarrollo.
 
-Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche requiere el proyecto que incluye Día de pesca.
+Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche de la misión 06 se aplica sobre la versión con Just a Scratch y los sonidos del menú y de las llamadas.
 
 **Nuevo juego** comienza en el prólogo. Si ya existe una campaña, confirma antes de reemplazar el autoguardado. **Continuar** recupera el punto de control de la misión en curso. El menú de inicio muestra un paisaje animado de la misión guardada. Si todavía no hay partida, se ve la prisión de Hamlet.
 
@@ -15,6 +15,18 @@ En el inicio suena Section Plays (`public/musica/menu-inicio.mp3`). Al pausar, K
 - A la derecha de la pausa puedes **Reintentar punto de control** o **Reiniciar misión**. Reiniciar requiere confirmación.
 - **Configuración** agrupa pantalla completa, música, sonido general y la guía de controles. Desactivar la música conserva los efectos y el ambiente.
 - **Menú de pruebas** permite elegir la misión y el tramo sin cambiar el autoguardado. El primer tramo de cada lista empieza al inicio de la misión.
+
+## 06 · Unwanted Attention
+
+Al terminar **Just a Scratch**, el juego pasa directamente al encuentro con Cal. Si ya habías terminado esa misión, elige **Continuar** en el mismo navegador. Para jugar cualquiera de los 20 tramos sin modificar los guardados, entra en **Menú de pruebas → Unwanted Attention**.
+
+1. **Los Cayos y Hamlet.** Conduce con WASD o las flechas. Cruza el viaducto y sigue los carteles hasta el depósito policial.
+2. **Depósito.** Camina entre las coberturas. Correr cerca de un guardia hace ruido. Usa E en la oficina, en el gancho y en el Phoenix. Para arrancar, pulsa E tres veces cuando la aguja esté en verde.
+3. **Fuga.** Pasa por el lado marcado a 60 km/h o más. Tienes cinco oportunidades para despistar a tres patrullas. Si fallas un desvío, el siguiente vuelve a indicar ese lado. El tercer choque destruye el auto.
+4. **Pay ’n’ Spray.** El daño del Phoenix se conserva hasta que lo reparas con E. Elige la pintura con las flechas y confirma con E.
+5. **Almacén y tienda.** Alinea el auto con la zona verde y avanza. Después del pago de Brian, camina hasta Coast Threads y pulsa E en la puerta. Elige el conjunto con las flechas y confirma con E. También puedes elegir la ropa y la pintura con el mouse o la pantalla táctil.
+
+Pulsa E para avanzar un diálogo, Esc para saltar la cinemática o P para pausar. Si fallas, pulsa E para reintentar el tramo. En la campaña se guardan el color, la ropa y el dinero, incluido el pago único de $500 de Brian.
 
 ## Día de pesca · Los Cayos
 

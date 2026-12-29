@@ -26,6 +26,23 @@ import {
 } from './taller'
 type Mode = 'moto' | 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa' | 'ganado'
 const errands = {
+  hamlet: {
+    goal: 49, title: 'CONDUCE HASTA EL DEPÓSITO DE HAMLET',
+    signs: [[5,'LOS CAYOS'],[13,'VÍA CONTINENTAL'],[25,'HAMLET'],[37,'OLD HAMLET'],[46,'DEPÓSITO H.P.D.']],
+    hint: 'Busca la entrada lateral del depósito.',
+  },
+  fuga: {
+    goal: 19, title: 'PIERDE A LAS PATRULLAS',
+    signs: [[7,'RIVERSIDE'],[15,'VÍA DE SERVICIO']], hint: 'Última salida',
+  },
+  pintura: {
+    goal: 13, title: 'LLEVA EL PHOENIX A PAY ’N’ SPRAY',
+    signs: [[5,'HAMLET SUR'],[11,'PAY ’N’ SPRAY']], hint: 'Entra al taller',
+  },
+  almacen: {
+    goal: 25, title: 'LLEVA EL PHOENIX AL ALMACÉN DE BRIAN',
+    signs: [[4,'LOS CAYOS'],[15,'KEY LENTO'],[22,'MUELLES']], hint: 'Busca el almacén azul',
+  },
   taller: {
     goal: 20,
     title: 'VE A COASTAL AUTO CARE',
@@ -177,6 +194,8 @@ function boat(c: C, x: number, y: number, t: number, tilt: number) {
   c.restore()
 }
 export class Course {
+  checkpoint?: { next: number; side: number }
+  rear?: (c: C, x: number, y: number, brake: boolean, damage: number) => void
   track: Track
   mode: Mode
   planeX = 0
@@ -486,6 +505,7 @@ export class Course {
         this.targets,
         lane(1, this.x),
         (s) => this.track.at(s).k,
+        this.checkpoint,
       )
     if (!road && !air) {
       const lift = Math.exp(-(((d - 5.2) / 2.15) ** 2))
@@ -663,7 +683,9 @@ export class Course {
         c.restore()
       } else {
         const y = 304 + (this.wrecked ? 0 : Math.sin(t * 24))
-        rearGanado(c, player, y, 1.12, t, this.hit > 0 || this.speed < 0.83, this.damage, !this.wrecked)
+        const brake = this.hit > 0 || this.speed < 0.83
+        if (this.rear) this.rear(c, player, y, brake, this.damage)
+        else rearGanado(c, player, y, 1.12, t, brake, this.damage, !this.wrecked)
         if (this.hit > 0.39) fragments(c, player, 1.16 - this.hit, this.impactSide)
       }
       if (this.mode === 'casa') {
@@ -719,6 +741,7 @@ export class Course {
       b(461, 12, 82, 22, '#101225e3')
       label(Math.round(this.speed * 76) + ' km/h', 502, 27, 12, ice, true)
       if (this.notice > 0) tip(c, this.msg, pink)
+      else if (this.destination === 'fuga') return
       else if (t < 6) tip(c, 'A / D   Girar     W   Acelerar\nS   Frenar')
       else if (this.goal - d < 4)
         tip(c, this.destination ? errands[this.destination].hint : 'Armería a la derecha   →', gold)

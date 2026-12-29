@@ -1,12 +1,13 @@
 import type { Chapter } from './portadas'
 
-// Se conservan las cinco claves del juego para abrir partidas de versiones previas.
+// Se conservan las claves del juego para abrir partidas de versiones previas.
 const keys = {
   prologo: 'paradise.prologo.1',
   fishing: 'paradise.pesca.v1',
   gear: 'paradise.equipate.v1',
   lab: 'paradise.labfees.v1',
   scratch: 'paradise.scratch.v1',
+  unwanted: 'paradise.unwanted.v1',
 }
 const order = Object.keys(keys) as Chapter[]
 const last = 'paradise.actual.v1'
