@@ -404,10 +404,9 @@ export class Unwanted {
     }
     if (this.stage === 'almacen' && d > 13 && d < 17)
       speech = 'Jason   •   El almacén está junto al muelle.'
-    r.draw(c, !!speech)
+    r.draw(c, speech)
     if (r.wrecked) return
     if (this.stage === 'fuga') return this.escape.draw(c, r)
-    if (speech) bottom(speech)
     if (this.stage === 'ruta' && d > 26 && d < 30) {
       b(439, 231, 189, 51, '#111224de')
       l('HAMLET', 531, 259, 27, ice, true, 'Title')

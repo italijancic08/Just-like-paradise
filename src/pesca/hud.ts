@@ -20,7 +20,11 @@ export function vitals(hp = 100, stamina = 1, ability = 1, active = false) {
   })
 }
 
-export function tip(c: C, text: string, col = ice, bottom = 356) {
+// El objetivo ocupa la última fila. Las indicaciones y las voces comparten la fila superior.
+const objectiveTop = 326
+const aboveObjective = objectiveTop - 4
+
+export function tip(c: C, text: string, col = ice, bottom = aboveObjective) {
   c.save()
   c.font = '10px Space,sans-serif'
   const rows: string[] = []
@@ -45,6 +49,27 @@ export function tip(c: C, text: string, col = ice, bottom = 356) {
 export function objective(c: C, str: string) {
   c.font = '11px Space,sans-serif'
   const w = Math.min(302, c.measureText(str).width + 24)
-  b(320 - w / 2, 326, w, 20, '#130e24e6')
-  label(str, 320, 340, Math.min(11, (11 * (w - 18)) / c.measureText(str).width), '#d9a0ff', true)
+  b(320 - w / 2, objectiveTop, w, 20, '#130e24e6')
+  label(str, 320, objectiveTop + 14, Math.min(11, (11 * (w - 18)) / c.measureText(str).width), '#d9a0ff', true)
+}
+
+export function routeDialogue(c: C, speech: string, hasObjective: boolean) {
+  const [who, text] = speech.split(/\s+[·•]\s+/, 2)
+  const color = who === 'Jason' ? '#7be5ff' : who === 'Cal' ? '#ffd47a' : '#ff92bf'
+  const bottom = hasObjective ? aboveObjective : 356
+  // Dejar libres el radar, el altímetro y los controles táctiles.
+  c.save()
+  c.font = '10px Space,sans-serif'
+  const name = who.toUpperCase()
+  const nameWidth = Math.ceil(c.measureText(name).width)
+  c.font = '11px Space,sans-serif'
+  const natural = c.measureText(text).width
+  const width = Math.min(302, nameWidth + 32 + Math.ceil(natural))
+  const x = Math.round(320 - width / 2)
+  b(x, bottom - 22, width, 22, '#111123ef')
+  b(x, bottom - 22, 3, 22, color)
+  label(name, x + 10, bottom - 7, 10, color)
+  b(x + 16 + nameWidth, bottom - 16, 1, 11, color)
+  label(text, x + 23 + nameWidth, bottom - 7, Math.min(11, 11 * (width - nameWidth - 32) / natural), ice)
+  c.restore()
 }

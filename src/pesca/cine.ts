@@ -393,8 +393,6 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
   const bri = (x: number, y: number, z: number, d = -1, pose?: Pose, v = '') =>
     cast('Brian', x, y, z, d, pose, v)
   c.save()
-  const captions = text && id !== 'sms'
-  if (captions) c.translate(0,30)
   const zoom =
     id.startsWith('bino') ||
     is('portonCarga', 'carga', 'polvo', 'titulo', 'puente', 'pasada', 'bulto')
@@ -1368,11 +1366,10 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     b(i * 6, 0, 6, 360, '#0b092011')
     b(634 - i * 6, 0, 6, 360, '#0b092011')
   }
-  b(0, 0, 640, captions?49:19, '#080914')
-  b(0, captions?341:311, 640, captions?19:49, '#080914')
+  b(0, 0, 640, 19, '#080914')
+  b(0, 311, 640, 49, '#080914')
   if (text && id !== 'sms') {
     c.save()
-    c.translate(0,-311)
     const faces: Record<string, number> = {
       Jason: 0,
       Lucía: 1,

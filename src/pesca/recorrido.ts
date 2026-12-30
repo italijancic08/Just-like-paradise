@@ -1,6 +1,6 @@
 import { wheel } from './timon'
 import { itemChange } from '../objetos'
-import { vitals, objective, tip } from './hud'
+import { vitals, objective, routeDialogue, tip } from './hud'
 import { Track } from './gps'
 import { actor, box as b, poly as p, gradient, glow, label } from '../arte'
 import { fall, fragments } from './accidente'
@@ -16,7 +16,6 @@ import {
   mint,
   ice,
   pink,
-  tag,
   arrow,
   line,
   local,
@@ -461,7 +460,7 @@ export class Course {
     if (this.distance >= this.goal) return 'done'
     return ''
   }
-  draw(c: C, speaking = false) {
+  draw(c: C, speech = '') {
     const road = this.road,
       air = this.air,
       t = this.time,
@@ -729,7 +728,8 @@ export class Course {
     if (this.hit > 0.89) b(0, 0, 640, 360, '#ff514841')
     if (this.wrecked) return
     vitals(road ? 100 * (1 - this.damage / 3) : 100)
-    objective(c, this.destination ? errands[this.destination].title : routes[this.mode][0])
+    const title = this.destination ? errands[this.destination].title : routes[this.mode][0]
+    if (title) objective(c, title)
     if (!road) {
       const next = this.next
       if (air || (next && t >= 15 + 20 * next.id)) {
@@ -762,7 +762,7 @@ export class Course {
       road,
       air,
     )
-    if (speaking) return
+    if (speech) return routeDialogue(c, speech, !!title)
     if (this.mode === 'moto' || this.mode === 'ganado') {
       const speedX = this.checkpoint ? 175 : 502
       b(speedX - 41, 12, 82, 22, '#101225e3')
@@ -786,14 +786,7 @@ export class Course {
     else if (this.notice > 0) tip(c, this.msg, this.hit > 0 ? pink : gold)
     else if (t < 5) tip(c, hint)
     else if ((piece * 4) % 1 > 0.34 && (piece * 4) % 1 < 0.74 && radio[this.mode][n])
-    {
-      const [who,text]=radio[this.mode][n].split('  ·  ')
-      const color=who==='Jason'?'#7be5ff':who==='Cal'?'#ffd47a':'#ff92bf'
-      b(144,10,352,39,'#111123e8')
-      b(144,10,3,39,color)
-      label(who.toUpperCase(),320,25,10,color,true)
-      label(text,320,40,11,ice,true)
-    }
+      routeDialogue(c, radio[this.mode][n], !!title)
     else if (!this.next && !road)
       tip(
         c,
