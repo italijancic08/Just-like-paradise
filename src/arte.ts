@@ -30,8 +30,13 @@ function imageFor(key: string) {
 async function register(key: string, src: string) {
   const im = document.createElement('img')
   const loaded = await new Promise<boolean>((resolve) => {
-    im.onload = () => resolve(true)
-    im.onerror = () => resolve(false)
+    const finish = (ok: boolean) => {
+      clearTimeout(timeout)
+      resolve(ok)
+    }
+    const timeout = window.setTimeout(() => finish(false), 10000)
+    im.onload = () => finish(true)
+    im.onerror = () => finish(false)
     im.src = src
   })
   im.onload = im.onerror = null
@@ -85,9 +90,25 @@ async function restoreFishingArt() {
   if (!missing.length || location.protocol === 'file:') return
   // Solo las instalaciones incompletas solicitan el respaldo local.
   try {
-    const response = await fetch('./respaldo-pesca.json')
-    if (!response.ok) throw new Error('HTTP ' + response.status)
-    const backup: Backup = await response.json()
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 4000)
+    let response: Response
+    try {
+      response = await fetch('./respaldo-pesca.json', { signal: controller.signal })
+    } catch (error) {
+      clearTimeout(timeout)
+      throw error
+    }
+    if (!response.ok) {
+      clearTimeout(timeout)
+      throw new Error('HTTP ' + response.status)
+    }
+    let backup: Backup
+    try {
+      backup = await response.json()
+    } finally {
+      clearTimeout(timeout)
+    }
     for (const key of missing) {
       const entry = backup[key]
       if (!entry?.src.startsWith('data:image/png;base64,')) continue
@@ -105,7 +126,7 @@ export async function load() {
   for (let i = 0; i < resources.length; i += 4)
     await Promise.all(resources.slice(i, i + 4).map(([key, src]) => register(key, src)))
   await restoreFishingArt()
-  await document.fonts.ready
+  // Las fuentes tienen una espera limitada durante el arranque principal.
 }
 
 // Si también falta el respaldo, usar una variante compatible y su propia tabla de animaciones.

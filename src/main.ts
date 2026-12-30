@@ -60,6 +60,20 @@ import {
   type Link,
 } from './ruta'
 
+// Compatibilidad con páginas de entrada anteriores.
+const gameRoot = document.getElementById('game') ?? document.body
+for (const [id, tag, content] of [
+  ['pause', 'button', 'Ⅱ'],
+  ['skip', 'div', 'ESC · OMITIR'],
+  ['dialog', 'div', '<img id="portrait" alt="" /><div><b id="who"></b><p id="line"></p></div><small>↵</small>'],
+] as const) {
+  if (document.getElementById(id)) continue
+  const element = document.createElement(tag)
+  element.id = id
+  element.hidden = true
+  element.innerHTML = content
+  gameRoot.append(element)
+}
 const $ = (id: string) => document.getElementById(id)!
 const show = (id: string, visible = true) => ($(id).hidden = !visible)
 const held = new Set<string>(),
@@ -1765,9 +1779,13 @@ window.addEventListener('pointercancel', () => {
   held.delete('fire')
   held.delete('mouse')
 })
-$('pause').onclick = pauseGame
-$('skip').onclick = skip
-$('dialog').onclick = () => {
+// Los controles HTML pueden no estar presentes en una página antigua.
+const pauseButton = document.getElementById('pause')
+const skipButton = document.getElementById('skip')
+const dialogPanel = document.getElementById('dialog')
+if (pauseButton) pauseButton.onclick = pauseGame
+if (skipButton) skipButton.onclick = skip
+if (dialogPanel) dialogPanel.onclick = () => {
   if (!paused && lines.length) pendingAdvances++
 }
 document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((el) => {
@@ -1859,7 +1877,12 @@ class Prologue extends Phaser.Scene {
     }
   }
 }
-Promise.all([art.load(), document.fonts.load('20px Title'), document.fonts.load('12px Space')])
+// Las fuentes pueden fallar o quedar pendientes en el servidor de desarrollo.
+const fontsReady = Promise.race([
+  Promise.allSettled([document.fonts.load('20px Title'), document.fonts.load('12px Space')]),
+  new Promise<void>((resolve) => window.setTimeout(resolve, 5000)),
+])
+Promise.all([art.load(), fontsReady])
   .then(() => {
     new Phaser.Game({
       type: Phaser.CANVAS,
@@ -1875,6 +1898,6 @@ Promise.all([art.load(), document.fonts.load('20px Title'), document.fonts.load(
     })
   })
   .catch((e) => {
-    $('loading').textContent = 'Error de carga. Vuelve a abrir JUGAR.html.'
+    $('loading').textContent = 'Error de carga. Recarga la página y revisa la consola del navegador.'
     console.error(e)
   })
