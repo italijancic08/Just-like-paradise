@@ -286,7 +286,7 @@ export function highway(
   cars: Car[],
   player: number,
   curvature: (s: number) => number,
-  checkpoint?: { next: number; side: number },
+  checkpoint?: { next: number; side: number; heading: number; junction:number; branch:number },
 ) {
   const daylight = mode !== 'cal' && mode !== 'casa'
   const inland = mode === 'hamlet' ? limit((d / roadScale - 19) / 8)
@@ -302,20 +302,35 @@ export function highway(
     sunset.addColorStop(1, tint([255,237,193],[255,214,151]))
     c.fillStyle = sunset
     c.fillRect(0, 0, 640, 124)
-    const x = 457 - 36*inland + (center(0.1) - 320) * 0.24
+    const x = 457 - 36*inland + (checkpoint ? -330 * checkpoint.heading : (center(0.1) - 320) * 0.24)
     const y = 55 + 24*inland
     disc(c, x, y, 23 + 2*inland, tint([255,249,223],[255,221,161]))
     glow(x, y, 110 - 35*inland, '#ffd47594')
     c.globalAlpha = inland
-    for (let j = 0; j < 8; j++) {
-      const u = (j * 125 + x * 0.2 - d * 1.3 + 880) % 880 - 75
-      b(u, 52 + j % 3 * 9, 11, 72, '#54334b')
-      b(u, 56 + j % 3 * 9, 11, 5, '#e5ad91')
-      for (let k=0;k<11;k++) b(u+k*4, 46 + j%3*9 - k*2 + 2*Math.sin(t+k), 13, 9, '#6226483c')
+    // El horizonte cambia de silueta al pasar del centro a los muelles.
+    const district=zone(mode,d).name
+    const industrial=district==='Distrito industrial'||district==='Depósito H.P.D.'
+    for(let j=0;j<16;j++){
+      const u=(j*61+x*0.42-d*3+1952)%976-140
+      const h=20+rnd(j*17)*54
+      if(industrial && j%5===1){
+        b(u,39,9,85,'#54334b')
+        b(u,44,9,5,'#e5ad91')
+        for(let k=0;k<10;k++) b(u+k*4,33-k*2+2*Math.sin(t+k),13,8,'#62264836')
+      }else if(district==='Riverside' && j%4===0){
+        line(c,u,121,u,57,5,'#654159')
+        line(c,u-24,68,u+84,68,5,'#654159')
+        line(c,u,57,u+68,68,2,'#654159')
+        b(u+70,68,2,24,'#654159')
+      }else{
+        b(u,124-h,28+17*rnd(j),h,'#794859')
+        if(j%3===1)b(u+8,116-h,12,8,'#673d55')
+        for(let k=0;k<h-9;k+=8)b(u+3,128-h+k,20,2,'#d6927877')
+      }
     }
     c.restore()
   }
-  horizon(c, mode, d, !daylight, center(0.08) - 320)
+  horizon(c, mode, d, !daylight, checkpoint ? -760*checkpoint.heading : center(0.08) - 320)
   // Distancia inversa de la misma proyección que usan coches y objetos.
   for (let y = 122; y < 360; y++) {
     const q = (y - 121) / 173,
@@ -395,6 +410,15 @@ export function highway(
         )
       if (mode === 'casa' && band) b(x + q * (Math.sin(n) * 12 + 57), y, q * 31, 1, '#fbbdb72d')
     }
+    // Bocacalle en el mundo, sin indicador de distancia ni flechas flotantes.
+    if(checkpoint?.branch && Math.abs(s-checkpoint.junction)<0.57){
+      const side=checkpoint.branch
+      b(x+side*(w-2),y,side*640,1,pavement)
+      if(Math.abs(s-checkpoint.junction)>0.54)b(x+side*w,y,side*640,1,ice)
+      if(Math.abs(s-checkpoint.junction)<0.017)b(x+side*w,y,side*640,1,gold)
+      b(x-side*w,y,3*q,1,ice)
+      continue
+    }
     if (cross) {
       for (const side of [-1, 1]) {
         const start = x + side * (w + q * 38)
@@ -465,28 +489,20 @@ export function highway(
   // La salida usa la misma distancia y perspectiva que el tráfico y el eje de la ruta.
   if (checkpoint && checkpoint.side) {
     const { next, side } = checkpoint
-    add(next, side * 128, () => {
-      b(-110,-6,220,12,'#ffdb7470')
-      b(-110,-4,220,3,gold)
-      for (let i=0; i<3; i++) {
-        const y=-22-i*19
-        p('#ffdc86cd',-54,y,0,y-15,54,y,54,y+8,0,y-7,-54,y+8)
-      }
-    })
-    add(next, side * 252, () => {
-      b(-5,-130,10,130,ink)
-      b(-33,-132,66,76,ink)
-      b(-30,-129,60,70,gold)
-      for (const x of [-15, 9]) {
-        p(ink,side*(x-9),-120,side*(x+3),-120,side*(x+19),-95,
-          side*(x+3),-68,side*(x-9),-68,side*(x+7),-95)
-      }
-      glow(0,-133,25+7*Math.sin(t*10),'#ffb352b9')
+    const street = next < 10 ? 'RIVER RD' : next < 15 ? 'BAY ST' : next < 20 ? '3RD AVE' : next < 25 ? 'OAK ST' : 'PIER RD'
+    add(next+0.48,side*249,()=>{
+      b(-4,-145,8,146,'#383047')
+      b(-93,-160,186,60,ice)
+      b(-90,-157,180,54,'#14645f')
+      label(side<0?'←  '+street:street+'  →',0,-120,28,ice,true,'Title')
+      b(-34,-97,68,11,ink)
+      for(const k of [-1,0,1])b(k*20-7,-95,14,6,gold)
     })
   }
   for (let i = Math.floor(d) - 1; i <= d + 20; i++) {
     const { bridge, woods, marina, suburb, street, hamlet, name } = zone(mode, i)
     for (const side of [-1, 1]) {
+      if(checkpoint?.branch===side && Math.abs(i-checkpoint.junction)<1)continue
       const edge = roadWidth(mode, i)
       const seed = i * 17 + side * 5 + (mode === 'cal' ? 8 : 0)
       const r = rnd(seed)
@@ -533,26 +549,53 @@ export function highway(
           b(-6, -44, 12, 6, ice)
         })
       } else if (hamlet && junction(i) > 0.6) {
-        add(i, side * (edge + 200), () => block(c, seed, name, t))
-        add(i + 0.46, side * (edge + 482), () => {
-          const h = 260 + rnd(seed+99)*210
-          b(-191,-h,382,h,'#534055')
-          b(-190,-h,380,7,'#dd9979')
-          for (let level=30;level<h-20;level+=48) {
-            b(-185,-h+level,370,26,'#382e48')
-            for (let u=0;u<10;u++)
-              b(-177+u*36,4-h+level,27,18,rnd(u+seed+level)<0.36 ? '#efb268' : '#71546b')
+        const park=name==='Riverside'&&side===-1||r<0.16
+        const freight=name==='Distrito industrial'||name==='Depósito H.P.D.'
+        if(park){
+          add(i,side*(edge+186),()=>{
+            if(name==='Riverside'){
+              b(-104,-33,208,32,'#46899b')
+              for(let k=0;k<12;k++)b(rnd(seed+k)*187-101,-30+k*2,17,1,'#ffc897')
+              for(const x of [-95,-40,15,70])b(x,-31,5,31,ink)
+              b(-105,-26,210,4,ink)
+            }else{
+              b(-103,-21,206,21,'#384856')
+              for(let k=0;k<19;k++)disc(c,k*11-99,-24,12+rnd(k)*11,k%2?'#386353':'#274654')
+            }
+            palm(-58,0,157+r*170,seed)
+            palm(66,0,124+r*103,seed+1)
+            for(const x of [-28,27])b(x,-26,5,26,ink)
+            for(const y of [-27,-20,-12])b(-34,y,70,5,'#ad6745')
+          })
+        }else if(freight&&r<0.53){
+          add(i,side*(edge+184),()=>{
+            for(let n=0;n<(seed%2?2:3);n++){
+              const y=-68*(n+1),x=-105+n*9
+              b(x,y,207,68,ink)
+              b(x+3,y+3,201,62,['#346270','#ad513e','#846956'][Math.abs(seed+n)%3])
+              for(let j=0;j<27;j++)b(x+7+j*7,y+6,3,55,'#17143451')
+              b(x+7,y+19,104,29,'#30263c')
+              label(n?'PORT 04':'ATLANTIC',x+58,y+41,22,ice,true,'Title')
+            }
+          })
+        }else add(i,side*(edge+177),()=>block(c,seed,name,t))
+        if(!park && i%3!==0)add(i+0.46,side*(edge+410+r*130),()=>{
+          const h=190+rnd(seed+99)*280,w=170+r*201
+          b(-w/2,-h,w,h,['#534055','#67485a','#40445b'][Math.abs(seed)%3])
+          for(let y=15;y<h-24;y+=34){
+            b(-w/2,-h+y,w,23,'#382e48')
+            for(let j=4;j<w-20;j+=25)b(j-w/2,3-h+y,20,15,rnd(j+seed+y)<0.28?'#efb268':'#71546b')
           }
-          if (seed%3===0) {
-            for (const x of [-62,56]) b(x,-h-76,6,76,ink)
-            line(c,-59,-h,58,-h-72,4,ink)
-            line(c,58,-h,-59,-h-72,4,ink)
-            b(-72,-h-164,144,92,'#754155')
-            b(-68,-h-161,18,86,'#985760')
-            b(-73,-h-149,146,4,ink)
-            b(-73,-h-89,146,4,ink)
-            p(ink,-84,-h-164,0,-h-205,84,-h-164)
-            label('HAMLET',0,-h-106,32,gold,true,'Title')
+          if(side===1 && i===({hamlet:55,fuga:14,pintura:7,almacen:4} as Record<string,number>)[mode]){
+            for(const x of [-46,40])b(x,-h-47,6,47,ink)
+            b(-57,-h-118,114,71,'#754155')
+            for(const y of [60,107])b(-58,-h-y,116,5,ink)
+            p(ink,-67,-h-118,0,-h-150,67,-h-118)
+            label('HAMLET',0,-h-76,25,gold,true,'Title')
+          }else if(seed%2===0){
+            b(-34,-h-27,66,27,'#44364e')
+            b(6,-h-79,3,55,ink)
+            b(5,-h-79,5,4,pink)
           }
         })
         if (i % 3 === 0) add(i + 0.22, side * (edge + 67), () => {
@@ -769,6 +812,24 @@ export function channel(
 function block(c: C, seed: number, name: string, t: number) {
   const old = name === 'Old Hamlet' || name === 'Riverside'
   const variant = Math.abs(seed) % 6
+  if((old && variant===1)||(!old&&variant===5)){
+    const col=old?'#c65065':'#147675'
+    b(-119,-121,238,121,ink)
+    b(-115,-116,230,111,'#e4a373')
+    b(-103,-79,206,68,'#31435a')
+    for(let j=0;j<6;j++){
+      b(-100+34*j,-76,30,56,j%2?'#dd9277':'#8ab4b3')
+      b(-98+34*j,-66,23,3,ice)
+    }
+    b(-132,-113,264,38,col)
+    b(-132,-113,264,3,gold)
+    label(old?'MOONLIGHT   •   MOTEL':'HAMLET   •   FUEL',0,-85,25,ice,true,'Title')
+    b(-93,-185,7,74,ink)
+    disc(c,-89,-186,38,ink)
+    disc(c,-89,-186,35,col)
+    label(old?'VACANCY':'24 H',-89,-179,old?16:23,gold,true,'Title')
+    return
+  }
   const shops = old
     ? ['THE MARLIN','HAMLET HOTEL','LA LUNA','RIVER BAR','DINER 24H','SOUTH BANK']
     : ['AUTO PARTS','IRON WORKS','FREIGHT 04','HARDWARE','TIRE CO.','HAMLET GAS']
@@ -798,7 +859,7 @@ function block(c: C, seed: number, name: string, t: number) {
       b(-87+k*37,-49,26,4,ink)
     }
     for(let k=0;k<13;k++)b(-104+k*16,-82,16,19,k%2 ? ice : '#be5559')
-    for(let j=0;j<3;j++) {
+    for(let j=0;j<3 && -h+91+j*51<0;j++) {
       b(-113,-h+40+j*51,79,6,ink)
       line(c,-110,-h+40+j*51,-41,-h+91+j*51,5,ink)
     }

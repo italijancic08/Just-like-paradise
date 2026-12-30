@@ -108,7 +108,13 @@ function caption(c: C, [who, text]: Speech) {
   b(591, 312, 26, 17, '#3f3a51')
   l('E', 604, 324, 11, ice, true)
 }
-function menu(c: C, s: Menu, color: number) {
+type VehicleMenu = {
+  palette: ReadonlyArray<{ name: string; body: string; trim: string; dark: string }>
+  model: string
+  damaged: boolean
+}
+export function menu(c: C, s: Menu, color: number, vehicle?: VehicleMenu) {
+  const palette = vehicle?.palette ?? colors
   const paint = s === 'pintura',
     done = s === 'salir',
     motor = s === 'motor'
@@ -119,14 +125,14 @@ function menu(c: C, s: Menu, color: number) {
   b(13, 82, 204, 2, '#e7b858')
   l('COASTAL', 24, 72, 25, gold, false, 'Title')
   l('AUTO CARE', 131, 71, 17, ice, false, 'Title')
-  l('VAPID   /   ’70 GANADO', 24, 101, 10, '#abbbc9')
+  l(vehicle?.model ?? 'VAPID   /   ’70 GANADO', 24, 101, 10, '#abbbc9')
   l(title.toUpperCase(), 24, 125, 18, ice, false, 'Title')
   b(20, 135, 190, 30, ice)
-  l(paint ? colors[color].name : option, 26, 154, 12, ink)
+  l(paint ? palette[color].name : vehicle && !vehicle.damaged ? 'Revisar vehículo' : option, 26, 154, 12, ink)
   if (!done) l('GRATIS', 164, 154, 10, '#14615b')
   else l('→', 184, 154, 13, ink)
   if (paint) {
-    colors.forEach((f, i) => {
+    palette.forEach((f, i) => {
       const x = 24 + i * 31
       b(x - 2, 175, 27, 26, i === color ? gold : '#465166')
       b(x, 177, 23, 22, f.body)
@@ -149,10 +155,10 @@ function menu(c: C, s: Menu, color: number) {
     motor
       ? 'MOTOR   /   ORIGINAL'
       : done
-        ? 'PINTURA   /   ' + colors[color].name.toUpperCase()
+        ? 'PINTURA   /   ' + palette[color].name.toUpperCase()
         : paint
           ? 'COSMÉTICOS   /   PINTURA BRILLANTE'
-          : 'CARROCERÍA   /   DAÑADA',
+          : vehicle && !vehicle.damaged ? 'CARROCERÍA   /   INTACTA' : 'CARROCERÍA   /   DAÑADA',
     408,
     325,
     11,
@@ -287,7 +293,7 @@ export class Scratch {
   private get near() {
     const h = this.hero
     const [x, y] =
-      this.stage === 'casa' ? [158, 288] : this.stage === 'patio' ? [148, 258] : [347, 293]
+      this.stage === 'casa' ? [152, 288] : this.stage === 'patio' ? [148, 258] : [347, 293]
     return Math.hypot(h.x - x, h.y - y) < 61
   }
   step(dt: number, down: Keys, tap: Keys, advance: boolean) {
@@ -393,7 +399,7 @@ export class Scratch {
     if (s === 'patio' || s === 'volver') h.x = Math.max(180, h.x)
     if (s === 'casa') h.x = Math.min(378, h.x)
     // El jugador camina delante de la camioneta, nunca encima del capó.
-    if (s === 'casa' ? h.x < 316 : h.x > 194 && h.x < 474) h.y = Math.max(284, h.y)
+    if (s === 'casa' ? h.x < 290 : h.x > 194 && h.x < 474) h.y = Math.max(284, h.y)
     if (h.x === oldX && h.y === oldY) h.move = h.running = false
     if (h.move && Math.floor(old / 4) !== Math.floor(h.cycle / 4)) fx('gravel')
     this.stamina = limit(this.stamina + dt * (h.move && sprint ? -0.19 : 0.2))
@@ -409,7 +415,7 @@ export class Scratch {
     const home = ['inicio', 'casa', 'subir'].includes(s)
     const boarding = s === 'subir' || s === 'subirTaller'
     const end = s === 'despedida' || s === 'final' || s === 'fin'
-    const base = home ? 175 : 331
+    const base = home ? 133 : 331
     const arrival = s === 'llegada'
     const open = ['abrir', 'volver', 'subirTaller'].includes(s)
       ? s === 'abrir'
@@ -423,9 +429,9 @@ export class Scratch {
       : s === 'subir'
         ? -372 * limit((t - 2.52) / 1.27) ** 2
         : s === 'final'
-          ? 590 * limit((t - 0.5) / 2.6) ** 2
+          ? -590 * limit((t - 0.5) / 2.6) ** 2
           : s === 'fin'
-            ? 590
+            ? -590
             : 0
     const x = base + travel
     const getOut = arrival ? t - 1.56 : boarding ? 1.8 - t : 0
@@ -467,14 +473,10 @@ export class Scratch {
     const shake = boarding && t > 1.6 && t < 2.51 ? Math.sin(t * 45) * 1.2 : 0
     if (s === 'inicio') {
       const u = ease(t / 2.52)
-      actor('duval', 421 - 84 * u, 235 + 61 * u, t > 4.15 ? 'phone' : 'walk', 1, t * 8, 1.07)
+      actor('duval', 421 - 84 * u, 235 + 61 * u, t > 4.15 ? 'phone' : u >= 1 ? 'idle' : 'walk', 1, t * 8, 1.07)
     }
-    // Se estaciona apuntando a la salida izquierda. La escalera queda detrás de la caja.
+    // La trompa queda hacia la derecha. Sale de reversa por la izquierda.
     c.save()
-    if (home) {
-      c.translate(x * 2, 0)
-      c.scale(-1, 1)
-    }
     ganado(
       c,
       x,
@@ -486,6 +488,7 @@ export class Scratch {
       travel !== 0,
       door,
       exit,
+      !arrival && travel<0,
     )
     if ((boarding && t > 1.63) || (arrival && t < 1.8)) smoke(c, x + 99, 216, t, 0.8)
     c.restore()
@@ -529,7 +532,7 @@ export class Scratch {
       s === 'revision'
         ? 404 - 569 * (1 - ease(t / 1.55))
         : s === 'salida'
-          ? 404 + 486 * ease((t - 1.68) / 1.85)
+          ? 404 - 590 * ease((t - 1.68) / 1.85)
           : 404
     c.save()
     if (s === 'revision') camera(c, 340, 177, 1.04 + 0.17 * ease(t / 3.2))
@@ -561,6 +564,7 @@ export class Scratch {
         (s === 'revision' && t < 1.55) || (s === 'salida' && t > 1.68),
         door,
         exit,
+        s==='salida' && t>1.6,
       )
     }
     if (closed < 1) hood(c, x, y, 1.08, 1 - closed)
@@ -613,14 +617,14 @@ export class Scratch {
     } else if (s === 'casa' || s === 'patio' || s === 'volver') {
       const talk = s === 'patio'
       vitals(100, this.stamina)
-      marker(s === 'casa' ? 158 : talk ? 148 : 347, talk ? 160 : 146, a)
+      marker(s === 'casa' ? 152 : talk ? 148 : 347, talk ? 160 : 146, a)
       tip(
         c,
         this.near
           ? talk
             ? 'E   Hablar con Joey'
             : 'E   Subir a la Ganado'
-          : 'WASD   Moverse    Mayús   Correr',
+          : 'W, A, S, D   Moverse    Mayús   Correr',
         this.near ? gold : ice,
       )
       goal(c, talk ? 'HABLA CON JOEY' : s === 'casa' ? 'SUBE A TU GANADO' : 'VUELVE A LA CAMIONETA')

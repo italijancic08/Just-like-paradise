@@ -194,7 +194,11 @@ function boat(c: C, x: number, y: number, t: number, tilt: number) {
   c.restore()
 }
 export class Course {
-  checkpoint?: { next: number; side: number }
+  checkpoint?: NonNullable<Parameters<typeof highway>[8]> & {
+    readonly curve: number
+    readonly turning: boolean
+    paintCrossing(c: C, route: Course): void
+  }
   rear?: (c: C, x: number, y: number, brake: boolean, damage: number) => void
   track: Track
   mode: Mode
@@ -260,6 +264,17 @@ export class Course {
               : [0.36, 0.55, 0.28, 0.62][i],
         ),
       )
+    }
+  }
+  // Los vehículos de la recta anterior continúan por su calle. Repoblar la
+  // avenida por delante del jugador sin reiniciar distancia, daños ni velocidad.
+  enterAvenue() {
+    this.targets.length = 0
+    this.nextHorn = this.time
+    this.oncoming = false
+    this.spawnIn = 1.45
+    for (const [i, gap] of [4.5, 6.5, 9, 11].entries()) {
+      if (this.distance + gap < this.goal) this.spawn(this.distance + gap, i % 2 === 1)
     }
   }
   private spawn(d: number, oncoming: boolean) {
@@ -338,7 +353,8 @@ export class Course {
     this.speed += (speed * (this.hit > 0.48 ? 0.23 : 1) - this.speed) * dt * 3
     // El reloj de lanzamiento es independiente del acelerador. Cada bulto queda a flote hasta recogerlo.
     this.distance += dt * this.speed
-    if (this.road) {
+    // Crossing conserva su propia copia del tránsito de la calle anterior.
+    if (this.road && !this.checkpoint?.turning) {
       this.spawnIn -= dt
       if (this.spawnIn <= 0 && this.distance < this.goal - 5) {
         this.spawn(this.distance + (this.oncoming ? 10.8 : 8.5), this.oncoming)
@@ -387,6 +403,7 @@ export class Course {
       this.vh += (up * 0.68 - this.vh) * dt * 6
       this.h = limit(this.h + this.vh * dt)
     }
+    if (this.checkpoint?.turning) return ''
     for (const e of this.targets) {
       if (e.done || (this.mode === 'lancha' && this.time < 15 + 20 * e.id)) continue
       const dz = e.d - this.distance,
@@ -701,6 +718,7 @@ export class Course {
       if (last && storm > 0.36) rain(c, t, limit((storm - 0.36) * 1.4) * 0.87)
     } else boat(c, player, 298, t, 0.043 * this.vx)
     c.restore()
+    if (this.checkpoint?.turning) this.checkpoint.paintCrossing(c, this)
     if (this.hit > 0.89) b(0, 0, 640, 360, '#ff514841')
     if (this.wrecked) return
     vitals(road ? 100 * (1 - this.damage / 3) : 100)
@@ -708,7 +726,7 @@ export class Course {
     if (!road) {
       const next = this.next
       if (air || (next && t >= 15 + 20 * next.id)) {
-        local(c, 11, 181, 0.87)
+        local(c, 11, 198, 0.87)
         c.translate(-245, -12)
         b(245, 12, 150, 24, '#101225df')
         b(255, 23, 130, 2, '#5a5365')
@@ -716,7 +734,7 @@ export class Course {
         b(316 + this.x * 55, 21, 9, 6, mint)
         c.restore()
         if (air) {
-          local(c, 147, 211, 0.76)
+          local(c, 147, 228, 0.76)
           c.translate(-602, -105)
           b(602, 105, 23, 146, '#101225de')
           b(612, 114, 2, 128, '#75748e')
@@ -738,8 +756,9 @@ export class Course {
       air,
     )
     if (this.mode === 'moto' || this.mode === 'ganado') {
-      b(461, 12, 82, 22, '#101225e3')
-      label(Math.round(this.speed * 76) + ' km/h', 502, 27, 12, ice, true)
+      const speedX = this.checkpoint ? 175 : 502
+      b(speedX - 41, 12, 82, 22, '#101225e3')
+      label(Math.round(this.speed * 76) + ' km/h', speedX, 27, 12, ice, true)
       if (this.notice > 0) tip(c, this.msg, pink)
       else if (this.destination === 'fuga') return
       else if (t < 6) tip(c, 'A / D   Girar     W   Acelerar\nS   Frenar')
@@ -759,7 +778,14 @@ export class Course {
     else if (this.notice > 0) tip(c, this.msg, this.hit > 0 ? pink : gold)
     else if (t < 5) tip(c, hint)
     else if ((piece * 4) % 1 > 0.34 && (piece * 4) % 1 < 0.74 && radio[this.mode][n])
-      tag(c, radio[this.mode][n])
+    {
+      const [who,text]=radio[this.mode][n].split('  ·  ')
+      const color=who==='Jason'?'#7be5ff':who==='Cal'?'#ffd47a':'#ff92bf'
+      b(144,10,352,39,'#111123e8')
+      b(144,10,3,39,color)
+      label(who.toUpperCase(),320,25,10,color,true)
+      label(text,320,40,11,ice,true)
+    }
     else if (!this.next && !road)
       tip(
         c,

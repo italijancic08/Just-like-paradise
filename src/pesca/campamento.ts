@@ -61,53 +61,6 @@ const dock = { x: 980, y: 104 },
   W = 1510,
   H = 826
 const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y)
-function blocked(x: number, y: number, r = 0) {
-  if (
-    x < 37 + r ||
-    x > W - 38 - r ||
-    y > H - 39 - r ||
-    (y < 142 + r && (x < 927 + r || x > 1034 - r || y < 79 + r))
-  )
-    return true
-  return blocks.some(([u, v, w, h]) => x >= u - r && x <= u + w + r && y >= v - r && y <= v + h + r)
-}
-// Intervalo de intersección de todo el segmento, incluso en esquinas o vallas finas.
-function firstCover(a: XY, b: XY, projected: boolean) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y
-  let first = Infinity
-  for (const block of blocks) {
-    const [x, y, w, h] = block
-    const xmax = x + w + 2,
-      xmin = x - 2
-    // Cubrir tanto la huella como la cara visible en la proyección a la altura del pecho.
-    const ymax = y + h + (projected ? 33 / depth : 0),
-      ymin = y - 2
-    let enter = 0,
-      exit = 1
-    if (!dx) {
-      if (a.x < xmin || a.x > xmax) continue
-    } else {
-      const left = (xmin - a.x) / dx,
-        right = (xmax - a.x) / dx
-      enter = Math.max(enter, Math.min(left, right))
-      exit = Math.min(exit, Math.max(left, right))
-    }
-    if (!dy) {
-      if (a.y < ymin || a.y > ymax) continue
-    } else {
-      const top = (ymin - a.y) / dy,
-        bottom = (ymax - a.y) / dy
-      enter = Math.max(enter, Math.min(top, bottom))
-      exit = Math.min(exit, Math.max(top, bottom))
-    }
-    if (enter <= exit) first = Math.min(first, enter)
-  }
-  return first
-}
-function sight(a: XY, b: XY, enemy = false) {
-  return firstCover(a, b, enemy) === Infinity
-}
 function obstacle(c: C, [x, y, w, h, k]: Obstacle) {
   b(x + 6, y + 7, w + 3, h + 3, '#1c152968')
   b(x - 2, y - 2, w + 4, h + 4, ink)
@@ -142,7 +95,8 @@ function obstacle(c: C, [x, y, w, h, k]: Obstacle) {
 }
 // Vista lateral con profundidad de movimiento. El plano de las balas pasa por el pecho.
 const depth = 0.56
-const ground = (y: number) => y * depth + 86
+export const ground = (y: number) => y * depth + 86
+export const toFloor = (y: number) => (y - 86) / depth
 const chest = (y: number) => ground(y) - 31
 function cover(c: C, block: Obstacle) {
   const [x, y, w, h, k] = block,
@@ -203,34 +157,93 @@ function cover(c: C, block: Obstacle) {
     }
   }
 }
-// Buscar un rodeo corto por las esquinas libres sin atravesar la cobertura.
-const corners: XY[] = blocks
-  .flatMap(([x, y, w, h]) =>
-    [x - 17, x + w + 17].flatMap((u) => [y - 17, y + h + 17].map((v) => ({ x: u, y: v }))),
-  )
-  .filter((a) => !blocked(a.x, a.y, 13))
-function pass(a: XY, b: XY) {
-  const n = Math.ceil(dist(a, b) / 5)
-  for (let i = 1; i < n; i++)
-    if (blocked(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, 13)) return false
-  return true
-}
-const links = corners.map((a) => corners.filter((b) => b !== a && dist(a, b) < 270 && pass(a, b)))
-function detour(a: XY, goal: XY) {
-  const queue = corners
-    .filter((b) => dist(a, b) < 250 && pass(a, b))
-    .map((b) => ({ b, first: b, cost: dist(a, b) }))
-  const visited = new Set<XY>()
-  while (queue.length) {
-    queue.sort((x, y) => x.cost + dist(x.b, goal) - y.cost - dist(y.b, goal))
-    const { b, first, cost } = queue.shift()!
-    if (visited.has(b)) continue
-    visited.add(b)
-    if (pass(b, goal)) return first
-    for (const q of links[corners.indexOf(b)])
-      if (!visited.has(q)) queue.push({ b: q, first, cost: cost + dist(b, q) })
+// Colisiones, líneas de tiro y caminos deben usar las mismas coberturas de cada escenario.
+function navigation(blocks: Obstacle[], yard = false) {
+  function blocked(x: number, y: number, r = 0) {
+    if (yard) {
+      if (x < 18 + r || x > 622 - r || y < toFloor(106) || y > toFloor(298)) return true
+    } else if (
+      x < 37 + r ||
+      x > W - 38 - r ||
+      y > H - 39 - r ||
+      (y < 142 + r && (x < 927 + r || x > 1034 - r || y < 79 + r))
+    )
+      return true
+    if (yard) {
+      const pad = Math.min(r, 6)
+      return blocks.some(([u, v, w, h]) =>
+        x > u - pad && x < u + w + pad && y > v - pad / depth && y < v + h + pad / depth)
+    }
+    return blocks.some(([u, v, w, h]) => x >= u - r && x <= u + w + r && y >= v - r && y <= v + h + r)
   }
+  // Intervalo de intersección de todo el segmento, incluso en esquinas o vallas finas.
+  function firstCover(a: XY, b: XY, projected: boolean) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    let first = Infinity
+    for (const block of blocks) {
+      const [x, y, w, h] = block
+      const xmax = x + w + 2,
+        xmin = x - 2
+      // Cubrir tanto la huella como la cara visible en la proyección a la altura del pecho.
+      const ymax = y + h + (projected && !yard ? 33 / depth : 0),
+        ymin = y - 2
+      let enter = 0,
+        exit = 1
+      if (!dx) {
+        if (a.x < xmin || a.x > xmax) continue
+      } else {
+        const left = (xmin - a.x) / dx,
+          right = (xmax - a.x) / dx
+        enter = Math.max(enter, Math.min(left, right))
+        exit = Math.min(exit, Math.max(left, right))
+      }
+      if (!dy) {
+        if (a.y < ymin || a.y > ymax) continue
+      } else {
+        const top = (ymin - a.y) / dy,
+          bottom = (ymax - a.y) / dy
+        enter = Math.max(enter, Math.min(top, bottom))
+        exit = Math.min(exit, Math.max(top, bottom))
+      }
+      if (enter <= exit) first = Math.min(first, enter)
+    }
+    return first
+  }
+  function sight(a: XY, b: XY, enemy = false) {
+    return firstCover(a, b, enemy) === Infinity
+  }
+  // Buscar un rodeo corto por las esquinas libres sin atravesar la cobertura.
+  const corners: XY[] = blocks
+    .flatMap(([x, y, w, h]) =>
+      [x - 17, x + w + 17].flatMap((u) => [y - 17, y + h + 17].map((v) => ({ x: u, y: v }))),
+    )
+    .filter((a) => !blocked(a.x, a.y, 13))
+  function pass(a: XY, b: XY) {
+    const n = Math.ceil(dist(a, b) / 5)
+    for (let i = 1; i < n; i++)
+      if (blocked(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, 13)) return false
+    return true
+  }
+  const links = corners.map((a) => corners.filter((b) => b !== a && dist(a, b) < 270 && pass(a, b)))
+  function detour(a: XY, goal: XY) {
+    const queue = corners
+      .filter((b) => dist(a, b) < 250 && pass(a, b))
+      .map((b) => ({ b, first: b, cost: dist(a, b) }))
+    const visited = new Set<XY>()
+    while (queue.length) {
+      queue.sort((x, y) => x.cost + dist(x.b, goal) - y.cost - dist(y.b, goal))
+      const { b, first, cost } = queue.shift()!
+      if (visited.has(b)) continue
+      visited.add(b)
+      if (pass(b, goal)) return first
+      for (const q of links[corners.indexOf(b)])
+        if (!visited.has(q)) queue.push({ b: q, first, cost: cost + dist(b, q) })
+    }
+  }
+  return { blocked, pass, detour, firstCover, sight }
 }
+const sunrise = navigation(blocks)
 type Stain = XY & { time: number; dx: number; dy: number; fatal: boolean }
 function blood(a: Stain, t: number, floor: boolean) {
   const age = t - a.time,
@@ -382,6 +395,10 @@ function map(c: C) {
       y = rnd(i + 2) * (south - 168) + 168
     b(x, y, 3 + rnd(i * 7) * 11, 1 + (i % 2), i % 3 ? '#76493941' : '#f1d29681')
   }
+  // Primero el hidroavión y sus amarras, luego las tablas y los postes del muelle.
+  plane(c, 969, 87, 1, 0, 0, true)
+  line(c,932,121,924,126,2,'#d8c591')
+  line(c,1015,121,1044,126,2,'#d8c591')
   for (let i = 0; i < 10; i++) b(916, 126 + 5 * i, 129, 4, '#b2794e')
   for (let i = 0; i < 5; i++) {
     const x = 921 + 30 * i
@@ -389,7 +406,6 @@ function map(c: C) {
     b(x, 118, 7, 4, ice)
     if (i < 4) line(c, x, 126, x + 30, 126, 2, '#f4bf86')
   }
-  plane(c, 959, 100, 1, 0, 0, true)
   for (const x of [43, 280, 707, 1090, 1310]) {
     caravan(c, x, 154, 124, 53, x % 9)
     b(x + 135, 68, 4, 90, '#6b4941')
@@ -447,7 +463,16 @@ function map(c: C) {
   }
   c.restore()
 }
+type YardSetup = {
+  hero: XY
+  guards: (XY & { angle: number })[]
+  cover: [number, number, number, number][]
+  shells: number
+}
 export class Camp {
+  private yard?: Obstacle[]
+  private capacity = 12
+  private nav = sunrise
   focus = new Focus()
   hero = { x: 92, y: 553 }
   friend = { ...don }
@@ -478,7 +503,15 @@ export class Camp {
     this.blood.push({ x: a.x, y: a.y, time: this.time, dx: s.vx / v, dy: s.vy / v, fatal })
   }
   bg?: HTMLCanvasElement
-  constructor(rescued = false, previous?: Camp) {
+  constructor(rescued = false, previous?: Camp, yard?: YardSetup) {
+    if (yard) {
+      // El patio trabaja en coordenadas de pantalla. Copiar los pies al plano
+      // de combate sin modificar al Walker que retoma el control al terminar.
+      this.yard = yard.cover.map(([x, y, w, h]) => [x, toFloor(y), w, h / depth, 'car'])
+      this.nav = navigation(this.yard, true)
+      this.hero = { x: yard.hero.x, y: toFloor(yard.hero.y) }
+      this.ammo = this.capacity = yard.shells
+    }
     if (rescued) {
       this.rescued = true
       if (previous) {
@@ -487,7 +520,7 @@ export class Camp {
       }
       this.hero = { x: don.x - 46, y: don.y }
     }
-    const points = rescued
+    const points = yard ? yard.guards.map(({ x, y }) => [x, toFloor(y)]) : rescued
       ? [
           [1071, 389],
           [910, 274],
@@ -512,13 +545,14 @@ export class Camp {
         wounds: [],
         hp: 2,
         delay: 0.64 + rnd(i) * 0.78,
-        angle: 2,
+        angle: yard?.guards[i].angle ?? 2,
         flash: 0,
-        active: false,
+        active: !!yard,
       }),
     )
   }
   get cam() {
+    if (this.yard) return { x: 0, y: 0 }
     return {
       x: limit(Math.round(this.hero.x - 320), -shore, W - 640),
       y: limit(Math.round(chest(this.hero.y) - 189), 0, ground(H - 39) - 318),
@@ -531,11 +565,11 @@ export class Camp {
     return this.enemies.filter((v) => v.hp > 0)
   }
   get near() {
-    return dist(this.hero, this.goal) < 51 && (!this.rescued || dist(this.friend, dock) < 88)
+    return !this.yard && dist(this.hero, this.goal) < 51 && (!this.rescued || dist(this.friend, dock) < 88)
   }
   move(a: XY, dx: number, dy: number) {
-    if (!blocked(a.x + dx, a.y, 13)) a.x += dx
-    if (!blocked(a.x, a.y + dy, 13)) a.y += dy
+    if (!this.nav.blocked(a.x + dx, a.y, 13)) a.x += dx
+    if (!this.nav.blocked(a.x, a.y + dy, 13)) a.y += dy
   }
   fire(a: XY, angle: number, bad = false, aimY?: number) {
     const speed = bad ? 192 : 583
@@ -551,6 +585,7 @@ export class Camp {
     fx(bad ? 'enemy' : 'shot', bad ? (a.x - this.hero.x) / 285 : 0)
   }
   step(dt: number, down: (...k: string[]) => boolean, tap: (...k: string[]) => boolean, mouse: XY) {
+    const { pass, detour, firstCover, blocked, sight } = this.nav
     this.time += dt
     if (this.hp <= 0) {
       this.safe -= dt
@@ -607,14 +642,14 @@ export class Camp {
       : Math.atan2((my - chest(h.y)) / depth, mx - h.x)
     if (this.reload > 0) {
       this.reload -= dt
-      if (this.reload <= 0) this.ammo = 12
-    } else if ((tap('r') && this.ammo < 12) || this.ammo === 0) {
+      if (this.reload <= 0) this.ammo = this.capacity
+    } else if ((tap('r') && this.ammo < this.capacity) || this.ammo === 0) {
       this.reload = 0.93
       fx('reload')
     } else if ((down('fire') || this.queued > 0) && this.timer <= 0) {
       this.queued = 0
       this.ammo--
-      this.timer = 0.155
+      this.timer = this.yard && this.capacity <= 8 ? 0.74 : 0.155
       this.flash = 0.076
       this.fire(h, this.angle, false, target ? limit(my - chest(target.y), -6, 6) : undefined)
     }
@@ -698,7 +733,7 @@ export class Camp {
         } else {
           const hit = this.enemies.find((e) => e.hp > 0 && dist(e, s) < 17)
           if (hit) {
-            hit.hp--
+            hit.hp = Math.max(0, hit.hp - (this.yard && this.capacity <= 8 ? 2 : 1))
             const side = s.vx * Math.cos(hit.angle) > 0 ? -1 : 1
             const first = hit.wounds[0]
             let height = Math.round(s.aimY ?? (hit.hp ? -4 : 5))
@@ -723,8 +758,8 @@ export class Camp {
     if (this.near && tap('e', 'enter') && (this.rescued || !this.left.length)) return 'done'
     return ''
   }
-  draw(c: C, mouse: XY) {
-    if (!(this.bg instanceof HTMLCanvasElement) || !this.bg.width || !this.bg.height) {
+  draw(c: C, mouse: XY, paintCover?: (i: number) => void, paintHero?: () => void) {
+    if (!this.yard && (!(this.bg instanceof HTMLCanvasElement) || !this.bg.width || !this.bg.height)) {
       this.bg = undefined
       const buffer = document.createElement('canvas')
       buffer.width = W + shore
@@ -746,7 +781,7 @@ export class Camp {
       h = this.hero
     local(c, -x, -y)
     if (this.bg) c.drawImage(this.bg, -shore, 0)
-    else {
+    else if (!this.yard) {
       c.save()
       map(c)
       c.restore()
@@ -754,15 +789,17 @@ export class Camp {
     const layers: { y: number; paint: () => void }[] = []
     const add = (y: number, paint: () => void) => layers.push({ y, paint })
     for (const a of this.blood) blood(a, t, true)
-    const people = [h, this.friend, ...this.left]
-    for (const block of blocks)
+    const people = this.yard ? [h, ...this.left] : [h, this.friend, ...this.left]
+    const obstacles = this.yard ?? blocks
+    for (const [i, block] of obstacles.entries())
       add(block[1] + block[3], () => {
         const [u, v, w, j] = block
         if (
           people.some((a) => a.x >= u - 14 && a.x <= u + w + 14 && a.y < v + j && a.y > v + j - 135)
         )
           c.globalAlpha = 0.39
-        cover(c, block)
+        if (paintCover) paintCover(i)
+        else cover(c, block)
         c.globalAlpha = 1
       })
     this.enemies.forEach((e, i) =>
@@ -770,13 +807,23 @@ export class Camp {
         const y = chest(e.y)
         if (e.hp <= 0) {
           const age = t - e.fell!
-          fallen(i % 2 ? 'skipper' : 'hunter', e.x, ground(e.y), age, e.facing!)
+          fallen(this.yard ? 'cop' : i % 2 ? 'skipper' : 'hunter', e.x, ground(e.y), age, e.facing!)
           wounds(c, e, t)
           if (age > 0.3) {
             const xx = e.x - 25 * e.facing!
             b(xx, ground(e.y) - 3, 11, 4, ink)
             b(xx + 2, ground(e.y) - 2, 3, 6, ink)
           }
+          return
+        }
+        if (this.yard) {
+          const dir = Math.cos(e.angle) > 0 ? 3 : 1
+          const shot = t - (e.lastShot ?? -1) < 0.09
+          this.focus.enemy(c, e.x, ground(e.y), () => {
+            actor('cop', e.x, ground(e.y), e.flash > 0 ? 'hit' : e.moving && !shot ? 'walk' : 'aim', dir, t * 7, 0.69)
+          })
+          if (shot) glow(e.x + (dir === 3 ? 22 : -22), y, 18, '#ffbd6c')
+          wounds(c, e, t)
           return
         }
         this.focus.enemy(c, e.x, ground(e.y), (layer) =>
@@ -795,7 +842,7 @@ export class Camp {
         wounds(c, e, t)
       }),
     )
-    add(this.friend.y, () =>
+    if (!this.yard) add(this.friend.y, () =>
       body(
         c,
         this.friend,
@@ -809,9 +856,17 @@ export class Camp {
       ),
     )
     add(h.y, () => {
+      if (paintHero) return paintHero()
       const dir = Math.cos(this.angle) > 0 ? 3 : 1
       if (this.hp <= 0) fallen('jfight', h.x, ground(h.y), this.death, dir === 3 ? 1 : -1)
-      else if (this.reload > 0) {
+      else if (this.yard) {
+        const action = this.reload > 0 ? 'loadShell' : this.timer > 0 ? 'shotgun' :
+          this.walk ? 'carryWalk' : 'carryIdle'
+        const frame = this.reload > 0 ? (1 - this.reload / 0.93) * 7.99 :
+          this.timer > 0 ? (1 - this.timer / 0.74) * 7.99 : t * (this.running ? 12 : 8)
+        actor('ride', h.x, ground(h.y), action, dir, frame, 0.69)
+        if (this.flash > 0) glow(h.x + (dir === 3 ? 31 : -31), chest(h.y), 23, '#ffbe68')
+      } else if (this.reload > 0) {
         armed(
           c,
           'jfight',
@@ -829,7 +884,7 @@ export class Camp {
       } else body(c, h, this.angle, 0, t, this.walk, this.flash > 0, this.safe > 0.36, this.running)
     })
     layers.sort((a, b) => a.y - b.y).forEach((l) => l.paint())
-    if (this.rescued || !this.left.length)
+    if (!this.yard && (this.rescued || !this.left.length))
       arrow(this.goal.x, chest(this.goal.y) - 39 + Math.sin(t * 5) * 4)
     for (const s of this.shots) {
       line(
@@ -852,8 +907,21 @@ export class Camp {
     }
     c.restore()
     if (this.safe > 0.34) b(0, 0, 640, 360, '#fd283333')
+    if (this.yard) {
+      if (paintHero) return
+      this.focus.filter(c)
+      vitals(this.hp, this.stamina, this.focus.energy, this.focus.active)
+      b(161, 12, 148, 22, ink)
+      label(this.reload > 0 ? 'Recargando…' : 'Escopeta   ' + this.ammo + ' / ' + this.capacity, 235, 27, 11, gold, true)
+      objective(c, 'GUARDIAS RESTANTES   /   ' + this.left.length)
+      if (this.hp > 0) {
+        if (t < 5) tip(c, 'Clic   Disparar    R   Recargar\nX o clic derecho   Habilidad')
+        sightMark(c, mouse, 'shotgun', limit(this.flash / 0.076))
+      }
+      return
+    }
     this.focus.filter(c)
-    vitals(this.hp, this.stamina, this.focus.energy)
+    vitals(this.hp, this.stamina, this.focus.energy, this.focus.active)
     objective(
       c,
       this.rescued
@@ -872,7 +940,7 @@ export class Camp {
       true,
     )
     // El mapa nunca se desplaza. Se vuelve translúcido para no ocultar al jugador ni la mira.
-    const overlaps = (x: number, y: number) => x < radar.x + radar.w + 12 && y > 196 && y < 333
+    const overlaps = (x: number, y: number) => x < radar.x + radar.w + 12 && y > 213 && y < 350
     c.save()
     if (overlaps(mouse.x, mouse.y) || overlaps(h.x - x, chest(h.y) - y)) c.globalAlpha = 0.31
     mapBase(c)
@@ -895,7 +963,7 @@ export class Camp {
     playerMarker(c, mx(h.x), my(h.y), this.angle + Math.PI / 2)
     mapFrame(c, this.rescued ? 'Muelle de Sunrise' : 'Sunrise RV Park')
     c.restore()
-    if (this.focus.active) tip(c, 'Habilidad especial activa', gold)
+    if (this.focus.active) tip(c, 'Habilidad especial activa', '#efd8ff')
     else if (this.near && (this.rescued || !this.left.length))
       tip(c, this.rescued ? 'E   Subir al hidroavión' : 'E   Ayudar a Donnie', gold)
     else if (t < 7)
@@ -903,7 +971,7 @@ export class Camp {
         c,
         this.rescued
           ? 'Llega al muelle con Donnie.\nUsa E para subir.'
-          : 'WASD   Moverse    Mayús   Correr\nClic   Disparar    R   Recargar\nMantén el clic derecho o X para ralentizar el tiempo.',
+          : 'W, A, S, D   Moverse    Mayús   Correr\nClic   Disparar    R   Recargar\nMantén el clic derecho o X para ralentizar el tiempo.',
       )
     else if (!this.left.length && !this.rescued)
       tip(c, 'Donnie está junto al tráiler del sureste.', gold)

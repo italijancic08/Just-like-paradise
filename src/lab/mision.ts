@@ -2,7 +2,7 @@ import * as saves from '../partidas'
 import { itemChange, clearChanges } from '../objetos'
 import { struggleStep, struggleLimit } from '../forcejeo'
 import { actor, box as b, label as l } from '../arte'
-import { fx, motor, atmosphere, cutEffects, muted, musicMuted } from '../audio'
+import { ringtone, stopRing, fx, motor, atmosphere, cutEffects, muted, musicMuted } from '../audio'
 import { type C, limit, gold, ink, ice, mint, pink } from '../pesca/taller'
 import { Course } from '../pesca/recorrido'
 import { ease } from '../pesca/camioneta'
@@ -10,7 +10,7 @@ import { vitals, tip } from '../pesca/hud'
 import { goal, marker } from '../equipate/local'
 import { Walker, distance, type Keys } from '../equipate/pelea'
 import { Burst, marks } from '../equipate/impactos'
-import { outgoing, message } from '../pesca/telefono'
+import { incoming, outgoing, message } from '../pesca/telefono'
 import {
   bag,
   chestStrap,
@@ -26,7 +26,7 @@ import * as rooms from './lugares'
 
 export const names = {
   ruta: 'Camino a Moonstone',
-  porche: 'Llama a Brian',
+  porche: 'Contesta a Brian',
   entrada: 'Entra a la boutique',
   tienda: 'Cobra el alquiler',
   fondo: 'Ve a la trastienda',
@@ -122,6 +122,7 @@ const after: Partial<Record<Stage, Stage>> = {
 const options = ['calma', 'amenaza', 'directo'] as const
 const talks: Partial<Record<Stage, Speech[]>> = {
   consulta: [
+    ['Brian', 'Jason, ¿ya llegaste a la boutique?'],
     ['Jason', 'Estoy en Moonstone. El letrero dice que está cerrado.'],
     ['Brian', '¿Y ves luz al fondo?'],
     ['Jason', 'Sí. Alguien acaba de esconderse detrás de una camisa.'],
@@ -170,7 +171,7 @@ const room = (s: Stage) => {
   return 'boutique'
 }
 const targets: Partial<Record<Stage, [number, number, string, string]>> = {
-  porche: [320, 250, 'LLAMA A BRIAN DESDE LA ENTRADA', 'Llamar a Brian'],
+  porche: [320, 250, 'CONTESTA LA LLAMADA DE BRIAN', 'Contestar a Brian'],
   entrada: [320, 250, 'ENTRA A MOONSTONE BOUTIQUE', 'Entrar'],
   tienda: [336, 253, 'HABLA CON EL EMPLEADO', 'Cobrar el alquiler'],
   fondo: [575, 248, 'ENTRA A LA TRASTIENDA', 'Abrir puerta'],
@@ -204,6 +205,8 @@ export class LabFees {
   choice = 0
   stamina = 1
   private exhausted = false
+  private ringing = false
+  private ringIn = 0
   private callDelay = 0
   private radio?: HTMLAudioElement
   private nextPlay = 0
@@ -256,6 +259,7 @@ export class LabFees {
     this.noticeTime = 2.45
   }
   pause() {
+    this.ringIn=0
     this.radio?.pause()
     motor('')
     atmosphere('')
@@ -309,6 +313,8 @@ export class LabFees {
     this.pad = undefined
     this.inputQueue = []
     this.stage = s
+    this.ringing=false
+    this.ringIn=0
     h.move = false
     const env = room(s)
     if (room(last) !== env) this.fade = 0.27
@@ -345,7 +351,8 @@ export class LabFees {
     }
     if (s === 'consulta' || s === 'aviso') {
       h.dir = 3
-      fx('dial')
+      if(s==='consulta') stopRing()
+      else fx('dial')
     }
     if (s === 'entrada') {
       h.place(306, 253)
@@ -600,6 +607,11 @@ export class LabFees {
       fx('paper')
       return
     }
+    if(s==='porche' && this.near){
+      this.ringing = true
+      this.ringIn-=dt
+      if(this.ringIn<=0){ ringtone(); this.ringIn=3.5 }
+    }
     if (!this.near || !act) return
     const next: Partial<Record<Stage, Stage>> = {
       porche: 'consulta',
@@ -620,6 +632,7 @@ export class LabFees {
     if (this.stamina >= 0.3) this.exhausted = false
   }
   get near() {
+    if(this.stage==='porche' && this.ringing) return true
     const point = targets[this.stage]
     return !!point && distance(this.hero, { x: point[0], y: point[1] }) < 65
   }
@@ -915,11 +928,12 @@ export class LabFees {
         })
       if (item && this.picking <= 0) tip(c, 'E   Agarrar', gold)
       if (s === 'lab') {
-        if (!item && this.count < 4) tip(c, 'WASD   Moverse\nMantén X para localizar objetos')
+        if (!item && this.count < 4) tip(c, 'W, A, S, D   Moverse\nMantén X para localizar objetos')
         if (this.count < 4) goal(c, 'RECOGE EL ÁCIDO')
         return
       }
     }
+    if(s==='porche' && this.ringing) incoming(c,'Brian',this.t)
     const target = targets[s]
     if (!target) return
     const [x, y, title, action] = target
@@ -943,10 +957,10 @@ export class LabFees {
           ? 'E   Leer libreta'
           : this.near
             ? 'E   ' + action
-            : 'WASD   Moverse    Mayús   Correr',
+            : 'W, A, S, D   Moverse    Mayús   Correr',
         this.near || note ? gold : ice,
       )
-    goal(c, title)
+    goal(c, s==='porche' && !this.near ? 'ACÉRCATE A LA BOUTIQUE' : title)
     if (s === 'tienda' && t < 4) {
       b(468, 275, 172, 43, '#1d0d29d9')
       l('LAB FEES', 553, 303, 24, pink, true, 'Title')
@@ -970,7 +984,7 @@ export class LabFees {
           // Dejar la tarjeta por encima de la banda de subtítulos.
           c.translate(0, -9)
           const last = this.line === talks[s]!.length - 1
-          outgoing(c, 'Brian', t, last ? this.lineDuration - this.age : Infinity)
+          outgoing(c, 'Brian', t, last ? this.lineDuration - this.age : Infinity, s==='consulta')
           c.restore()
         }
         if (speech) caption(c, speech)

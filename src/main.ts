@@ -2,6 +2,9 @@ import {
   Unwanted, names as unwantedNames, progress as unwantedProgress,
   refreshSave as refreshUnwanted, summary as unwantedSummary, type Point as UnwantedPoint,
 } from './unwanted/mision'
+import { tune, radioHUD, stopRadio, choosingRadio } from './radio'
+import { bag } from './botin'
+import { LOST, DYE } from './ruta'
 import * as saves from './partidas'
 import * as ui from './menu'
 import type { Choice } from './menu'
@@ -61,7 +64,8 @@ const $ = (id: string) => document.getElementById(id)!
 const show = (id: string, visible = true) => ($(id).hidden = !visible)
 const held = new Set<string>(),
   taps = new Set<string>()
-const down = (...ks: string[]) => ks.some((k) => held.has(k))
+const down = (...ks: string[]) => ks.some((k) => held.has(k) &&
+  !(choosingRadio() && (k==='arrowleft'||k==='arrowright')))
 const tap = (...ks: string[]) => ks.some((k) => taps.has(k))
 // Conservar pulsaciones distintas aunque el navegador las entregue en un mismo cuadro.
 // Solo los diálogos usan esta cola. Un avance nunca debe activar acciones de juego.
@@ -105,6 +109,7 @@ type Phase =
 type Line = [string, string, string]
 type Save = {
   checkpoint: Phase
+  crossword?: boolean
   friend: boolean
   cash: boolean
   done: boolean
@@ -379,7 +384,8 @@ function goto(p: Phase, fromCheckpoint = false) {
       dir = 3
       traverse = null
       startInAlley = checkpoint === START
-      copX = startInAlley ? -1 : x - 195
+      burst = x>=DYE ? 2 : -1
+      copX = startInAlley || (x>=LOST && x<DYE) ? -1 : x - 195
       jump = jumpBuffer = fail = pressure = grace = landing = 0
       break
     case 'arrest':
@@ -504,6 +510,12 @@ function skip() {
 }
 function update(dt: number) {
   if (paused || phase === 'menu') return
+  const driving = phase==='fishing' ? !!fishing.course?.road && !fishing.failed :
+    phase==='gear' ? gear.stage==='ruta' :
+    phase==='lab' ? lab.stage==='ruta' || lab.stage==='viaje' :
+    phase==='scratch' ? scratch.stage==='ruta' :
+    phase==='unwanted' && !!unwanted.route && !unwanted.failure
+  tune(dt,driving,down,tap,fishing.mouse)
   tickChanges(dt)
   const battle =
     phase === 'fishing'
@@ -511,7 +523,7 @@ function update(dt: number) {
       : phase === 'gear' && gear.stage === 'pelea'
         ? gear.fight
         : undefined
-  if (battle) {
+  if (battle && !('wheel' in battle && (battle.wheel || down('q')))) {
     const enemies = 'left' in battle ? battle.left : battle.alive
     const armed = !('gun' in battle) || battle.gun
     dt = battle.focus.tick(dt, down('mouse', 'x'), armed && battle.hp > 0 && enemies.length > 0)
@@ -530,7 +542,10 @@ function update(dt: number) {
   )
   if (phase === 'unwanted') {
     const prev = unwanted.stage
-    unwanted.step(dt, down, tap, unwanted.cinematic && takeAdvance())
+    unwanted.step(dt, down, tap, unwanted.cinematic && takeAdvance(), fishing.mouse)
+    const canvas = document.querySelector('canvas')
+    const cursor = unwanted.combat ? 'none' : ''
+    if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor
     if (prev !== unwanted.stage) pendingAdvances = 0
     show('skip', unwanted.cinematic)
     show('pause')
@@ -588,7 +603,7 @@ function update(dt: number) {
     if (gear.finished)
       panel(
         'Equípate<br><em>completada</em>',
-        gear.test ? 'FIN DE LA PRUEBA' : 'MORELAND 850   /   SALDO $' + gear.save.cash,
+        gear.test ? 'FIN DE LA PRUEBA' : (gear.rifle?'FUSIL C-20':'MORELAND 850')+'   /   SALDO $' + gear.save.cash,
         [
           ['Volver al menú', home],
           ['Repetir misión', () => gearAt(true, 'inicio')],
@@ -652,7 +667,7 @@ function update(dt: number) {
           ? 'E  ·  Llamar a Wilson'
           : near && !progress.friend
             ? 'E  ·  Hablar con la reclusa'
-            : 'WASD o flechas  ·  Moverse      E  ·  Interactuar',
+            : 'W, A, S, D o flechas  ·  Moverse      E  ·  Interactuar',
       )
       if (action() && near && !progress.friend) {
         dir = 1
@@ -727,10 +742,22 @@ function update(dt: number) {
     case 'cafe': {
       move(dt, 50, 589, 265, 319)
       const door = x > 520 && y < 310
+      const puzzle = !progress.crossword && Math.hypot(x-345,y-253)<71
+      if(puzzle && action()){
+        anim='idle'
+        dir=2
+        fx('paper')
+        say([
+          ['Cliente','¿Me ayudas? Cinco letras. «Deja huella en el papel».','andrew'],
+          ['Lucía','¿Tinta?','gray'],
+          ['Cliente','¡Encaja! Gracias, muchacha.','andrew'],
+        ],()=>{ progress.crossword=true;record('cafe') })
+        break
+      }
       objective(
         `Recuerdo  /  ${art.cafeName}`,
         'Sal del café y busca el auto.',
-        door ? 'E  ·  Salir' : x > 520 ? 'Acércate a la puerta   ↑' : 'Dirígete a la salida   →',
+        puzzle ? 'E  ·  Ayudar con el crucigrama (opcional)' : door ? 'E  ·  Salir' : x > 520 ? 'Acércate a la puerta   ↑' : 'Dirígete a la salida   →',
       )
       if (door && action()) {
         fx('door')
@@ -803,7 +830,8 @@ function update(dt: number) {
       break
     }
     case 'grab': {
-      if (time >= 0.65 && time - dt < 0.65) itemChange('Fajo de billetes')
+      if (time >= 0.48 && time-dt < 0.48) fx('slide')
+      if (time >= 0.65 && time - dt < 0.65) itemChange('Bolsa de billetes marcados')
       const elapsed = time - scenes.STRUGGLE
       if (elapsed < 0) break
       if (tap('e', ' ')) {
@@ -860,7 +888,7 @@ function update(dt: number) {
       }
       if (time > 3.05 && time - dt <= 3.05) {
         fx('cuffs')
-        if (progress.cash) itemChange('Fajo de billetes', -1)
+        if (progress.cash && x<DYE) itemChange('Bolsa de billetes marcados', -1)
         itemChange('Gafas de sol', -1)
       }
       for (const [at, sound] of [
@@ -930,7 +958,16 @@ function safePoint(at: number) {
   progress.roof = checkpoint = at
   record('street')
 }
+let burst = -1
 function runRoute(dt: number) {
+  if(burst>=0) {
+    burst+=dt
+    if(burst<0.88){
+      anim='panic'
+      objective('Mercado del Sol','¡Los billetes estaban marcados!', 'La tinta te delata. ¡Corre!')
+      return
+    }
+  }
   if (startInAlley && time < scenes.RUN) {
     if (time >= scenes.DROP && time - dt < scenes.DROP) {
       fx('duct')
@@ -938,7 +975,7 @@ function runRoute(dt: number) {
     }
     return
   }
-  if (copX < 0 && time >= scenes.RELEASE + 2) {
+  if (copX < 0 && checkpoint < LOST && time >= scenes.RELEASE + 2) {
     // Entra por la izquierda si la salida de servicio ya quedó fuera del plano.
     copX = x > 300 ? x - 226 : Math.min(x - 50, 84)
   }
@@ -963,7 +1000,7 @@ function runRoute(dt: number) {
       y = groundAt(x)
       jump = jumpBuffer = pressure = grace = landing = 0
       traverse = null
-      copX = x - 195
+      copX = x >= LOST && x < DYE ? -1 : x - 195
       dir = 3
       anim = 'idle'
     }
@@ -990,6 +1027,7 @@ function runRoute(dt: number) {
     if (k >= 1) {
       fx('land')
       safePoint((x = traverse.link.end + 8))
+      if(x===LOST){copX=-1;pressure=0;fx('door')}
       landing = 0.23
       y = groundAt(x)
       traverse = null
@@ -1033,6 +1071,19 @@ function runRoute(dt: number) {
   for (const g of GAPS) {
     if (x > g.end + 24 && !jump && checkpoint < g.end) safePoint(g.end + 18)
   }
+  if (x >= DYE && burst < 0 && !jump) {
+    burst=0
+    anim='panic'
+    fx('hit')
+    fx('splash')
+    itemChange('Bolsa de billetes marcados',-1)
+    safePoint(DYE)
+  }
+  if(burst>=0 && burst<1.25){
+    objective('Mercado del Sol','¡Los billetes estaban marcados!', 'La tinta te delata. ¡Corre!')
+    return
+  }
+  if(burst>=1.25 && copX<0) { copX=x-215; fx('radio') }
   // Recupera distancia en rectas. Una maniobra nunca cuesta presión.
   if (copX >= 0) {
     const distance = x - copX
@@ -1058,6 +1109,9 @@ function runRoute(dt: number) {
           : 'Prepárate para saltar el hueco'
         : 'Mayús + →  ·  Correr'
   const goal =
+    x >= DYE ? '¡Te vieron! Corre hacia la avenida.' :
+    x >= LOST ? 'Perdiste al policía. Cruza el mercado.' :
+    x >= 3273 ? 'Trepa al mercado para despistarlo.' :
     y > 245 && x < LINKS[0].end
       ? 'Cruza el callejón y trepa.'
       : x < LINKS[2].end
@@ -1065,7 +1119,7 @@ function runRoute(dt: number) {
         : x < LINKS[4].end
           ? 'Llega a la escalera de emergencia.'
           : 'Corre hacia la avenida.'
-  objective('Policía  /  Búsqueda activa', goal, hint, pressure > 0.02 ? pressure : -1)
+  objective(x>=LOST && x<DYE ? 'Mercado del Sol' : 'Policía  /  Búsqueda activa', goal, hint, pressure > 0.02 ? pressure : -1)
 }
 function diamond(x: number, y: number) {
   const b = y + Math.sin(clock * 4) * 3
@@ -1162,6 +1216,13 @@ function render() {
   }
   if (phase === 'cafe') {
     art.cafe(t)
+    art.actor('andrew',345,251,lines[0]?.[0]==='Cliente'?'talk':'idle',1,t*3,1.01)
+    art.box(320,204,23,17,'#fbdeb2')
+    for(let i=0;i<35;i++)art.box(322+i%7*3,206+Math.floor(i/7)*3,2,2,i%6===0?'#312543':'#ae977d')
+    if(!progress.crossword && !lines.length) {
+      art.box(337,140,17,17,'#241734')
+      art.label('?',345,153,14,'#62f8d0',true)
+    }
     art.actor('gray', x, y, anim, dir, frame)
     diamond(568, 167)
   }
@@ -1223,7 +1284,9 @@ function render() {
           : jump
             ? (1 - jump / 0.88) * 7
             : frame,
+      1, burst>=0,
     )
+    bag(ctx,x-cam,y,dir,t,burst,fail>0?1-fail:0)
     if (landing > 0) art.dust(x - cam, y, 1 - landing / 0.23)
 
     art.routeMeter(x, copX, pressure)
@@ -1235,6 +1298,7 @@ function render() {
   }
   if (phase !== 'fishing' && !$('hud').hidden && !lines.length && !cut()) vitals(100, stamina)
   if (phase !== 'menu' && phase !== 'end') drawChanges(ctx)
+  radioHUD(ctx)
   if (dissolve) {
     if (s >= 0.84) dissolve = undefined
     else {
@@ -1246,6 +1310,9 @@ function render() {
   ctx.restore()
 }
 function freeze() {
+  stopRadio()
+  const canvas = document.querySelector('canvas')
+  if (canvas) canvas.style.cursor = ''
   paused = true
   held.clear()
   taps.clear()
@@ -1424,9 +1491,9 @@ function help() {
   const detail = {
     prologo: 'Sigue los objetivos de Lucía. En Payday Loan, mantén E para intimidar y suéltala antes de recoger el dinero. Pulsa E varias veces para liberarte.',
     fishing: 'Recoge los tres paquetes en la lancha. En el campamento, busca cobertura, libera a Donnie y acompáñalo al muelle. En vuelo, atraviesa los aros.',
-    gear: 'Ve a la armería, habla con Andrew y compra la Moreland. Busca cobertura en el estacionamiento y vuelve a la moto.',
+    gear: 'Ve a la armería, habla con Andrew y elige un arma larga. Busca cobertura en el estacionamiento y vuelve a la moto.',
     lab: 'Cobra el alquiler en Moonstone, revisa la trastienda y lleva la bolsa al depósito de Brian.',
-    unwanted: 'En el depósito camina fuera de los conos y usa E en cada marca. Arranca el Phoenix pulsando E tres veces en verde. Para perder a la policía, cruza tres de los cinco desvíos por el lado indicado a 60 km/h o más. Repinta el auto, estacionalo en la zona verde de Brian y ve a la tienda.',
+    unwanted: 'Evita los conos y usa E en cada marca. Si te detectan, apunta con el mouse y dispara con clic. Alinea los dos discos con A/D y las flechas. En la fuga, toma las salidas indicadas hasta perder las estrellas. Repinta el Phoenix y entrégalo a Brian.',
     scratch: 'Lleva la Ganado al taller. Habla con Joey, alinea la camioneta y elige cómo repararla y pintarla.',
   }
   ui.page({ title: 'Ayuda', summary: titles[currentChapter()],
@@ -1438,13 +1505,14 @@ function controls() {
   const back = () => settings(3)
   ui.page({ title: 'Controles', summary: 'Teclado y mouse', back,
     info: [
-      'WASD o flechas   ·   Moverse      Mayús   ·   Correr',
+      'W, A, S, D o flechas   ·   Moverse      Mayús   ·   Correr',
       'E   ·   Interactuar, comprar o avanzar el diálogo',
       'Espacio   ·   Saltar, trepar o esquivar',
       'Forcejeo   ·   Pulsar E o espacio repetidamente',
       'Mouse   ·   Apuntar      Clic   ·   Disparar o golpear',
       'Tienda   ·   Mantener E o clic derecho para apuntar',
-      'Q   ·   Cambiar arma o puños      R   ·   Recargar',
+      'Mantén Q   ·   Rueda de armas      R   ·   Recargar',
+      'Conducción   ·   Mantén R o usa 1, 2, 3. 0 apaga la radio',
       'Clic derecho   ·   Bloqueo o cámara lenta con arma',
       'A / D   ·   Girar      W / S   ·   Velocidad o altura',
       'P   ·   Pausa      Esc   ·   Omitir, pausar o volver',
@@ -1518,6 +1586,7 @@ function restartMission() {
   }
 }
 function pauseGame() {
+  stopRadio()
   if (paused || phase === 'menu') return
   silence()
   if (phase === 'unwanted') unwanted.pause()
@@ -1640,7 +1709,9 @@ window.addEventListener('mousedown', (e) => {
   if (!(e.target instanceof HTMLCanvasElement) || paused) return
   if (
     e.button === 0 &&
-    (phase === 'gear' ? gear.stage === 'pelea' : phase === 'fishing' && fishing.camp)
+    ((phase === 'gear' && gear.stage === 'pelea') ||
+      (phase === 'unwanted' && unwanted.combat) ||
+      (phase === 'fishing' && fishing.camp))
   ) {
     fishing.pointer(e)
     press('fire')
@@ -1661,7 +1732,9 @@ window.addEventListener('pointerdown', (e) => {
     e.target instanceof HTMLCanvasElement
   ) {
     fishing.pointer(e)
-    if (phase === 'unwanted') unwanted.click(fishing.mouse.x, fishing.mouse.y)
+    if (phase === 'unwanted' && unwanted.combat) {
+      if (e.pointerType !== 'mouse') press('fire')
+    } else if (phase === 'unwanted') unwanted.click(fishing.mouse.x, fishing.mouse.y)
     else if (phase === 'scratch') scratch.click(fishing.mouse.x, fishing.mouse.y)
     else lab.click(fishing.mouse.x, fishing.mouse.y)
     return
@@ -1679,7 +1752,7 @@ window.addEventListener('pointerdown', (e) => {
   if (e.button === 2) press('mouse')
 })
 window.addEventListener('pointermove', (e) => {
-  if ((phase === 'fishing' || phase === 'gear') && !paused) fishing.pointer(e)
+  if (!paused) fishing.pointer(e)
   if (phase === 'lab' && !paused && lab.stage === 'decision' && e.pointerType === 'mouse') {
     fishing.pointer(e)
     lab.hover(fishing.mouse.x, fishing.mouse.y)

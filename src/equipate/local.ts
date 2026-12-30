@@ -34,6 +34,35 @@ function fish(c: C, x: number, y: number, z: number) {
   disc(c, -16, -2, 2, ink)
   c.restore()
 }
+export function rifle(c:C,x:number,y:number,z:number,extended=false,angle=0){
+  local(c,x,y,z,angle)
+  const steel='#59677a', brass='#bd9365'
+  b(0,0,47,8,ink)
+  p(ink,0,-1,26,-1,30,6,9,16,0,16)
+  p(steel,3,2,23,2,23,5,8,12,3,12)
+  b(9,4,7,2,ink)
+  b(37,-4,46,16,ink)
+  b(39,-2,43,10,steel)
+  b(39,-2,43,2,'#94a8bd')
+  b(52,-10,15,7,ink)
+  b(55,-8,9,3,'#699ca5')
+  b(56,2,19,4,ink)
+  b(58,3,13,1,brass)
+  p(ink,43,9,54,9,48,25,38,25)
+  b(50,14,11,2,ink)
+  b(59,10,2,5,ink)
+  const h=extended?29:23
+  p(ink,64,8,76,8,81,h-1,68,h)
+  p('#8d6847',66,11,75,11,78,h-3,70,h-2)
+  b(81,-3,40,12,ink)
+  b(82,-1,37,8,brass)
+  for(let j=0;j<7;j++)b(84+j*5,1,3,4,'#634a40')
+  b(120,0,33,5,ink)
+  b(120,0,30,1,'#9cabbc')
+  b(144,-2,10,8,ink)
+  b(126,-6,3,7,ink)
+  c.restore()
+}
 export function shotgun(c: C, x: number, y: number, z: number, extended = false, angle = 0) {
   local(c, x, y, z, angle)
   p('#130f19', 0, 0, 22, 0, 35, 3, 49, 0, 55, 8, 46, 12, 35, 10, 24, 12, 1, 19)
@@ -138,6 +167,11 @@ export function lot(c: C, t: number, truck: number, bike = true) {
   fish(c, 369, 52, 0.81)
   l('TACKLE', 448, 50, 14, ice, true)
   l('& SHOT', 448, 68, 14, gold, true)
+  b(290,88,60,32,ink)
+  b(292,90,56,26,cream)
+  for(let j=0;j<7;j++) b(292,90+j*4,56,2,red)
+  b(292,90,24,14,'#223863')
+  for(let j=0;j<4;j++)for(let i=0;i<5;i++) b(293+i*4+j%2*2,91+j*3,2,1,ice)
   b(138, 146, 92, 24, '#151d2e')
   l('AMMU-NATION', 184, 162, 11, pink, true)
   b(413, 145, 71, 26, '#151d2e')
@@ -246,7 +280,8 @@ export function storeRoom(c: C, t: number, talk: boolean) {
   title('SALIDA', 95, 321, 20)
   glow(312, 183, 156, '#ffba6828')
 }
-export function catalog(c: C, cash: number, plus: boolean) {
+export function catalog(c: C, cash: number, plus: boolean, carbine=false) {
+  const base=carbine?430:350
   b(0, 0, 640, 360, '#0d0a19b9')
   b(57, 30, 526, 304, ink)
   b(60, 33, 520, 298, '#242333')
@@ -256,24 +291,25 @@ export function catalog(c: C, cash: number, plus: boolean) {
   l('EFECTIVO', 474, 53, 9, cream, true)
   l('$' + cash, 532, 65, 22, ice, true, 'Title')
   b(60, 82, 520, 24, '#121320')
-  l('ARMAS LARGAS    /    ESCOPETAS', 76, 98, 11, ice)
-  l('01  /  01', 530, 98, 10, pink, true)
+  l(carbine?'ARMAS LARGAS    /    FUSILES':'ARMAS LARGAS    /    ESCOPETAS', 76, 98, 11, ice)
+  l(carbine?'02  /  02':'01  /  02', 530, 98, 10, pink, true)
   for (let i = 0; i < 21; i++) b(60 + i * 25, 110, 1, 119, '#fcdda30a')
   for (let i = 0; i < 5; i++) b(60, 110 + 25 * i, 520, 1, '#fcdda30a')
   glow(296, 177, 216, '#d49d5735')
-  shotgun(c, 104, 178, 2.78, plus, -0.07)
+  if(carbine) rifle(c,111,163,2.65,plus,-0.06)
+  else shotgun(c, 104, 178, 2.78, plus, -0.07)
   l('FORTUNE & SON', 76, 127, 11, gold)
-  title('MORELAND 850', 167, 151, 24, ice)
-  l('$350', 528, 140, 23, mint, true, 'Title')
+  title(carbine?'FUSIL C-20':'MORELAND 850', 167, 151, 24, ice)
+  l('$'+base, 528, 140, 23, mint, true, 'Title')
   b(76, 231, 488, 34, '#38394a')
   b(76, 231, 3, 34, gold)
-  l('‹   ' + (plus ? 'Depósito ampliado' : 'Depósito estándar') + '   ›', 164, 252, 13, ice, true)
-  l((plus ? '8' : '6') + ' cartuchos', 366, 252, 11, gold, true)
+  l('‹   ' + (carbine?'Cargador':'Depósito') + (plus?' ampliado':' estándar') + '   ›', 164, 252, 13, ice, true)
+  l(carbine?(plus?'30 balas':'20 balas'):(plus ? '8' : '6') + ' cartuchos', 366, 252, 11, gold, true)
   l(plus ? '+ $60' : 'Incluido', 519, 252, 11, mint, true)
-  l('A / D   Cambiar depósito', 76, 283, 11, ice)
-  l('Saldo final    $' + (cash - 350 - (plus ? 60 : 0)), 491, 283, 12, mint, true)
+  l('W / S   Arma      A / D   Capacidad', 76, 283, 11, ice)
+  l('Saldo final    $' + (cash - base - (plus ? 60 : 0)), 491, 283, 12, mint, true)
   b(60, 296, 520, 35, red)
-  l('E    COMPRAR Y EQUIPAR     $' + (plus ? 410 : 350), 213, 318, 13, ice, true)
+  l('E    COMPRAR Y EQUIPAR     $' + (base+(plus?60:0)), 213, 318, 13, ice, true)
   l('RETROCESO   Volver', 501, 318, 10, cream, true)
 }
 export function dialogue(who: string, text: string) {
@@ -295,10 +331,7 @@ export function dialogue(who: string, text: string) {
   l('E', 576, 321, 11, ice, true)
 }
 export function goal(c: C, text: string) {
-  c.save()
-  c.translate(0, 34)
   objective(c, text)
-  c.restore()
 }
 export function marker(x: number, y: number, t: number) {
   y += Math.sin(t * 5) * 3

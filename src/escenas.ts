@@ -1,3 +1,5 @@
+import { bag, shutters } from './botin'
+import { DYE } from './ruta'
 import { pistol } from './pesca/manos'
 import { aftermath, caption, endTime } from './tommy'
 // Planos del recuerdo. El tiempo de escena controla las acciones que ocurren una única vez.
@@ -595,6 +597,7 @@ export function robbery(
     0,
     aim ? ease(fill / 0.3) * 5 : panic ? 5 + sin(t * 2) : t * 4,
   )
+  if(taking || release) shutters(release?1:ease((s-0.45)/0.78))
   counter()
   if (paid || (taking && s < 0.45)) bills()
   if (aim || taking) {
@@ -643,6 +646,8 @@ export function robbery(
     const f = ease(s / 0.62)
     actor('masked', 217 + 11 * f, 284 - 2 * f, s < 0.62 ? 'punch' : 'idle', 3, 7 * f)
   } else actor('masked', x, y, anim, dir, frame)
+  if(taking && s>=0.65) bag(c,212+u*5+jolt-2*push,284,3,t)
+  if(release) bag(c,s<FREED?217+11*ease(s/0.62):x,s<FREED?284:y,dir,t)
   if (taking && push > 0) {
     c.save()
     c.globalAlpha = push
@@ -660,11 +665,12 @@ function detainedInside(c: C, t: number, s: number) {
   c.save()
   focus(c, 212, 221, 2.03 - 0.57 * Math.sin(Math.PI * s / 2.35))
   shop(t, true)
+  shutters(1)
   actor('clerk', 211, 238, 'panic', 0, 5)
   counter()
   actor(free ? 'client' : 'struggleC', 243 + 63 * free, 287,
     free ? 'walk' : 'grab', free ? 3 : 1, free ? free * 7 : t * 3)
-  actor(free ? 'masked' : 'struggleL', 217, 284, free ? 'cuffs' : 'trapped',
+  actor(free ? 'masked' : 'struggleL', 217, 284, free ? 'idle' : 'trapped',
     free ? 1 : 3, free ? 0 : t * 3)
   actor('p38_0', 39 + 143 * enter, 251 + 38 * enter,
     enter < 1 ? 'run' : 'aim', 3, enter * 14)
@@ -707,7 +713,9 @@ export function custody(c: C, t: number, s: number, x: number, from: number, inS
       !hit ? 'run' : fall === 0 ? 'panic' : 'fall',
       3,
       !hit ? t * 10 : fall === 0 ? s * 19 : 7 * fall,
+      1, x>=DYE,
     )
+    bag(c,lx+shake,y,3,t,x>=DYE?2:-1,fall)
     if (hit && s < 2.35) {
       const ex = lx - 7 + fall * 20,
         ey = y - 43 + fall * 31
@@ -758,7 +766,15 @@ export function custody(c: C, t: number, s: number, x: number, from: number, inS
     for (let i = 0; i < 20; i++) b(i * 33, 0, 12, 340, '#22192a50')
     const u = ease((s - 2.37) / 0.72),
       release = ease((s - 3.24) / 0.87)
-    actor(s < 3.05 ? 'masked' : 'gray', 343, 369, 'cuffs', 2, 1, 6.1)
+    actor(s < 3.05 ? 'masked' : 'gray', 343, 369, 'cuffs', 2, 1, 6.1, !inShop && x>=DYE)
+    if(s<3.05) {
+      // Las muñecas permanecen libres hasta el cierre con sonido.
+      b(294,198,104,25,'#202138')
+      b(298,198,96,11,'#d57b50')
+      b(309,206,77,14,'#cc7349')
+      b(321,212,54,11,'#e9945f')
+      for(let i=0;i<3;i++) b(329,203+6*i,35,3,'#924638')
+    }
     const dx = 332 * (1 - u + release)
     for (const d of [-1, 1]) {
       c.save()
@@ -791,13 +807,13 @@ export function custody(c: C, t: number, s: number, x: number, from: number, inS
     c.beginPath()
     c.rect(0, 211, 640, 149)
     c.clip()
-    actor('escort', lx, 319, 'cuffs', 3, a * 13, 2.35)
+    actor('escort', lx, 319, 'cuffs', 3, a * 13, 2.35, !inShop && x>=DYE)
     c.restore()
     c.save()
     c.beginPath()
     c.rect(0, 0, 640, 211)
     c.clip()
-    actor('gray', lx, 319, 'cuffs', 3, a * 13, 2.35)
+    actor('gray', lx, 319, 'cuffs', 3, a * 13, 2.35, !inShop && x>=DYE)
     c.restore()
     glow(410, 164, 239, sin(t * 15) > 0 ? '#4579ff6c' : '#fb324f61')
   }
@@ -818,6 +834,7 @@ export function discard(c: C, t: number, s: number) {
   const frame =
     s < RELEASE ? 3 * ease((s - 0.16) / (RELEASE - 0.16)) : 3 + 4 * ease((s - RELEASE) / 0.43)
   actor('masked', 90, 302, s < 0.95 ? 'punch' : 'idle', 3, frame)
+  bag(c,90,302,3,t)
   if (s < DROP) {
     const k = max(0, (s - RELEASE) / (DROP - RELEASE))
     const hand = [10, 12, 17, 26][Math.min(3, Math.floor(frame))]

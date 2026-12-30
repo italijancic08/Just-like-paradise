@@ -5,7 +5,7 @@ import { actor, box as b, label, glow } from '../arte'
 import { fx } from '../audio'
 import { type C, limit, ink, pink, gold, mint, line, rnd } from '../pesca/taller'
 import { tip, vitals } from '../pesca/hud'
-import { marker, goal } from './local'
+import { marker, goal, rifle, shotgun } from './local'
 
 export type Keys = (...keys: string[]) => boolean
 type Point = { x: number; y: number }
@@ -108,6 +108,11 @@ export class Fight {
   hp = 100
   stamina = 1
   gun = false
+  wheel=false
+  private choice=false
+  private origin: Point={x:0,y:0}
+  get rifle(){return this.capacity>=20}
+  get cycle(){return this.rifle?0.155:0.74}
   ammo = 6
   reserve = 18
   attack = 0
@@ -128,6 +133,7 @@ export class Fight {
     public hero: Walker,
     public capacity: number,
   ) {
+    if(this.rifle) this.reserve=60
     this.ammo = capacity
     hero.place(304, 257)
   }
@@ -181,6 +187,29 @@ export class Fight {
     fx(e.hp ? 'hit' : 'land')
   }
   step(dt: number, down: Keys, tap: Keys, mouse: Point) {
+    if(this.hp>0 && this.alive.length && (this.wheel || tap('q'))){
+      if(!this.wheel){
+        this.wheel=true
+        this.choice=!this.gun
+        this.origin={...mouse}
+        fx('ui')
+      }
+      if(Math.abs(mouse.x-this.origin.x)>3){
+        this.choice=mouse.x>320
+        this.origin={...mouse}
+      }
+      if(down('a','arrowleft'))this.choice=false
+      if(down('d','arrowright'))this.choice=true
+      if(down('q')) return
+      this.wheel=false
+      if(this.gun!==this.choice){
+        this.gun=this.choice
+        this.attack=this.reload=0
+        if(!this.gun)this.focus.active=false
+        fx('metal')
+      }
+      return
+    }
     this.clock += dt
     for (const burst of this.bursts) burst.age += dt
     while (this.bursts.length && this.bursts[0].age > 0.5) this.bursts.shift()
@@ -201,12 +230,6 @@ export class Fight {
       h.step(dt, down, 245, 321, down('shift') ? 170 : 110)
       if (tap('e', 'enter') && distance(h, { x: 115, y: 245 }) < 63) return 'leave'
       return
-    }
-    if (tap('q') && this.attack <= 0) {
-      this.gun = !this.gun
-      if (!this.gun) this.focus.active = false
-      this.reload = 0
-      fx('metal')
     }
     this.guard = !this.gun && down('mouse', 'b') && this.attack <= 0 && this.stamina > 0.06
     if (tap(' ') && this.stamina > 0.2 && this.dodge <= 0) {
@@ -241,7 +264,7 @@ export class Fight {
       }
     }
     if (
-      tap('fire', 'j') &&
+      (tap('fire','j') || (this.rifle && this.gun && this.ammo>0 && down('fire','j'))) &&
       this.attack <= 0 &&
       this.reload <= 0 &&
       this.hurt <= 0 &&
@@ -253,7 +276,7 @@ export class Fight {
           this.tell(this.reserve ? 'R   Recargar' : 'Q   Volver a los puños')
         } else {
           this.ammo--
-          this.attack = 0.74
+          this.attack = this.cycle
           fx('shot')
           this.trace = { ...mouse }
           // Proyectar la mira sobre la silueta, de la gorra hasta las piernas.
@@ -266,12 +289,16 @@ export class Fight {
             if (dx <= 0) continue
             const range = distance(h, e)
             const height = e.y - (muzzle + ((mouse.y - muzzle) * dx) / aimX)
-            const spread = 6 + 0.12 * range
+            const spread = this.rifle?2:6 + 0.12 * range
             const overTarget = Math.abs(mouse.x - e.x) < 16 && mouse.y >= e.y - 82 && mouse.y <= e.y
             if (overTarget || (height >= 10 - spread && height <= 76 + spread) || range < 46) {
               const close = (direct || e.hp === 1) && range <= 100
               const zone = overTarget ? e.y - mouse.y : height
               const impact = !close ? 'spread' : zone >= 55 ? 'head' : zone <= 25 ? 'leg' : 'arm'
+              if(this.rifle){
+                this.damage(e,2,sign,'spread')
+                break
+              }
               this.damage(e, direct ? (range < 241 ? 3 : 2) : 1, sign, impact)
               direct = false
             }
@@ -354,23 +381,45 @@ export class Fight {
       else if (this.reload > 0)
         actor('ride', h.x, h.y, 'loadShell', this.face, (1 - this.reload / 1.23) * 7.99, 1.04)
       else if (this.gun) {
-        const flash = this.attack > 0.62
+        const flash = this.attack > this.cycle*0.78
         const firing = this.attack > 0
         actor(
           'ride',
           h.x,
           h.y,
-          firing ? 'shotgun' : h.move ? (h.running ? 'run' : 'carryWalk') : 'carryIdle',
+          firing ? 'shotgun' : h.move ? 'carryWalk' : 'carryIdle',
           this.face,
-          firing ? (1 - this.attack / 0.74) * 7.99 : h.move ? h.cycle : t * 3,
+          firing ? (1 - this.attack / this.cycle) * 7.99 : h.move ? h.cycle : t * 3,
           1.04,
         )
+        if(this.rifle){
+          // La culata, el cajón y el cargador acompañan la postura de ambas manos.
+          const sign=this.face===1?-1:1
+          const kick=firing && this.attack/this.cycle>0.45 && this.attack/this.cycle<0.88
+          c.save()
+          c.translate(Math.round(h.x),Math.round(h.y))
+          c.scale(sign,1)
+          c.translate(firing?(kick?-11:-9):-12, firing?-49:-47)
+          c.rotate(firing?(kick?-0.1:0):0.39)
+          b(0,0,16,6,ink)
+          b(1,1,13,3,'#546174')
+          b(2,2,6,1,'#a1b3b9')
+          b(16,-1,14,3,ink)
+          b(17,0,10,1,'#93a6bc')
+          b(18,-4,6,4,ink)
+          b(19,-3,4,2,'#6e94a8')
+          b(24,5,5,this.capacity===30?10:8,ink)
+          b(25,6,3,this.capacity===30?8:6,'#a07855')
+          b(38,0,8,3,'#c89b5d')
+          for(let i=0;i<3;i++)b(39+2*i,1,1,2,ink)
+          c.restore()
+        }
         if (flash && this.trace) {
-          const recoil = this.attack < 0.648 ? 2 : 0,
+          const recoil = this.attack < this.cycle*0.88 ? 2 : 0,
             x = h.x + (this.face === 1 ? -1 : 1) * (46 - recoil),
             y = h.y - 49 - recoil
           glow(x, y, 37, '#ffac49')
-          for (let i = 0; i < 5; i++)
+          for (let i = 0; i < (this.rifle?1:5); i++)
             line(
               c,
               x,
@@ -403,7 +452,7 @@ export class Fight {
     for (const burst of this.bursts) burst.draw()
     if (this.hurt > 0.29) b(0, 0, 640, 360, '#ef174635')
     if (!out) this.focus.filter(c)
-    vitals(this.hp, this.stamina, this.focus.energy)
+    vitals(this.hp, this.stamina, this.focus.energy, this.focus.active)
     if (!this.hp) return
     if (out) {
       const home = distance(h, { x: 115, y: 245 }) < 63
@@ -416,22 +465,22 @@ export class Fight {
         this.gun
           ? this.reload > 0
             ? 'Recargando…'
-            : 'Moreland 850    ' + this.ammo + ' / ' + this.reserve
-          : 'Puños    ·    Q  Escopeta',
+            : (this.rifle?'Fusil C-20    ':'Moreland 850    ') + this.ammo + ' / ' + this.reserve
+          : 'Puños    ·    Q  Armas',
         461,
         27,
         11,
         gold,
         true,
       )
-      if (this.gun) sightMark(c, mouse, 'shotgun', limit((this.attack - 0.48) / 0.26))
-      if (this.focus.active) tip(c, 'Habilidad especial activa', gold)
+      if (this.gun) sightMark(c, mouse, this.rifle?'pistol':'shotgun', limit((this.attack/this.cycle - 0.65) / 0.35))
+      if (this.focus.active) tip(c, 'Habilidad especial activa', '#efd8ff')
       else if (this.clock < 8 || this.gun)
         tip(
           c,
           this.gun
-            ? 'Clic   Disparar    R   Recargar\nQ   Guardar escopeta\nMantén el clic derecho o X para ralentizar el tiempo.'
-            : 'Clic   Golpear    Clic der.   Bloquear\nEspacio   Esquivar    Q   Escopeta',
+            ? 'Clic   Disparar    R   Recargar\nMantén Q   Rueda de armas\nMantén el clic derecho o X para ralentizar el tiempo.'
+            : 'Clic   Golpear    Clic der.   Bloquear\nEspacio   Esquivar    Q   Rueda de armas',
         )
       else if (this.foes.some((e) => e.wind > 0)) tip(c, '¡Bloquea o esquiva el cuchillo!', gold)
       goal(c, 'DEFIÉNDETE DE LOS KINGFISHERS    /    ' + alive.length)
@@ -439,6 +488,33 @@ export class Fight {
     if (this.until > this.clock) {
       b(241, 17, 158, 23, ink)
       label(this.notice, 320, 32, 11, mint, true)
+    }
+    if(this.wheel){
+      b(0,0,640,360,'#110e234f')
+      for(const sign of [-1,1]){
+        const a=sign===1?0:Math.PI, selected=this.choice===(sign===1)
+        c.beginPath()
+        c.arc(320,175,130,a-1.54,a+1.54)
+        c.arc(320,175,48,a+1.54,a-1.54,true)
+        c.closePath()
+        c.fillStyle=selected?'#523a6bf5':'#101427ee'
+        c.fill()
+        if(selected){c.strokeStyle='#e1abff';c.lineWidth=3;c.stroke()}
+      }
+      for(let i=0;i<4;i++){
+        b(211+i*10,153+Math.abs(1-i)*2,9,15,'#ffdfbb')
+        b(211+i*10,166,9,6,'#d49065')
+      }
+      b(213,172,35,10,'#ffca96')
+      b(223,169,27,6,'#ffdfbb')
+      b(218,182,25,5,'#cb825a')
+      if(this.rifle)rifle(c,371,162,0.46,this.capacity===30)
+      else shotgun(c,370,162,0.46,this.capacity===8)
+      label('A   Puños',230,206,12,'#fff3e6',true)
+      label(this.rifle?'Fusil C-20   D':'Moreland   D',411,206,12,'#fff3e6',true)
+      label(this.ammo+' / '+this.reserve,411,222,11,gold,true)
+      b(277,157,86,37,ink)
+      label('SUELTA Q',320,180,14,'#fff3e6',true,'Title')
     }
   }
 }

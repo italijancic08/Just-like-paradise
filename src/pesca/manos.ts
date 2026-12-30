@@ -92,18 +92,18 @@ export function armed(
   const bounce = moving
     ? Math.abs(Math.cos((Math.floor(frame) * Math.PI) / 4)) * (running ? 3 : 2)
     : 0
-  const lift = 1 - draw
+  const lift = 1 - limit(draw)
   const sx = running ? 7 : 4,
     sy = -46 - bounce
-  const a = angle + 0.81 * lift - change * 0.38
+  const a = angle + 0.53 * lift - change * 0.38
   const length = 26 - 8 * change - 14 * lift - (flash ? 5 : 0)
   const hx = sx + Math.cos(a) * length,
-    hy = sy + Math.sin(a) * length + 10 * lift - (flash ? 2 : 0)
+    hy = sy + Math.sin(a) * length + 5 * lift - (flash ? 2 : 0)
   const bend = 4 + 4 * lift + (flash ? 3 : 0)
   const dark = key !== 'jfight'
   // El torso oculta el hombro opuesto. La mano de apoyo acompaña el cargador.
-  const supportX = hx + 2 - reach * 3,
-    supportY = hy + 2 + reach * 14
+  const supportX = hx - 2*Math.sin(a) - reach*3 - 10*lift,
+    supportY = hy + 2*Math.cos(a) + reach*14 + 6*lift
   local(c, x, y, z)
   c.scale(dir, 1)
   arm(
@@ -140,6 +140,11 @@ export function armed(
   )
   local(c, hx, hy, 1, a - (flash ? 0.1 : 0))
   pistol(true, dark, flash ? 3 : 0)
+  if (draw>0.76 && reach<0.08) {
+    b(-5,2,7,3,dark?'#bc7049':'#dc8754')
+    b(-4,2,6,1,'#ffc087')
+    b(-3,4,4,1,'#f1aa6c')
+  }
   if (flash) {
     glow(16, -6, 28, '#ff963a')
     p(gold, 15, -6, 26, -15, 23, -8, 37, -5, 22, -2, 24, 5)

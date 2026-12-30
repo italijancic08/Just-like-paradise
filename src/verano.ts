@@ -266,7 +266,24 @@ export function beach(c: C, t: number) {
       b(x, 35, 11, 11 + random(i) * 19, i % 2 ? '#925039' : '#ba7048')
     }
     b(0, 31, 640, 6, '#6c3d36')
+    // Ocultar la segunda montura incrustada en el pelo del atlas.
+    c.save()
+    c.beginPath()
+    c.rect(0,0,640,302)
+    c.clip()
     actor('boss', 344, 410, 'drink', 1, s * 4.29, 4.33)
+    const hairY = 89 + (Math.floor(s*4.29)%8>=4 ? 5 : 0)
+    b(283,hairY,96,14,'#63373b')
+    b(292,hairY+12,87,10,'#583136')
+    b(283,hairY,5,14,'#2e1b30')
+    b(287,hairY+9,10,8,'#2e1b30')
+    b(297,hairY+15,16,7,'#2e1b30')
+    for(let i=0;i<4;i++){
+      b(293+i*21,hairY,12,5,'#92513e')
+      b(300+i*21,hairY+5,12,5,'#77403b')
+      b(309+i*21,hairY+10,8,5,'#462839')
+    }
+    c.restore()
     b(0, 301, 640, 44, '#432438')
     b(0, 302, 640, 15, '#bd6950')
     b(0, 304, 640, 3, '#fd9c67')

@@ -8,7 +8,8 @@ import { Course } from '../pesca/recorrido'
 import { homeDay } from '../pesca/casa'
 import { ease } from '../pesca/camioneta'
 import { vitals, tip } from '../pesca/hud'
-import { goal, lot, storeRoom, dialogue, catalog, marker, shotgun } from './local'
+import { outgoing } from '../pesca/telefono'
+import { goal, lot, storeRoom, dialogue, catalog, marker, rifle, shotgun } from './local'
 import { Fight, Walker, distance, type Keys } from './pelea'
 
 const checkpoints = [
@@ -92,10 +93,10 @@ const lines: Partial<Record<Stage, Line[]>> = {
     ['Jason', 'Vengo por algo que no se encasquille a la primera.'],
     ['Andrew', 'Tengo varias. La pregunta es si sabes usarlas.'],
     ['Jason', 'Sé cuándo no conviene apretar el gatillo.'],
-    ['Andrew', 'Eso ya te pone por delante de algunos clientes. Te hago precio por la Moreland.'],
+    ['Andrew', 'Eso ya te pone por delante de algunos clientes. ¿Escopeta o fusil?'],
   ],
   compra: [
-    ['Jason', 'Me llevo esta. ¿La cuenta incluye el consejo?'],
+    ['Jason', 'Me llevo el que elegí. ¿La cuenta incluye el consejo?'],
     ['Andrew', 'El consejo es gratis. Los problemas, no.'],
   ],
   emboscada: [
@@ -140,6 +141,7 @@ export class Gear {
   clock = 0
   line = 0
   age = 0
+  rifle=false
   plus = false
   hero = new Walker()
   route?: Course
@@ -155,6 +157,7 @@ export class Gear {
       this.save.lot = { x: 230, y: 271, hp: f.hp,
         foes: f.foes.map(({ x, y, dir, injury }) => ({ x, y, dir, injury: { ...injury } })) }
     }
+    this.rifle=this.save.weapon?.includes('C-20') || false
     this.plus = this.save.plus
     this.enter(at ?? this.save.stage)
   }
@@ -169,7 +172,7 @@ export class Gear {
     return names[this.save.stage]
   }
   get capacity() {
-    return this.save.plus ? 8 : 6
+    return this.rifle?(this.save.plus?30:20):this.save.plus ? 8 : 6
   }
   pause() {
     const canvas = document.querySelector('canvas')
@@ -181,11 +184,11 @@ export class Gear {
   private purchase() {
     const s = this.save
     if (s.weapon) return
-    s.cash -= 350 + (this.plus ? 60 : 0)
+    s.cash -= (this.rifle?430:350) + (this.plus ? 60 : 0)
     s.plus = this.plus
-    s.weapon = 'Fortune & Son Moreland 850'
+    s.weapon = this.rifle?'Fortune & Son Fusil C-20':'Fortune & Son Moreland 850'
     s.ammo = this.capacity
-    s.reserve = 18
+    s.reserve = this.rifle?60:18
   }
   private write(stage: Checkpoint) {
     this.save.stage = stage
@@ -219,9 +222,9 @@ export class Gear {
       this.purchase()
       if (this.save.cash < previous) {
         itemChange('Efectivo ($' + (previous - this.save.cash) + ')', -1)
-        itemChange('Moreland 850')
-        if (this.plus) itemChange('Depósito ampliado')
-        itemChange('Cartuchos ×' + (this.save.ammo + this.save.reserve))
+        itemChange(this.rifle?'Fusil C-20':'Moreland 850')
+        if (this.plus) itemChange(this.rifle?'Cargador ampliado':'Depósito ampliado')
+        itemChange((this.rifle?'Balas ×':'Cartuchos ×') + (this.save.ammo + this.save.reserve))
       }
       this.write('salida')
       fx('register')
@@ -358,6 +361,10 @@ export class Gear {
       return
     }
     if (s === 'catalogo') {
+      if(tap('w','s','arrowup','arrowdown')){
+        this.rifle=!this.rifle
+        fx('ui')
+      }
       if (tap('a', 'd', 'arrowleft', 'arrowright')) {
         this.plus = !this.plus
         fx('ui')
@@ -440,7 +447,7 @@ export class Gear {
         c.translate(-x, -167)
       }
       storeRoom(c, a, speaker === 'Andrew')
-      if (s === 'compra') shotgun(c, 310, 162, 0.75, this.plus)
+      if (s === 'compra') (this.rifle?rifle:shotgun)(c, 310, 162, 0.75, this.plus)
       if (s === 'salida')
         actor(
           'ride',
@@ -453,7 +460,7 @@ export class Gear {
         )
       else h.draw(a, 1.17, speaker === 'Jason' ? 'talk' : 'idle')
       c.restore()
-      if (s === 'catalogo') catalog(c, this.save.cash, this.plus)
+      if (s === 'catalogo') catalog(c, this.save.cash, this.plus,this.rifle)
     } else if (s === 'llegada') {
       const zoom =
         1 +
@@ -493,6 +500,7 @@ export class Gear {
     } else if (s === 'llamada' || s === 'partida') {
       lot(c, a, 1, s === 'llamada')
       this.fight?.drawFallen(c)
+      if (s === 'llamada') outgoing(c,'Donnie',t,Infinity)
       if (s === 'llamada') actor('duval', 158, 260, 'phone', 1, a * 4, 1.03)
       else {
         const drive = t - getOffTime
@@ -524,7 +532,7 @@ export class Gear {
       const text = out ? 'Entrar a la armería' : exit ? 'Salir de la tienda' : 'Hablar con Andrew'
       vitals()
       marker(this.target.x, out ? 136 : exit ? 281 : 86, a)
-      tip(c, this.near ? 'E   ' + text : 'WASD   Moverse    Mayús   Correr', this.near ? gold : ice)
+      tip(c, this.near ? 'E   ' + text : 'W, A, S, D   Moverse    Mayús   Correr', this.near ? gold : ice)
       goal(c, out ? 'ENTRA A LA ARMERÍA' : exit ? 'SAL DE LA TIENDA' : 'ACÉRCATE A ANDREW')
       b(460, 12, 74, 23, ink)
       l('$' + this.save.cash, 497, 28, 14, mint, true)

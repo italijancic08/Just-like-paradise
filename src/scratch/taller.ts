@@ -28,8 +28,9 @@ export function ganado(
   move = false,
   door = 0,
   exit = 0,
+  reverse=false,
 ) {
-  pickupSide(c, x, y, z, t, true, door, exit, 0, move, driver ? 'idle' : 'empty', colors[color])
+  pickupSide(c, x, y, z, t, true, door, exit, 0, move, driver ? 'idle' : 'empty', colors[color], reverse)
 }
 
 export function smoke(c: C, x: number, y: number, t: number, k = 1) {

@@ -2,7 +2,7 @@ import { zone, roadScale, roadWidth } from './cayos'
 import { box as b, poly as p, label } from '../arte'
 import { type C, roundedPath, disc, ice, gold, ink, limit, rnd } from './taller'
 // Un único marco para todos los modos del nivel.
-export const radar = { x: 11, y: 234, w: 127, h: 88 }
+export const radar = { x: 11, y: 251, w: 127, h: 88 }
 function border(c: C) {
   const { x, y, w, h } = radar
   roundedPath(c, x, y, w, h, 9)
@@ -21,10 +21,10 @@ export function mapFrame(c: C, name: string, heading = 0) {
   c.lineWidth = 1.5
   c.strokeStyle = '#e4efff'
   c.stroke()
-  disc(c, 125, 247, 10, ink)
-  label('N', 125 - Math.sin(heading) * 4, 250 - Math.cos(heading) * 4, 9, ice, true)
-  b(11, 211, 127, 18, '#0b1021de')
-  label(name, 74, 224, 10, ice, true)
+  disc(c, 125, 264, 10, ink)
+  label('N', 125 - Math.sin(heading) * 4, 267 - Math.cos(heading) * 4, 9, ice, true)
+  b(11, 228, 127, 18, '#0b1021de')
+  label(name, 74, 241, 10, ice, true)
   c.restore()
 }
 export function playerMarker(c: C, x: number, y: number, angle = 0) {
@@ -43,7 +43,7 @@ export class Track {
       y = 0,
       h = 0
     const turns =
-      mode === 'taller'
+      mode === 'fuga' ? [] : mode === 'taller'
         ? [
             [1, 5, -0.77],
             [5, 8, 0.86],
@@ -99,6 +99,26 @@ export class Track {
       h += (k * 0.025) / (road ? roadScale : 1)
       x += Math.sin(h) * 0.86
       y -= Math.cos(h) * 0.86
+    }
+  }
+  // Conservar la ruta ya recorrida y girar el trazado desde el cruce.
+  takeTurn(at: number, side: number, length: number) {
+    if (!side || !Number.isFinite(at) || !(length > 0)) return
+    const begin = Math.max(0, Math.round(at * 10) + 200)
+    const start = this.points[begin]
+    if (!start) return
+    const count = Math.max(1, Math.round(length * 10))
+    const angle = Math.sign(side) * Math.PI / 2
+    for (let i = begin; i < this.points.length; i++) {
+      const point = this.points[i]
+      const u = Math.min(1, (i - begin) / count)
+      point.h = start.h + angle * u
+      if (i > begin) {
+        const prev = this.points[i - 1]
+        const h = (prev.h + point.h) / 2
+        point.x = prev.x + Math.sin(h) * 0.86
+        point.y = prev.y - Math.cos(h) * 0.86
+      }
     }
   }
   at(d: number) {
@@ -195,8 +215,8 @@ export class Track {
         }
     }
     for (const [w, col] of [
-      [6, '#4b1478'],
-      [3.5, '#d27bff'],
+      [6, '#831449'],
+      [3.5, '#ff62b2'],
     ] as const)
       route(d, Math.min(goal, d + 14), w, col)
     for (const e of traffic)
@@ -219,11 +239,11 @@ export class Track {
     playerMarker(c, cx, cy)
     const meters = air ? 51 : road ? 21 : 16,
       left = Math.max(0, (goal - d) * meters)
-    b(15, 302, 52, 16, '#080e20dd')
+    b(15, 319, 52, 16, '#080e20dd')
     label(
       left >= 1000 ? (left / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(left) + ' m',
       41,
-      314,
+      331,
       9,
       ice,
       true,

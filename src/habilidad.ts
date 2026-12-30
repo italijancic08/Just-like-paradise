@@ -67,16 +67,16 @@ export class Focus {
   filter(c: C) {
     if (!this.active) return
     c.save()
-    // Dar un tono dorado a la escena antes de dibujar la interfaz.
+    // Dar un tono violeta a la escena antes de dibujar la interfaz.
     c.globalCompositeOperation = 'soft-light'
-    c.fillStyle = '#ffc15f'
+    c.fillStyle = '#d8a6ff'
     c.fillRect(0, 0, 640, 360)
     c.globalCompositeOperation = 'source-over'
     if (!this.shade) {
       const g = c.createRadialGradient(320, 180, 68, 320, 180, 370)
-      g.addColorStop(0, '#ffdf8610')
-      g.addColorStop(0.64, '#8b48222b')
-      g.addColorStop(1, '#210c1bd4')
+      g.addColorStop(0, '#f1ceff1a')
+      g.addColorStop(0.64, '#ca7cff45')
+      g.addColorStop(1, '#631aa1ae')
       this.shade = g
     }
     c.fillStyle = this.shade

@@ -66,7 +66,7 @@ const root =
   location.protocol === 'file:' || /\/JUGAR\.html$/i.test(location.pathname)
     ? './public/musica/'
     : './musica/'
-const music = ['04-paradise.mp3', '05-gone-fishing.mp3', '06-drive.mp3'].map((file) => {
+const music = ['04-paradise.mp3', '05-gone-fishing.mp3'].map((file) => {
   const a = new Audio()
   a.preload = 'metadata'
   a.src = root + file
@@ -169,13 +169,13 @@ function enter(n: number) {
     // Al repetir el enlace del prólogo, conservar el tramo más avanzado.
     saves.write('fishing', String(checkpoint))
   }
-  const song = n === 0 ? 0 : n >= 3 && n <= 6 ? 1 : n === 13 ? 2 : -1
+  const song = n === 0 ? 0 : n >= 3 && n <= 6 ? 1 : -1
   if (song !== singing) {
     singing = song
     if (song >= 0) {
       const a = music[song]
       a.volume = 0
-      rewind(a, [70, 80, 0][song])
+      rewind(a, [70, 80][song])
       a.loop = song === 1
       play()
     }
@@ -216,7 +216,7 @@ export function step(
   for (const [i, a] of music.entries()) {
     if (a.paused && i !== singing) continue
     a.muted = muted || musicMuted
-    const aim = i !== singing ? 0 : failed ? 0.12 : i === 0 ? 0.47 : i === 1 ? 0.44 : 0.54
+    const aim = i !== singing ? 0 : failed ? 0.12 : i === 0 ? 0.47 : 0.44
     a.volume = limit(aim, a.volume - dt * (i === 0 ? 0.19 : 0.59), a.volume + dt * 0.36)
     if (a.volume === 0 && aim === 0) a.pause()
   }

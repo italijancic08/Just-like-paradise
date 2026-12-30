@@ -3,7 +3,7 @@ import { caravan, scrub, festoon } from './sunrise'
 import { carWindow, recording } from './fauna'
 import { armed, binoculars, lenses } from './manos'
 import { cockpit } from './avion'
-import { arrival, house, rooftop, driveway } from './casa'
+import { arrival, parkedTruck, house, rooftop, driveway } from './casa'
 import { phone } from './telefono'
 import { box as b, poly as p, gradient, glow, label, actor, portrait } from '../arte'
 import { palm, bay } from '../costa'
@@ -112,12 +112,17 @@ function hangar(c: C, t: number) {
   c.translate(194, 0)
   gradient(56, 153, ['#16243b', '#213657', '#174862'], 264)
   c.restore()
-  for (let i = 0; i < 50; i++) {
-    const x = 196 + rnd(i) * 252
-    b(x, 139 - rnd(i + 2) * 44, 9, 50, '#121c32')
-    b(x, 144 + rnd(i + 4) * 37, 6, 2, i % 4 ? gold : mint)
-    b(x, 183 + rnd(i + 4) * 24, 4 + Math.sin(t + i) * 3, 2, '#619ca2')
+  // Bahía, costa baja y luces de las casas junto al agua.
+  b(194,145,264,64,'#1f5264')
+  for(let i=0;i<12;i++){
+    const x=194+22*i,y=137-rnd(i)*8
+    p('#132139',x,146,x+9,y-4,x+22,y+2,x+22,146)
+    b(x+5,y+1,4,3,i%2?gold:mint)
+    for(let j=0;j<5;j++)b(x+3+Math.sin(j+t+i)*4,149+j*8,7,2,'#ffa06663')
   }
+  disc(c,370,91,11,'#ffefc4')
+  glow(370,91,55,'#ffe69f4a')
+  for(let i=0;i<48;i++) b(201+rnd(i)*235,150+rnd(i+12)*56,6+Math.sin(t+i)*4,1,'#67c0cd')
   for (const x of [22, 180, 463, 606]) {
     b(x, 0, 14, 224, ink)
     b(x + 2, 0, 3, 219, '#664736')
@@ -377,6 +382,8 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
   const bri = (x: number, y: number, z: number, d = -1, pose?: Pose, v = '') =>
     cast('Brian', x, y, z, d, pose, v)
   c.save()
+  const captions = text && id !== 'sms'
+  if (captions) c.translate(0,30)
   const zoom =
     id.startsWith('bino') || is('carga', 'polvo', 'titulo', 'puente', 'pasada', 'bulto')
       ? 1
@@ -520,12 +527,29 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     b(0, 182, 640, 163, '#2f3549')
     b(0, 260, 640, 60, '#61423e')
     b(0, 49, 640, 9, '#8799a6')
+    if(id==='polvo'){
+      // Mampara, asiento y mesa unidos a los largueros de la cabina.
+      b(0,179,640,8,'#8899a6')
+      b(35,116,95,193,ink)
+      b(41,121,83,188,'#75514b')
+      for(let i=0;i<7;i++)b(45,134+21*i,72,3,'#493c43')
+      b(266,238,374,82,'#614033')
+      b(266,236,374,8,'#d89d68')
+      for(let i=0;i<5;i++)b(277+i*72,246,3,66,'#382b37')
+    }
     if (id === 'flete') don(144 + u * 77, 363, 3.51, 1, 'anda')
-    else don(195, 410, 4.42, 1, 'cara')
-    bag(id === 'flete' ? 334 : 430, id === 'flete' ? 268 - u * 33 : 267, 2.3, c)
+    else {
+      const lean=Math.sin(Math.PI*u)
+      local(c,185+32*lean,405,1,0.18*lean)
+      don(0,0,4.34,1,'cara')
+      c.restore()
+    }
+    if(id==='flete')bag(334,268-u*33,2.3,c)
     if (!is('flete')) {
-      b(307, 201, 200, 45, '#ebe0b9')
-      b(381, 201, 34, 45, '#666376')
+      b(304,199,206,42,ink)
+      b(307, 201, 200, 36, '#ebe0b9')
+      b(307,228,200,9,'#bd976b')
+      b(381, 201, 34, 36, '#666376')
       if (id === 'carga') {
         // Plano detalle de las dos manos sobre la mesa de carga.
         b(0, 0, 640, 360, '#553c36')
@@ -584,10 +608,10 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         for (let i = 0; i < 136 * (1 - u); i++) {
           let a = rnd(i) * limit(u * 2) ** 0.45
           b(
-            356 + Math.cos(i * 7) * a * 143 - 151 * limit(u * 2),
-            220 - Math.sin(i) * a * 137 - 64 * u,
-            3 + 12 * a,
-            3 + 9 * a,
+            350 + Math.cos(i * 7) * a * 60 - 43 * limit(u * 2),
+            201 - Math.sin(i) * a * 34 - 47 * u,
+            2 + 4 * a,
+            2 + 3 * a,
             '#fff9d9a6',
           )
         }
@@ -776,14 +800,14 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       const moving = is('motor')
       const xx = 217
       if (!moving) {
-        plane(c, xx, 209 + drift, 1.77, -0.012, 0, true)
+        plane(c, xx, 196 + drift, 1.77, -0.012, 0, true)
         if (id !== 'pantalan') {
-          b(167, 188 + drift, 39, 50, ink)
-          b(170, 190 + drift, 31, 45, '#334659')
-          b(169, 227 + drift, 36, 4, ice)
-          line(c, 179, 236 + drift, 165, 271, 4, ink)
-          line(c, 201, 236 + drift, 187, 271, 4, ink)
-          for (let k = 0; k < 4; k++) b(177 - k * 4, 239 + drift + k * 8, 23, 3, ice)
+          b(167, 175 + drift, 39, 50, ink)
+          b(170, 177 + drift, 31, 45, '#334659')
+          b(169, 214 + drift, 36, 4, ice)
+          line(c, 179, 223 + drift, 165, 271, 4, ink)
+          line(c, 201, 223 + drift, 187, 271, 4, ink)
+          for (let k = 0; k < 5; k++) b(177 - k * 3, 226 + drift + k * 9, 23, 3, ice)
         }
       }
       if (moving) {
@@ -826,7 +850,15 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       if (night) b(0, 0, 640, 360, '#171d495a')
     } else {
       if (id === 'bahia') {
-        speed(c, -76 + u * 727, 264, 0.86, t)
+        local(c, -130 + u * 895, 264, 0.86)
+        const wave=Math.sin(t*4)*3
+        actor('nico',-51,-16+wave,'idle',3,t*3,1.06)
+        line(c,-50,-61+wave,-41,-49+wave,7,ink)
+        line(c,-50,-61+wave,-41,-49+wave,5,'#e59969')
+        line(c,-41,-49+wave,-30,-57+wave,6,'#e59969')
+        line(c,-30,-61+wave,-21,-51+wave,4,ink)
+        speed(c,0,0,1,t)
+        c.restore()
       } else {
         if (is('pasada', 'bulto')) {
           const k = id === 'pasada' ? u * 0.6 : 0.6 + u * 0.4
@@ -845,7 +877,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       }
       if (id === 'cayos') {
         c.save()
-        c.translate(0, -8)
+        c.translate(0, 14)
         lettering(c)
         c.restore()
       }
@@ -966,10 +998,10 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     if (id === 'volante') actor('duval', 163 + 12 * u, 402, 'talk', 3, t * 5, 4.09)
     else {
       const v = limit((u - 0.12) / 0.55)
-      armed(c, 'jfight', 163 + 12 * u, 402, 4.09, 1, t * 5, false, 0, false, v * v * (3 - 2 * v))
+      armed(c, 'jfight', 163 + 12 * u, 388, 3.87, 1, t * 5, false, -0.08, false, v * v * (3 - 2 * v))
     }
-    b(0, 289, 640, 35, '#22435a')
-    b(0, 288, 640, 7, ice)
+    b(0, 307, 640, 17, '#22435a')
+    b(0, 306, 640, 7, ice)
     c.restore()
   } else if (group === 'inicio' || is('prisma', 'jason')) {
     sea(c, t)
@@ -1213,6 +1245,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     else if (is('arriba', 'sol')) rooftop(c, t, u, id === 'arriba')
     else if (id === 'entra') {
       house(c, t, true, limit((u - 0.39) * 3.1))
+      parkedTruck(c,t)
       actor(
         'duval',
         341 + 101 * limit(u * 1.45),
@@ -1224,6 +1257,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       )
     } else if (id === 'puerta') {
       house(c, t, false, limit((u - 0.49) * 2.3))
+      parkedTruck(c,t)
       actor(
         'duval',
         347 + 69 * limit(u * 1.68),
@@ -1341,9 +1375,11 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     b(i * 6, 0, 6, 360, '#0b092011')
     b(634 - i * 6, 0, 6, 360, '#0b092011')
   }
-  b(0, 0, 640, 19, '#080914')
-  b(0, 311, 640, 49, '#080914')
+  b(0, 0, 640, captions?49:19, '#080914')
+  b(0, captions?341:311, 640, captions?19:49, '#080914')
   if (text && id !== 'sms') {
+    c.save()
+    c.translate(0,-311)
     const faces: Record<string, number> = {
       Jason: 0,
       Lucía: 1,
@@ -1355,7 +1391,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     }
     const name = speaker || '',
       n = faces[name],
-      col = name === 'Lucía' || name === 'Cal' ? pink : gold
+      col = ({ Jason: '#77defc', Lucía: pink, Brian: '#ffac6b', Cal: '#81eac0', Donnie: '#d3a2ff' } as Record<string,string>)[name] || gold
     if (n !== undefined) {
       b(12, 315, 40, 40, '#493659')
       portrait('radio' + n, 12, 315, 40)
@@ -1375,6 +1411,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       else rows[i] = next
     }
     rows.forEach((row, i) => label(row, 65, rows.length === 1 ? 346 : 341 + i * 12, 11, ice))
+    c.restore()
   }
   if (!manualCut && s < 0.13 && (s === t || is('alba', 'casa', 'pasarela', 'noche', 'entrada'))) {
     c.save()

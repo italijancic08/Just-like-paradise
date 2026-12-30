@@ -62,15 +62,6 @@ button {
   background: none;
   touch-action: none;
 }
-#tools {
-  position: absolute;
-  right: 2.5%;
-  top: 4%;
-  display: flex;
-  gap: 0.6cqw;
-  z-index: 6;
-}
-#tools button,
 #touch button {
   font: 700 1.75cqw Arial;
   background: #170f26bf;
@@ -79,7 +70,6 @@ button {
   width: 3.6cqw;
   height: 3.6cqw;
 }
-#tools button:hover,
 #touch button:active {
   background: #af3967;
 }
@@ -227,10 +217,6 @@ button {
     max-width: 51%;
     bottom: 4%;
   }
-  #tools button {
-    width: 5cqw;
-    height: 5cqw;
-  }
 }
 
 #meter.danger {
@@ -260,21 +246,17 @@ button {
   padding: 0.65cqw 0.9cqw;
   border-left: 0.24cqw solid #ff7c9c;
 }
-.cinema #tools,
 .cinema #skip {
   opacity: 0.58;
   transition: opacity 150ms;
 }
-.cinema #tools:hover,
-.cinema #skip:hover,
-.cinema:has(#menu:not([hidden])) #tools {
+.cinema #skip:hover {
   opacity: 1;
 }
 @media (hover: hover) and (pointer: fine) {
   .cinema.hide-cinema-tools {
     cursor: none;
   }
-  .cinema.hide-cinema-tools #tools,
   .cinema.hide-cinema-tools #skip {
     opacity: 0;
     pointer-events: none;
@@ -324,7 +306,7 @@ button {
   isolation: isolate;
   --rose: #ffa8cc;
 }
-main:has(#menu:not([hidden])) :is(#hud,#dialog,#tools,#touch,#skip) {
+main:has(#menu:not([hidden])) :is(#hud,#dialog,#touch,#skip) {
   visibility: hidden;
 }
 .shade {

@@ -66,8 +66,8 @@ export function message(
   label((incoming ? '←  ' : '➜  ') + name, -44, -10, 11, '#3b302c', true)
   c.restore()
 }
-export function outgoing(c: C, name: string, elapsed: number, remaining: number) {
-  const sec = Math.max(0, Math.floor(elapsed - 0.94))
+export function outgoing(c: C, name: string, elapsed: number, remaining: number, answered=false) {
+  const sec = Math.max(0, Math.floor(elapsed - (answered?0:0.94)))
   const clock =
     String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
   card(
@@ -75,12 +75,49 @@ export function outgoing(c: C, name: string, elapsed: number, remaining: number)
     name,
     clock,
     false,
-    elapsed < 0.94,
+    !answered && elapsed < 0.94,
     remaining < 0.56,
     elapsed,
     limit(Math.min(elapsed, remaining) / 0.32),
     false,
   )
+}
+export function incoming(c:C,name:string,t:number){
+  card(c,name,'',true,false,false,t,limit(t/0.25),false)
+}
+function avatar(c:C, name:string, t:number){
+  const lucia=name==='Lucía', brian=name==='Brian', chuck=name==='Chuck'
+  const hair=lucia?'#372135':brian?'#d6ccc1':chuck?'#935137':'#4b2c39'
+  const skin=lucia?'#df9569':brian?'#e5ad82':'#ffc395'
+  const accent=lucia?'#ff82af':brian?'#86ddd0':chuck?'#ffb65a':'#b8a1ff'
+  local(c,27,28)
+  disc(c,0,0,16,'#373457')
+  b(-7,10,14,5,accent)
+  b(-10,-8,20,lucia?19:12,hair)
+  b(-7,-12,14,8,hair)
+  b(-8,-6,16,12,skin)
+  b(-6,5,12,4,skin)
+  b(-9,-8,18,3,hair)
+  if(lucia){
+    b(-8,-6,4,4,hair)
+    b(-6,-7,5,3,hair)
+    for(const dx of [-10,8])b(dx,4,2,4,gold)
+  }else if(brian || chuck){
+    b(-7,4,14,4,hair)
+    b(-5,7,10,3,hair)
+    if(chuck){b(-10,-10,19,5,'#d55542'); b(-12,-6,20,2,'#841d34')}
+  }else{
+    b(-5,-13,5,5,hair); b(2,-11,7,4,hair)
+    b(-6,3,3,1,'#b16659')
+  }
+  for(const dx of [-5,3]){
+    b(dx-1,-4,4,1,'#633943')
+    b(dx,-2,2,t%3.6<0.14?1:3,'#2e1e33')
+    if(brian){b(dx-2,-2,6,4,'#221e36');b(dx-1,-2,2,1,ice)}
+  }
+  b(-1,1,2,2,'#bc785a')
+  b(-2,5,5,1,lucia?'#b53959':'#692a33')
+  c.restore()
 }
 function card(
   c: C,
@@ -103,10 +140,10 @@ function card(
   c.stroke()
   if (ring) disc(c, 27, 28, 18 + 3 * Math.sin(t * 9), '#50ffc645')
   disc(c, 27, 28, 16, end ? '#a73154' : '#196555')
-  if (!ring && !dial && !end) {
+  if (!end) {
     disc(c, 27, 28, 18, accent)
     disc(c, 27, 28, 16, '#35425d')
-    if (hamlet) {
+    if (hamlet && name==='Hamlet') {
       c.save()
       c.beginPath()
       c.arc(27, 28, 16, 0, Math.PI * 2)
@@ -121,7 +158,7 @@ function card(
       b(10, 33, 34, 12, '#191e34')
       label('H', 27, 42, 9, ice, true)
       c.restore()
-    } else label(name.charAt(0), 27, 34, 17, ice, true)
+    } else avatar(c,name,t)
   } else {
     local(c, 27, 28, 1, end ? -0.8 : 0)
     line(c, -6, -6, -4, 1, 4, ice)

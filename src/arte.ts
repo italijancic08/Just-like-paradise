@@ -1,3 +1,4 @@
+import { stride } from './marcha'
 import { lateral, ease } from './vehiculos'
 import data from './art/sprites.json'
 import { GROUND, END, WORLD, ROOFS, LINKS, GAPS, START } from './ruta'
@@ -182,7 +183,8 @@ export function glow(x: number, y: number, w: number, col: string) {
   c.fillStyle = g
   c.fillRect(x - w, y - w, w * 2, w * 2)
 }
-export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 0, scale = 1) {
+let stained: CanvasRenderingContext2D | undefined
+export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 0, scale = 1, dye = false) {
   // El atlas adicional usa una fila de cuatro direcciones por personaje.
   // Las carreras originales del prólogo conservan sus propios cuadros.
   if (
@@ -228,6 +230,27 @@ export function actor(key: string, x: number, y: number, a = 'idle', d = 0, f = 
       Math.PI * 2,
     )
     c.fill()
+  }
+  if(a==='walk' && stride(c,key,im,x,y,scale,(ix*4+d)*96,frame,d))return
+  if(dye){
+    if(!stained){
+      const tile=document.createElement('canvas')
+      tile.width=tile.height=96
+      stained=tile.getContext('2d')!
+    }
+    const m=stained
+    m.clearRect(0,0,96,96)
+    m.drawImage(im,frame*96,(ix*4+d)*96,96,96,0,0,96,96)
+    m.save()
+    m.globalCompositeOperation='source-atop'
+    const prone=grounded && frame>=5
+    for(let i=0;i<110;i++){
+      m.fillStyle=i%3?'#a4034dc4':'#f02166ad'
+      m.fillRect(28+i*13%39,(prone?54:24)+i*17%(prone?24:48),2+i%6,2+i%4)
+    }
+    m.restore()
+    c.drawImage(m.canvas,r(x-48*scale),r(y-(88-offset)*scale),r(96*scale),r(96*scale))
+    return
   }
   c.drawImage(
     im,
@@ -1073,7 +1096,7 @@ export function street(camera: number, t: number) {
   box(299, 277, 40, 3, '#8fa58c')
   for (let [i, b] of ROOFS.entries()) {
     if (b.end < camera || b.start > camera + 645) continue
-    roof(b.start, b.end, b.height, ['#9f777f', '#a78d81', '#857f91', '#a78383', '#587186'][i])
+    roof(b.start, b.end, b.height, ['#9f777f', '#a78d81', '#857f91', '#a78383', '#587186', '#458784', '#427085'][i])
     if (i === 3) {
       box(b.start + 123, b.height + 49, 144, 49, N)
       box(b.start + 127, b.height + 53, 136, 41, '#6c3958')
@@ -1143,6 +1166,36 @@ export function street(camera: number, t: number) {
     box(b.start + 156, b.height - 25, 30, 2, '#776a82')
   }
   streetLamp(3045, GROUND, t)
+  // Fachadas del mercado en la salida de la escalera.
+  for(let i=0;i<3;i++){
+    const x=4456+i*239
+    if(x<camera-236 || x>camera+640)continue
+    const color=['#357c7d','#ab4a57','#674567'][i]
+    box(x,159,234,102,color)
+    box(x,156,234,5,'#ffd496')
+    box(x+6,163,222,25,N)
+    label(['EL SOL   •   FRUTERÍA','LA ESQUINA','FLORES   •   24 H'][i],x+117,182,17,i===1?'#f9a9bd':Y,true,'Title')
+    for(let j=0;j<4;j++){
+      const dx=x+9+j*54
+      box(dx,200,50,52,'#312e49')
+      box(dx+3,203,44,41,'#755466')
+      box(dx+4,207,43,2,'#fec484')
+      for(let k=0;k<7;k++){
+        box(dx+4+k*6,230-k%3*5,5,10+k%3*5,k%2?'#bd664d':'#d38a4f')
+        box(dx+4+k*6,225-k%3*5,5,5,'#619570')
+      }
+      box(dx,239,50,10,'#704551')
+      box(dx,239,50,3,'#c99068')
+    }
+    for(let j=0;j<13;j++){
+      box(x+j*18,190,18,12,j%2?color:'#ffe0ac')
+      box(x+j*18,202,18,5,j%2?N:'#d39173')
+    }
+  }
+  streetLamp(4730, GROUND, t)
+  box(3702,263,175,28,N)
+  label('MERCADO DEL SOL',3789,283,17,Y,true,'Title')
+  for(let i=0;i<16;i++) box(4015+i*18,248,18,14,i%2?F:'#ba5060')
   box(END - 150, 207, 105, 17, '#343149')
   label('AVENIDA   →', END - 97, 219, 10, T, true)
   c.restore()

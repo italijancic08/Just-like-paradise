@@ -1,7 +1,7 @@
 import { box as b, label, poly as p } from '../arte'
 import { type C, limit, ink, ice, gold, mint, pink } from './taller'
-export function vitals(hp = 100, stamina = 1, ability = 1) {
-  const colors = [hp < 35 ? pink : mint, '#67beff', gold]
+export function vitals(hp = 100, stamina = 1, ability = 1, active = false) {
+  const colors = [hp < 35 ? pink : mint, '#67beff', active ? '#f2dcff' : '#a961ff']
   ;[hp / 100, stamina, ability].forEach((v, i) => {
     const y = 13 + i * 11,
       w = [109, 92, 76][i],
@@ -44,6 +44,6 @@ export function tip(c: C, text: string, col = ice) {
 export function objective(c: C, str: string) {
   c.font = '11px Space,sans-serif'
   const w = Math.min(302, c.measureText(str).width + 24)
-  b(320 - w / 2, 299, w, 20, '#130e24e6')
-  label(str, 320, 313, Math.min(11, (11 * (w - 18)) / c.measureText(str).width), '#d9a0ff', true)
+  b(320 - w / 2, 326, w, 20, '#130e24e6')
+  label(str, 320, 340, Math.min(11, (11 * (w - 18)) / c.measureText(str).width), '#d9a0ff', true)
 }

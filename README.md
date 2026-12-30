@@ -4,7 +4,7 @@
 
 Para jugar en Windows, extrae el ZIP completo y abre **JUGAR.html** en Chrome o Edge. Mantén la carpeta **public** junto al HTML para conservar el audio. También puedes abrir el proyecto en Visual Studio Code y usar los comandos de la sección Desarrollo.
 
-Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche de la misión 06 se aplica sobre la versión con Just a Scratch y los sonidos del menú y de las llamadas.
+Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche de la misión 06 se aplica sobre la versión del repositorio con Unwanted Attention (revisión b4b8751).
 
 **Nuevo juego** comienza en el prólogo. Si ya existe una campaña, confirma antes de reemplazar el autoguardado. **Continuar** recupera el punto de control de la misión en curso. El menú de inicio muestra un paisaje animado de la misión guardada. Si todavía no hay partida, se ve la prisión de Hamlet.
 
@@ -16,15 +16,22 @@ En el inicio suena Section Plays (`public/musica/menu-inicio.mp3`). Al pausar, K
 - **Configuración** agrupa pantalla completa, música, sonido general y la guía de controles. Desactivar la música conserva los efectos y el ambiente.
 - **Menú de pruebas** permite elegir la misión y el tramo sin cambiar el autoguardado. El primer tramo de cada lista empieza al inicio de la misión.
 
+## Radio al conducir
+
+Con R o la rueda del mouse puedes alternar entre Sundown 95.3, Palma FM 101.7 y Midnight 88.9. El selector aparece arriba unos segundos. La emisora queda guardada en el navegador. Las seis pistas provienen de la carpeta de música del proyecto.
+
+La radio funciona al controlar una camioneta, un auto, la lancha o el hidroavión. Se desactiva en las motocicletas y cuando la misión tiene música propia, como en el regreso a casa con Drive. Respeta los controles de Música y Sonido general. Usa P para pausar el juego.
+
 ## 06 · Unwanted Attention
 
-Al terminar **Just a Scratch**, el juego pasa directamente al encuentro con Cal. Si ya habías terminado esa misión, elige **Continuar** en el mismo navegador. Para jugar cualquiera de los 20 tramos sin modificar los guardados, entra en **Menú de pruebas → Unwanted Attention**.
+Al terminar **Just a Scratch**, el juego pasa directamente al encuentro con Cal. Si ya habías terminado esa misión, elige **Continuar** en el mismo navegador. Para jugar cualquier tramo sin modificar los guardados, entra en **Menú de pruebas → Unwanted Attention**.
 
 1. **Los Cayos y Hamlet.** Conduce con WASD o las flechas. Cruza el viaducto y sigue los carteles hasta el depósito policial.
-2. **Depósito.** Camina entre las coberturas. Correr cerca de un guardia hace ruido. Usa E en la oficina, en el gancho y en el Phoenix. Para arrancar, pulsa E tres veces cuando la aguja esté en verde.
-3. **Fuga.** Pasa por el lado marcado a 60 km/h o más. Tienes cinco oportunidades para despistar a tres patrullas. Si fallas un desvío, el siguiente vuelve a indicar ese lado. El tercer choque destruye el auto.
-4. **Pay ’n’ Spray.** El daño del Phoenix se conserva hasta que lo reparas con E. Elige la pintura con las flechas y confirma con E.
-5. **Almacén y tienda.** Alinea el auto con la zona verde y avanza. Después del pago de Brian, camina hasta Coast Threads y pulsa E en la puerta. Elige el conjunto con las flechas y confirma con E. También puedes elegir la ropa y la pintura con el mouse o la pantalla táctil.
+2. **Depósito.** Usa E en la oficina, el gancho y el Phoenix. Si te detectan, elimina a los tres guardias para poder continuar. Apunta y dispara con el clic izquierdo, mantén el derecho para ralentizar el tiempo y recarga con R. Pulsa Q para alternar entre pistola y escopeta o usa 1 y 2 para elegirlas directamente. Se conserva la mejora de capacidad de Equípate. Los vehículos y las cajas sirven de cobertura.
+3. **Encendido.** Usa A/D para la aguja izquierda y ←/→ para la derecha, o toca cada anillo. Deja ambas agujas en las zonas doradas hasta que se complete el círculo central.
+4. **Fuga.** Ubícate en el carril del cartel verde antes del cruce. El Phoenix entra en la avenida lateral y la cámara gira 90°. Recuperas el volante al quedar alineado. El nivel de búsqueda comienza con dos de seis estrellas si mantuviste el sigilo y con cuatro si hubo un tiroteo. Cada giro correcto quita una estrella. Mira el retrovisor. Por cada desvío perdido, la policía se acerca y al tercero te arresta. El tercer choque destruye el auto.
+5. **Pay ’n’ Spray.** Repara el Phoenix con E. Elige la pintura con A/D y confírmala con E. También puedes usar el mouse.
+6. **Almacén y tienda.** Entra por el portón con W, corrige con A/D y retrocede con S. Tras guardar el Phoenix, camina a Big Shots. Pulsa E para entrar y otra vez frente al vestuario. Elige entre los dos conjuntos con las flechas y compra con E. Camina hasta la salida y pulsa E.
 
 Pulsa E para avanzar un diálogo, Esc para saltar la cinemática o P para pausar. Si fallas, pulsa E para reintentar el tramo. En la campaña se guardan el color, la ropa y el dinero, incluido el pago único de $500 de Brian.
 

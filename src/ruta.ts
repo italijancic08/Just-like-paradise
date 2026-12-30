@@ -1,6 +1,8 @@
 // Coordenadas en píxeles. El dibujo, los controles y el perseguidor comparten la ruta.
 export const GROUND = 302
-export const END = 3530
+export const LOST = 3638
+export const DYE = 4558
+export const END = 5340
 export const WORLD = END + 320
 export const ROOFS = [
   { start: 420, end: 960, height: 245 },
@@ -8,6 +10,8 @@ export const ROOFS = [
   { start: 1395, end: 1950, height: 181 },
   { start: 2022, end: 2400, height: 181 },
   { start: 2465, end: 2810, height: 181 },
+  { start: 3630, end: 3930, height: 238 },
+  { start: 4000, end: 4320, height: 238 },
 ]
 export const GAPS = ROOFS.slice(1).flatMap((next, i) =>
   next.height === ROOFS[i].height ? [{ start: ROOFS[i].end, end: next.start }] : [],
@@ -19,10 +23,13 @@ export const LINKS = [
   { start: 1640, end: 1735, from: 181, to: 181, duration: 0.6, kind: 'vault' },
   { start: 2810, end: 2940, from: 181, to: GROUND, duration: 1.16, kind: 'down' },
   { start: 3178, end: 3273, from: GROUND, to: GROUND, duration: 0.6, kind: 'vault' },
+  { start: 3585, end: 3630, from: GROUND, to: 238, duration: 0.81, kind: 'climb' },
+  { start: 4320, end: 4450, from: 238, to: GROUND, duration: 1.05, kind: 'down' },
+  { start: 4860, end: 4955, from: GROUND, to: GROUND, duration: 0.62, kind: 'vault' },
 ] as const
 export type Link = (typeof LINKS)[number]
 export const START = 90
-export const SAFE = [START, ...LINKS.map((l) => l.end + 8), ...GAPS.map((g) => g.end + 18)]
+export const SAFE = [START, DYE, ...LINKS.map((l) => l.end + 8), ...GAPS.map((g) => g.end + 18)]
 export function groundAt(x: number): number {
   let y = GROUND
   for (const link of LINKS) {

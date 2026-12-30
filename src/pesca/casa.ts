@@ -98,15 +98,15 @@ export function arrival(c: C, id: string, t: number, u: number) {
     park = id === 'casa'
   const step = day ? limit(1 - u) : park ? 0 : limit(u / 0.66)
   const q = step * 9
-  const x = 195 + q * 17,
+  const x = 149 + q * 22,
     y = 291 - q * 10
   const arrive = park ? 1 - (1 - limit(u / 0.41)) ** 2 : 1
   house(c, t, day, day ? 1 - limit(u * 5) : 0)
   const exit = park ? ease((u - 0.52) / 0.15) : 1
   const door = park ? ease((u - 0.42) / 0.11) - ease((u - 0.72) / 0.12) : 0
   const walk = park ? ease((u - 0.81) / 0.19) : 1
-  if (park) pickupSide(c, 77 - 233 * (1 - arrive), 276, 0.88, t, true, door, exit, walk, arrive < 1)
-  else pickupSide(c, 77, 276, 0.88, t, true, 0, 1, 1, false, 'empty')
+  if (park) pickupSide(c, 42 - 215 * (1 - arrive), 276, 0.80, t, true, door, exit, walk, arrive < 1)
+  else parkedTruck(c,t)
   if (park) return
   if (day || u < 0.66) {
     actor(
@@ -212,6 +212,9 @@ function shore(c: C, t: number) {
   b(0, 313, 640, 3, '#fff0b4')
 }
 
+export function parkedTruck(c:C,t:number) {
+  pickupSide(c,42,276,0.8,t,true,0,1,1,false,'empty')
+}
 export function homeDay(c: C, t: number, parked = false) {
   shore(c, t)
   yard(c, t, false, false)
@@ -296,6 +299,7 @@ export function driveway(c: C, t: number, id: string, u: number) {
   }
   shore(c, t)
   yard(c, t, q < 0.85)
+  pickupSide(c,182,216,0.51,t,true,0,0,0,false,'empty')
   if (approach > 0) {
     for (let i = 0; i < 24; i++) {
       const v = (t * 1.7 + rnd(i)) % 1

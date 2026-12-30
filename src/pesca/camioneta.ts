@@ -134,6 +134,7 @@ export function pickupSide(
   moving: boolean,
   action = 'idle',
   finish?: Finish,
+  reverse = false,
 ) {
   const f = finish ?? (jason ? old : silver)
   local(c, x, y, z)
@@ -171,7 +172,8 @@ export function pickupSide(
   b(-149, -85, 93, 2, f.light)
   b(-146, -75, 9, 29, '#702d37')
   b(-145, -74, 7, 12, moving ? '#bd3840' : '#ff5a43')
-  b(-145, -60, 7, 5, '#fff4bf')
+  b(-145, -60, 7, 5, reverse ? '#ffffff' : '#a69c91')
+  if(reverse) glow(-144,-58,30,'#fffbd496')
   b(-155, -34, 32, 9, ink)
   b(-154, -34, 27, 4, '#b4b9bb')
   b(122, -36, 31, 11, ink)

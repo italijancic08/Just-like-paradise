@@ -1,4 +1,3 @@
-import { person } from './reparto'
 import { actor, box as b, glow, gradient, poly as p } from '../arte'
 import { type C, disc, line, ink, mint, rnd, rain, local } from './taller'
 
@@ -11,7 +10,10 @@ export function cockpit(c: C, id: string, t: number, speaker?: string) {
   local(c, 320, 177 + shake, close ? 1.24 : 1, clear ? 0 : 0.014 * Math.sin(t * 3))
   c.translate(close ? (id === 'mando' ? -454 : -183) : -320, close ? -161 : -177)
   b(-90, -45, 850, 470, ink)
-  gradient(-32, 448, ['#11192b', '#58606b', '#1f263a'], 740)
+  c.save()
+  c.translate(-96,0)
+  gradient(-32, 448, ['#11192b', '#58606b', '#1f263a'], 840)
+  c.restore()
   for (let i = 0; i < 6; i++) {
     const x = i * 114
     b(x, 35, 3, 260, '#2d3647')
@@ -46,11 +48,19 @@ export function cockpit(c: C, id: string, t: number, speaker?: string) {
     b(x - 57, 94, 114, 67, '#775956')
     for (let i = 0; i < 6; i++) b(x - 75, 144 + i * 24, 150, 3, '#996e61')
   }
-  person(c, 'Donnie', 179, 396, 3.92, 1, t, 'quieto', speaker === 'Donnie', 'herido')
+  actor('donHurt', 179, 391, speaker==='Donnie'?'talk':'idle', 0, t*4, 3.84)
   line(c, 132, 184, 201, 265, 12, '#302d40')
   line(c, 132, 184, 201, 265, 3, '#595361')
   actor('duval', 458, 375, 'fly', 0, t * 6, 4.34)
-  b(0, 282, 640, 97, ink)
+  // El puente del mando une los dos puños y queda delante del piloto.
+  line(c,458,286,458,257,14,ink)
+  line(c,412,257,504,257,12,ink)
+  for (const x of [411,505]){
+    line(c,x,259,x,230,12,ink)
+    b(x-9,231,18,16,'#c77c50')
+    for(let i=0;i<3;i++)b(x-8,232+i*5,16,3,'#ffbc7f')
+  }
+  b(-90, 282, 830, 97, ink)
   b(0, 282, 640, 7, '#8e9ea9')
   for (let i = 0; i < 18; i++) b(i * 39, 292, 4, 3, '#43586b')
   for (const x of [33, 292, 565]) {

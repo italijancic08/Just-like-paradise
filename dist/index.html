@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <title>Just Like Paradise · Capítulo 01</title>
+    <script type="module" crossorigin src="./juego.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-dsCBP-rT.css">
+  </head>
+  <body>
+    <main id="game">
+      <div id="menu" hidden>
+        <div class="shade"></div>
+        <div id="front">
+          <svg class="vi" viewBox="0 0 84 62" role="img" aria-label="VI">
+            <path d="M2 2H21L32 23L43 2H62L32 59Z M63 2H81V59H63Z"/>
+          </svg>
+          <nav id="options" aria-label="Menú"></nav>
+        </div>
+        <section id="details" aria-labelledby="heading" hidden>
+          <h1 id="heading"></h1>
+          <div id="summary"></div>
+          <div id="info"></div>
+          <nav id="actions" aria-label="Opciones"></nav>
+        </section>
+        <footer id="keys">
+          <button id="accept">Seleccionar <kbd>↵</kbd></button>
+          <button id="back">Volver <kbd>Esc</kbd></button>
+        </footer>
+      </div>
+      <div id="hud" hidden>
+        <div id="objective"></div>
+        <div id="message"></div>
+        <div id="meter" hidden><div></div></div>
+      </div>
+      <div id="dialog" hidden>
+        <img id="portrait" alt="" />
+        <div>
+          <b id="who"></b>
+          <p id="line"></p>
+        </div>
+        <small>↵</small>
+      </div>
+      <div id="skip" hidden>ESC &nbsp; · &nbsp; OMITIR</div>
+      <div id="touch" hidden>
+        <div class="pad">
+          <button data-k="arrowup">▲</button><button data-k="arrowleft">◀</button
+          ><button data-k="arrowright">▶</button><button data-k="arrowdown">▼</button>
+        </div>
+        <div class="buttons">
+          <button data-k="shift">Correr</button
+          ><button data-k=" " title="Saltar, trepar o bajar">Espacio</button
+          ><button data-k="e">Acción</button>
+        </div>
+      </div>
+      <div id="loading">Cargando Leonida…</div>
+    </main>
+  </body>
+</html>
