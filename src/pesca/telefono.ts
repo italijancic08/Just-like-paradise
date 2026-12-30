@@ -183,3 +183,14 @@ function card(
     }
   c.restore()
 }
+
+export function donnieCall(c: C, name: string, ringing: boolean, t: number) {
+  const seconds = Math.floor(t)
+  const clock = [Math.floor(seconds / 60), seconds % 60]
+    .map((v) => String(v).padStart(2, '0'))
+    .join(':')
+  c.save()
+  c.translate(-2, -9)
+  card(c, name, clock, ringing, false, false, t, ringing ? limit(t / 0.22) : 1, false)
+  c.restore()
+}

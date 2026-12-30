@@ -3,6 +3,7 @@ type ItemCue = [at: number, name: string, sign: 1 | -1]
 export type Shot = [number, string, string?, string?, string?, ItemCue?]
 export const script: Record<string, Shot[]> = {
   inicio: [
+    [2.25, 'portonCarga'],
     [2.6, 'cajas'],
     [2.7, 'flete'],
     [2.2, 'desierto'],
@@ -40,12 +41,7 @@ export const script: Record<string, Shot[]> = {
     [3.8, 'bino4', 'Donnie', 'Tienen que hablar con los dominicanos. Yo solo vuelo.'],
     [3.5, 'bino5', 'Kingfisher', 'Vamos adentro. Queremos revisar un par de cosas.'],
     [3.2, 'bino6', 'Cal', '¿Adónde se lo llevan?'],
-    [
-      3.8,
-      'jason',
-      'Jason',
-      'Son los Kingfishers. Hay que sacarlo de ahí.',
-    ],
+    [3.8, 'jason', 'Jason', 'Son los Kingfishers. Hay que sacarlo de ahí.'],
     [4.1, 'volante', 'Cal', '¿No podemos decirle a Brian que no vimos nada?'],
     [
       3.4,

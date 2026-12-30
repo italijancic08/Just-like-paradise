@@ -90,6 +90,9 @@ export function shotgun(c: C, x: number, y: number, z: number, extended = false,
   b(54, 9, 2, 4, dark)
   c.restore()
 }
+
+
+
 function shrub(c: C, x: number, y: number, z: number) {
   local(c, x, y, z)
   for (let i = 0; i < 27; i++) {
@@ -312,7 +315,7 @@ export function catalog(c: C, cash: number, plus: boolean, carbine=false) {
   l('E    COMPRAR Y EQUIPAR     $' + (base+(plus?60:0)), 213, 318, 13, ice, true)
   l('RETROCESO   Volver', 501, 318, 10, cream, true)
 }
-export function dialogue(who: string, text: string) {
+export function dialogue(c: C, who: string, text: string) {
   b(0, 0, 640, 17, '#0a0914')
   b(0, 302, 640, 58, '#0a0914')
   const key =
@@ -326,7 +329,8 @@ export function dialogue(who: string, text: string) {
   portrait(key, 12, 309, 44)
   b(59, 309, 2, 44, gold)
   l(who.toUpperCase(), 70, 323, 11, gold)
-  l(text, 70, 342, 11, ice)
+  c.font = '11px Space,sans-serif'
+  l(text, 70, 342, Math.min(11, 5300 / c.measureText(text).width), ice)
   b(565, 309, 22, 17, '#3b344a')
   l('E', 576, 321, 11, ice, true)
 }

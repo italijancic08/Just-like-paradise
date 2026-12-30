@@ -20,7 +20,7 @@ export function vitals(hp = 100, stamina = 1, ability = 1, active = false) {
   })
 }
 
-export function tip(c: C, text: string, col = ice) {
+export function tip(c: C, text: string, col = ice, bottom = 356) {
   c.save()
   c.font = '10px Space,sans-serif'
   const rows: string[] = []
@@ -28,7 +28,7 @@ export function tip(c: C, text: string, col = ice) {
     let row = ''
     for (const word of part.trim().split(/\s+/)) {
       const next = row ? row + ' ' + word : word
-      if (c.measureText(next).width > 190) {
+      if (c.measureText(next).width > 325) {
         rows.push(row)
         row = word
       } else row = next
@@ -36,9 +36,10 @@ export function tip(c: C, text: string, col = ice) {
     rows.push(row)
   }
   const width = Math.ceil(Math.max(...rows.map((s) => c.measureText(s).width))) + 17
-  const top = 51 // 6 px por debajo del indicador de habilidad
-  b(11, top, width, 10 + rows.length * 14, '#090b12df')
-  rows.forEach((row, i) => label(row, 19, top + 14 + i * 14, 10, col))
+  const step = Math.min(14, 30 / rows.length)
+  const top = bottom - 6 - rows.length * step
+  b(320 - width / 2, top, width, bottom - top, '#090b12df')
+  rows.forEach((row, i) => label(row, 320, top + 1 + (i + 1) * step, Math.min(10, step), col, true))
   c.restore()
 }
 export function objective(c: C, str: string) {

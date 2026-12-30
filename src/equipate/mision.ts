@@ -2,13 +2,13 @@ import * as saves from '../partidas'
 import { itemChange } from '../objetos'
 import type { Fallen } from './impactos'
 import { actor, box as b, label as l } from '../arte'
-import { fx, motor, atmosphere, cutEffects } from '../audio'
+import { donnieCall } from '../pesca/telefono'
+import { fx, motor, atmosphere, cutEffects, stopRing } from '../audio'
 import { type C, limit, gold, ink, ice, mint, pink } from '../pesca/taller'
 import { Course } from '../pesca/recorrido'
 import { homeDay } from '../pesca/casa'
 import { ease } from '../pesca/camioneta'
 import { vitals, tip } from '../pesca/hud'
-import { outgoing } from '../pesca/telefono'
 import { goal, lot, storeRoom, dialogue, catalog, marker, rifle, shotgun } from './local'
 import { Fight, Walker, distance, type Keys } from './pelea'
 
@@ -73,7 +73,9 @@ function read() {
   return initial()
 }
 let saved = read()
-export function refreshSave() { saved = read() }
+export function refreshSave() {
+  saved = read()
+}
 export const balance = () => saved.cash
 export const progress = () => saved.stage
 export const names: Record<Checkpoint, string> = {
@@ -84,7 +86,7 @@ export const names: Record<Checkpoint, string> = {
   salida: 'Sal de la armería',
   pelea: 'Los Kingfishers',
   regreso: 'Vuelve a la moto',
-  llamada: 'Llamada a Donnie',
+  llamada: 'Llamada de Donnie',
   fin: 'Completada',
 }
 type Line = [string, string]
@@ -125,14 +127,22 @@ const legTime = 1.12
 const walkTime = 0.56
 const getOffTime = legTime + walkTime
 // El asiento queda en el mismo punto durante la bajada y al volver a subir.
-function dismount(t: number) {
+function dismount(t: number, returning = false) {
   if (t < legTime) {
     actor('ride', 115, 245, 'bajar', 3, Math.floor(limit(t / legTime) * 7.999), 1.18)
     return
   }
   actor('ride', 115, 245, 'park', 3, 0, 1.18)
   const k = limit((t - legTime) / walkTime)
-  actor('duval', 120 + 38 * k, 246 + 14 * k, k < 1 ? 'walk' : 'idle', 3, k * 8, 1.18 - 0.15 * k)
+  actor(
+    'duval',
+    120 + 38 * k,
+    246 + 14 * k,
+    k < 1 ? 'walk' : 'idle',
+    returning ? 1 : 3,
+    (returning ? 1 - k : k) * 8,
+    1.18 - 0.15 * k,
+  )
 }
 export class Gear {
   stage: Stage = 'inicio'
@@ -149,21 +159,30 @@ export class Gear {
   constructor(
     public test = false,
     at?: Checkpoint,
+    private both=false,
   ) {
     this.save = at ? initial() : { ...saved }
     if (at && ['salida', 'pelea', 'regreso', 'llamada'].includes(at)) this.purchase()
     if (test && at === 'regreso') {
       const f = new Fight(this.hero, this.capacity)
-      this.save.lot = { x: 230, y: 271, hp: f.hp,
-        foes: f.foes.map(({ x, y, dir, injury }) => ({ x, y, dir, injury: { ...injury } })) }
+      this.save.lot = {
+        x: 230,
+        y: 271,
+        hp: f.hp,
+        foes: f.foes.map(({ x, y, dir, injury }) => ({ x, y, dir, injury: { ...injury } })),
+      }
     }
     this.rifle=this.save.weapon?.includes('C-20') || false
     this.plus = this.save.plus
     this.enter(at ?? this.save.stage)
   }
   returnedHome = false
+  private answered = false
+  get ringing() {
+    return this.stage === 'llamada' && !this.answered
+  }
   get cinematic() {
-    return !!after[this.stage]
+    return !this.ringing && !!after[this.stage]
   }
   get finished() {
     return this.stage === 'fin'
@@ -197,6 +216,7 @@ export class Gear {
     saves.write('gear', JSON.stringify(saved))
   }
   private enter(stage: Stage): void {
+    this.answered = false
     this.t = this.line = this.age = 0
     this.stage = stage
     this.pause()
@@ -239,7 +259,7 @@ export class Gear {
       h.place(307, 253)
       h.dir = 3
     }
-    if (stage === 'pelea') this.fight = new Fight(h, this.capacity)
+    if (stage === 'pelea') this.fight = new Fight(h, this.capacity,this.both)
     if (stage === 'regreso' && !this.save.lot) return this.enter('pelea')
     if (
       (stage === 'regreso' || stage === 'llamada') &&
@@ -247,7 +267,7 @@ export class Gear {
       (stage === 'regreso' || !this.fight)
     ) {
       const lot = this.save.lot
-      const f = (this.fight = new Fight(h, this.capacity))
+      const f = (this.fight = new Fight(h, this.capacity,this.both))
       h.place(lot.x, lot.y)
       f.hp = lot.hp
       f.ammo = this.save.ammo
@@ -264,7 +284,7 @@ export class Gear {
     }
     if (stage === 'llamada') {
       h.place(163, 274)
-      fx('dial')
+      fx('ring')
     }
     if (stage === 'partida') fx('step')
     if (stage === 'casa') this.returnedHome = true
@@ -287,6 +307,7 @@ export class Gear {
     this.enter(this.save.stage)
   }
   skip() {
+    if (this.ringing) return
     const next = after[this.stage]
     if (next) this.enter(next)
   }
@@ -309,6 +330,15 @@ export class Gear {
             : 'street',
       this.clock,
     )
+    if (this.ringing) {
+      if (action || tap(' ')) {
+        stopRing()
+        fx('pickup')
+        this.answered = true
+        this.t = this.age = 0
+      } else if (Math.floor(this.t / 4) > Math.floor((this.t - dt) / 4)) fx('ring')
+      return
+    }
     if (this.cinematic) {
       if ((s === 'llamada' || s === 'partida') && this.fight)
         for (const e of this.fight.foes) e.age += dt
@@ -500,11 +530,25 @@ export class Gear {
     } else if (s === 'llamada' || s === 'partida') {
       lot(c, a, 1, s === 'llamada')
       this.fight?.drawFallen(c)
-      if (s === 'llamada') outgoing(c,'Donnie',t,Infinity)
-      if (s === 'llamada') actor('duval', 158, 260, 'phone', 1, a * 4, 1.03)
-      else {
+      if (s === 'llamada') {
+        const raise = !this.ringing && t < 0.55
+        actor(
+          'duval',
+          158,
+          260,
+          this.ringing ? 'idle' : raise ? 'answer' : 'phone',
+          1,
+          raise ? (t * 7.99) / 0.55 : a * 4,
+          1.03,
+        )
+        donnieCall(c, 'Donnie', this.ringing, t)
+        if (this.ringing) {
+          b(0, 310, 640, 50, '#0a0914ef')
+          l('E     CONTESTAR A DONNIE', 320, 342, 20, mint, true, 'Title')
+        }
+      } else {
         const drive = t - getOffTime
-        if (drive < 0) dismount(-drive)
+        if (drive < 0) dismount(-drive, true)
         else
           actor(
             'ride',
@@ -525,7 +569,8 @@ export class Gear {
       lot(c, a, 0)
       h.draw(a)
     }
-    if (line && (s !== 'emboscada' || t > 1.12)) dialogue(...line)
+    if (line && !this.ringing && (s !== 'llamada' || t >= 0.55) && (s !== 'emboscada' || t > 1.12))
+      dialogue(c, ...line)
     if (['afuera', 'tienda', 'salida'].includes(s)) {
       const out = s === 'afuera',
         exit = s === 'salida'

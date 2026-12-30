@@ -1,3 +1,4 @@
+import { wheel } from './timon'
 import { itemChange } from '../objetos'
 import { vitals, objective, tip } from './hud'
 import { Track } from './gps'
@@ -149,6 +150,12 @@ function boat(c: C, x: number, y: number, t: number, tilt: number) {
   b(-28, -95, 56, 53, '#283c57')
   b(-25, -92, 50, 46, '#88cbdb')
   p('#cff4eb', -25, -92, 23, -92, -25, -78)
+  const turn = limit(tilt * 5, -0.52, 0.52)
+  wheel(c, 16, -88, 14, turn, true)
+  for (const side of [-1, 1]) {
+    const x = 16 + side * 14 * Math.cos(turn)
+    line(c, 16 + side * 9, -76, x, -88 + side * 14 * Math.sin(turn), 5, '#d97f58')
+  }
   for (const s of [-1, 1]) {
     const u = s * 16
     b(u - 7, -109, 14, 19, ink)
@@ -454,7 +461,7 @@ export class Course {
     if (this.distance >= this.goal) return 'done'
     return ''
   }
-  draw(c: C) {
+  draw(c: C, speaking = false) {
     const road = this.road,
       air = this.air,
       t = this.time,
@@ -755,6 +762,7 @@ export class Course {
       road,
       air,
     )
+    if (speaking) return
     if (this.mode === 'moto' || this.mode === 'ganado') {
       const speedX = this.checkpoint ? 175 : 502
       b(speedX - 41, 12, 82, 22, '#101225e3')

@@ -388,10 +388,9 @@ export class Unwanted {
     return Math.hypot(this.hero.x - 455, this.hero.y - 213) < 51
   }
   private drive(c: C, r: Course) {
-    r.draw(c)
-    if (r.wrecked) return
-    if (this.stage === 'fuga') return this.escape.draw(c, r)
     const d = r.distance / roadScale
+    let speech = ''
+
     if (this.stage === 'ruta') {
       const lines: [number, string][] = [
         [1, 'Cal   •   Esta vez el puente lo cruzamos por arriba.'],
@@ -401,15 +400,19 @@ export class Unwanted {
         [38, 'Cal   •   Ya tengo la frecuencia de la policía.'],
       ]
       const line = lines.find(([a]) => d >= a && d < a + 3.35)
-      if (line) bottom(line[1])
-      if (d > 26 && d < 30) {
-        b(439, 231, 189, 51, '#111224de')
-        l('HAMLET', 531, 259, 27, ice, true, 'Title')
-        l('DISTRITO SUR', 531, 273, 9, gold, true)
-      }
+      if (line) speech = line[1]
     }
     if (this.stage === 'almacen' && d > 13 && d < 17)
-      bottom('Jason   •   El almacén está junto al muelle.')
+      speech = 'Jason   •   El almacén está junto al muelle.'
+    r.draw(c, !!speech)
+    if (r.wrecked) return
+    if (this.stage === 'fuga') return this.escape.draw(c, r)
+    if (speech) bottom(speech)
+    if (this.stage === 'ruta' && d > 26 && d < 30) {
+      b(439, 231, 189, 51, '#111224de')
+      l('HAMLET', 531, 259, 27, ice, true, 'Title')
+      l('DISTRITO SUR', 531, 273, 9, gold, true)
+    }
   }
   draw(c: C) {
     const s = this.stage,
@@ -446,7 +449,7 @@ export class Unwanted {
       )
     } else if (s === 'tienda') {
       street(c, t, this.hero)
-      tip(c, 'Pago recibido    +$' + reward + '\nSaldo    $' + this.save.cash, mint)
+      tip(c, 'Pago recibido    +$' + reward + '\nSaldo    $' + this.save.cash, mint, 319)
       bottom(this.atShop ? 'E   •   Entrar en Big Shots' : 'Camina hasta la tienda')
     } else if (s === 'interior' || s === 'salir') {
       interior(c, t, this.hero, s === 'salir' ? this.save.outfit : undefined)

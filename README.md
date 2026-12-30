@@ -4,7 +4,7 @@
 
 Para jugar en Windows, extrae el ZIP completo y abre **JUGAR.html** en Chrome o Edge. Mantén la carpeta **public** junto al HTML para conservar el audio. También puedes abrir el proyecto en Visual Studio Code y usar los comandos de la sección Desarrollo.
 
-Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche de la misión 06 se aplica sobre la versión del repositorio con Unwanted Attention (revisión b4b8751).
+Si descargaste el parche, extrae su contenido dentro del proyecto original, en la carpeta que ya contiene **JUGAR.html** y **package.json**. Conserva la estructura de subcarpetas y acepta el reemplazo. Si modificaste archivos por tu cuenta, guarda una copia antes de reemplazarlos. El parche v4 incluye los cambios de v3 y se puede aplicar también sobre la revisión b4b8751.
 
 **Nuevo juego** comienza en el prólogo. Si ya existe una campaña, confirma antes de reemplazar el autoguardado. **Continuar** recupera el punto de control de la misión en curso. El menú de inicio muestra un paisaje animado de la misión guardada. Si todavía no hay partida, se ve la prisión de Hamlet.
 
@@ -16,9 +16,14 @@ En el inicio suena Section Plays (`public/musica/menu-inicio.mp3`). Al pausar, K
 - **Configuración** agrupa pantalla completa, música, sonido general y la guía de controles. Desactivar la música conserva los efectos y el ambiente.
 - **Menú de pruebas** permite elegir la misión y el tramo sin cambiar el autoguardado. El primer tramo de cada lista empieza al inicio de la misión.
 
+## Interacciones
+
+- En la zona común de Hamlet, acércate a la reclusa del crucigrama y pulsa **E**. Elige con **A/D** y confirma con **E**. Puedes seguir a Wilson sin resolverlo.
+- En Equípate, pulsa **E** o toca **Contestar** cuando llame Donnie al volver a la moto.
+
 ## Radio al conducir
 
-Con R o la rueda del mouse puedes alternar entre Sundown 95.3, Palma FM 101.7 y Midnight 88.9. El selector aparece arriba unos segundos. La emisora queda guardada en el navegador. Las seis pistas provienen de la carpeta de música del proyecto.
+Con **R**, la rueda del mouse o las teclas **[** y **]** puedes alternar entre Dirty South Classics, Emotion, Flash FM, Gloriana Blues Radio y Honey. Pulsa **T** para apagar o encender la radio. También puedes seleccionar un logo mientras se ve el selector arriba al centro. La emisora queda guardada en el navegador. Las seis pistas provienen de la carpeta de música del proyecto.
 
 La radio funciona al controlar una camioneta, un auto, la lancha o el hidroavión. Se desactiva en las motocicletas y cuando la misión tiene música propia, como en el regreso a casa con Drive. Respeta los controles de Música y Sonido general. Usa P para pausar el juego.
 
@@ -55,7 +60,7 @@ Para probar escenas sin cambiar tu progreso, entra en **Menú de pruebas → Dí
 - **A y D** cambian de dirección. **W y S** controlan la velocidad en la camioneta y la lancha o la altura durante el vuelo. También funcionan las flechas.
 - En moto, el primer choque es fatal. La camioneta permite seguir tras dos golpes y queda fuera de servicio con el tercero. En contramano, presta atención a la bocina y las luces altas.
 - En combate, usa **WASD** para moverte, **Mayús** para correr, el mouse para apuntar, clic izquierdo para disparar y **R** para recargar. Cuando desaparezcan los enemigos, acércate a Donnie y pulsa **E**. Al llegar al muelle, espera a Donnie y usa **E** para subir.
-- **E** avanza un plano, **Esc** omite la secuencia, **P** pausa, **M** silencia y **F** alterna la pantalla completa. Las llamadas avanzan solas.
+- **E** avanza un plano, **Esc** omite la secuencia, **P** pausa, **M** silencia y **F** alterna la pantalla completa. Las llamadas de Día de pesca avanzan solas.
 - El guardado de la misión usa la clave local paradise.pesca.v1. Conserva el navegador y la ubicación del proyecto para facilitar el acceso a los avances anteriores.
 
 ### Archivos del nivel

@@ -124,7 +124,8 @@ button {
 #dialog {
   position: absolute;
   z-index: 2;
-  bottom: 6%;
+  top: auto;
+  bottom: 2%;
   left: 12%;
   width: 76%;
   background: #140f23f5;
@@ -262,16 +263,25 @@ button {
     pointer-events: none;
   }
 }
-#objective {
-  top: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 2%;
-  width: max-content;
+/* La pista y el objetivo se apilan desde abajo, incluso si el texto ocupa dos líneas. */
+#hud {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding-bottom: 1.1cqw;
+  gap: .48cqw;
+}
+#hud :is(#objective, #message, #meter) {
+  position: relative;
+  inset: auto;
+  transform: none;
   text-align: center;
-  color: #d9a0ff;
   border: 0;
-  padding: 0.5cqw 1.2cqw;
+  padding: .5cqw 1.2cqw;
+}
+#objective {
+  width: max-content;
+  color: #d9a0ff;
 }
 #objective b {
   display: inline;
@@ -279,23 +289,13 @@ button {
   margin-right: 1cqw;
 }
 #message {
-  /* Misma posición que el cartel del lienzo de 640 × 360. */
-  top: 14.1667%;
-  left: 1.71875%;
-  bottom: auto;
-  transform: none;
-  width: fit-content;
-  max-width: 32%;
-  padding: 0.85cqw 1.25cqw;
+  max-width: 56%;
   font-size: 1.55cqw;
-  text-align: left;
-  border: 0;
   background: #090b12df;
   color: #f4f7fa;
 }
-#meter {
-  bottom: 20%;
-}
+#hud #meter {padding: 0}
+#meter.danger {margin-top: 1.6cqw}
 
 /* Inicio y pausa comparten la misma retícula 16:9. */
 #menu {
@@ -485,3 +485,88 @@ main:has(#menu:is(.paused,.nested):not([hidden])) > canvas {
   #keys button {padding: .7cqw; font-size:1.72cqw}
 }
 main:has(#menu:not([hidden])) {touch-action: pan-y}
+
+/* El selector usa la resolución de la pantalla sobre el lienzo de 640 × 360. */
+#carRadio {
+  position:absolute;
+  z-index:3;
+  top:0;
+  inset-inline:0;
+  padding:1.35cqw 0 3cqw;
+  pointer-events:none;
+  text-align:center;
+  font:1.58cqw/1.08 Title,sans-serif;
+  text-shadow:0 .09cqw .22cqw #000,0 0 .24cqw #000;
+  text-transform:uppercase;
+  color:#fff;
+  background:radial-gradient(ellipse 37% 100% at 50% 0%,#060913f5 0%,#070b1cc4 63%,transparent 100%);
+}
+#carRadio .stations, #carRadio .tiles, #carRadio button, #carRadio .tuner {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+#carRadio button {
+  pointer-events:auto;
+  cursor:pointer;
+  padding:0;
+  text-transform:inherit;
+  text-shadow:inherit;
+}
+#carRadio button:hover {filter:brightness(1.18)}
+#carRadio .stations {position:relative}
+#carRadio .tiles {gap:.82cqw}
+#carRadio .tiles button {
+  width:7.8cqw;
+  height:7.8cqw;
+
+  box-shadow:0 .09cqw .35cqw #090511;
+}
+#carRadio .tiles button:nth-child(2) {outline:.24cqw solid white}
+#carRadio.off .tiles {filter:grayscale(1); opacity:.55}
+#carRadio :is(.previous,.next,.power) {position:absolute;gap:.65cqw}
+#carRadio .previous {right:63.6%;text-align:right;font-size:2.3cqw}
+#carRadio .previous span {font-size:1.16cqw;line-height:1.8}
+#carRadio b {font-size:1.45cqw;font-weight:400}
+#carRadio .next {left:63.6%;font-size:2.3cqw}
+#carRadio .power {left:65.6%;font-size:1.35cqw}
+#carRadio kbd,#carRadio .tuner span {
+  background:white;color:#0a0b13;text-shadow:none;font:bold 1cqw/1.6cqw Arial;
+  border-radius:50%;width:1.6cqw;height:1.6cqw;
+}
+#carRadio .tuner {gap:.92cqw;margin:1.28cqw 0 .68cqw}
+#carRadio .tuner span {border-radius:.32cqw .32cqw .12cqw .12cqw;height:1.05cqw;font-size:.85cqw;line-height:1.05cqw}
+#carRadio .tuner i {width:12.2cqw;height:.42cqw;background:#464c56;box-shadow:0 0 .2cqw black}
+#carRadio .tuner i:after {
+  content:"";display:block;background:white;width:7%;height:100%;
+  margin-left:calc(var(--position) * .93);box-shadow:0 0 .2cqw black;transition:margin-left .13s;
+}
+#carRadio .playing {font-size:1.38cqw;line-height:1.18;letter-spacing:.035cqw}
+#carRadio strong {display:block;font-weight:400;font-size:1.8cqw;margin-bottom:.22cqw}
+
+#carRadio .playing > *, #carRadio .previous span, #carRadio .power span {
+  transform:skewX(9deg);
+}
+#carRadio :is(.next, .previous)::after {
+  content:"";
+  width:.52cqw;
+  height:.52cqw;
+  border-top:.23cqw solid;
+  border-right:.23cqw solid;
+  transform:rotate(45deg);
+  filter:drop-shadow(0 .1cqw .1cqw #080919);
+}
+#carRadio .previous::after {transform:rotate(-135deg)}
+#carRadio .next {padding:.8cqw .36cqw}
+#carRadio .previous span {line-height:1.5}
+#carRadio.off .power span {font-size:1.1cqw}
+#carRadio button:focus-visible {outline:.24cqw solid #ffcf79}
+@media (pointer: coarse) {
+  #hud :is(#message, #objective) {max-width:52%}
+}
+
+#carRadio .tiles svg {width:100%;height:100%;display:block}
+#carRadio .tiles .emotion {background:linear-gradient(#ff846e,#ce184c)}
+#carRadio .tiles .flash {background:linear-gradient(138deg,#f841cb,#ffca50)}
+#carRadio .tiles .cocoteo {background:linear-gradient(145deg,#39edd6,#008088)}
+#carRadio .tiles button[aria-pressed=true] {transform:scale(1.045);outline:.3cqw solid white}

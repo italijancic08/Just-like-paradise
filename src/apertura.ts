@@ -143,7 +143,8 @@ export function draw(c: CanvasRenderingContext2D) {
         label('★', 54, 340, 28, accent, true, 'Arial')
       }
       label(speaker.toUpperCase(), 91, 323, 15, accent, false, 'Title')
-      label(line, 91, 343, 13, '#fff4df')
+      c.font = '13px Space,sans-serif'
+      label(line, 91, 343, Math.min(13, 6840 / c.measureText(line).width), '#fff4df')
     }
     if (t > 316.79) box(0, 0, 640, 360, 'rgba(12,9,21,' + Math.min(1, (t - 316.79) / 0.74) + ')')
   }

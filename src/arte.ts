@@ -533,7 +533,7 @@ function patrolWalk(
     z,
   )
 }
-export function hall(t: number, clear = false, officeOpen = 0) {
+export function hall(t: number, clear = false, officeOpen = 0, solved = false) {
   walls(1280, t)
   // Galería superior, con luces de pasillo y reclusas detrás de la baranda.
   box(0, -114, 1280, 193, '#2b3750')
@@ -613,7 +613,7 @@ export function hall(t: number, clear = false, officeOpen = 0) {
   bench(282, 224, 122)
   bench(826, 226, 109)
   actor('hamRae', 311, 231, 'sit', 3, 7, 0.94)
-  actor('hamTina', 396, 247, t % 6 < 3 ? 'talk' : 'idle', 1, t * 4, 0.93)
+  actor('hamTina', 424, 238, 'idle', 3, t * 4, 0.93)
   patrolWalk('hamJo', t + 3, 50, 230, 237, 0.85, 29)
   actor('hamMar', 840, 247, t % 8 < 2 ? 'drink' : 'idle', 3, t % 8 < 2 ? (t % 8) * 4 : t * 3, 0.96)
   actor('hamCora', 917, 249, t % 8 < 2 ? 'listen' : 'talk', 1, t * 3, 0.93)
@@ -622,6 +622,29 @@ export function hall(t: number, clear = false, officeOpen = 0) {
     box(x - 15, 247, 30, 4, B)
     box(x - 34, 215, 68, 10, N)
     box(x - 34, 214, 68, 4, '#a17b60')
+    if (x === 352) {
+      box(324, 200, 39, 15, '#33263c')
+      box(325, 199, 37, 14, '#f7e6bc')
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 4; j++)
+          box(
+            327 + 3 * i,
+            200 + j * 3,
+            2,
+            2,
+            [2, 6, 8, 9, 16, 18, 23].includes(i + 6 * j) ? N : '#c4af96',
+          )
+      for (let j = 0; j < 5; j++) box(347, 201 + j * 2, 11 - (j % 3), 1, '#907b72')
+      if (solved) for (let i = 0; i < 5; i++) box(327 + i * 3, 206, 2, 2, '#314c70')
+      const dx = solved ? 0 : Math.round(3 * Math.sin(t * 4))
+      for (let n = 0; n < 12; n++)
+        box(329 + n + dx, 207 - n, 3, 3, n === 0 ? N : n > 9 ? P : '#ffb936')
+      box(318, 209, 13 + dx, 5, '#8f4339')
+      box(327 + dx, 203, 8, 8, '#783935')
+      box(327 + dx, 203, 7, 6, '#ba6950')
+      box(328 + dx, 204, 5, 2, '#e29168')
+      continue
+    }
     for (let j = 0; j < 4; j++) box(x - 19 + 10 * j, 212 - (j % 2), 7, 3, j % 2 ? F : '#bd6166')
   }
   poster(1036, 123, 'SILENCIO')
@@ -670,7 +693,7 @@ export function shop(t: number, panic = false, reaction = 1) {
   // Caja auxiliar, archivador y panel de turnos.
   box(91, 190, 79, 37, B)
   for (let j = 0; j < 12; j++) {
-    const y = 193 + (j * 7) % 8
+    const y = 193 + ((j * 7) % 8)
     box(94 + j * 6, y, 5, 223 - y, ['#bc8060', '#7ca699', '#c3b28b'][j % 3])
     box(95 + j * 6, y + 4, 3, 6, F)
   }
@@ -698,8 +721,15 @@ export function shop(t: number, panic = false, reaction = 1) {
   for (let i = 0; i < 4; i++) box(399, 296 + i * 8, 117, 3, '#976067')
   const k = panic ? reaction : 0
   actor('alex', 461 + 25 * k, 254, panic ? 'idle' : 'phone', panic ? 1 : 0, t * 3, 0.94)
-  actor('jen', 512 + 20 * k, 249, panic ? 'walk' : 'talk', panic && k < 1 ? 3 : 1,
-    panic ? k * 7 : t * 4, 0.92)
+  actor(
+    'jen',
+    512 + 20 * k,
+    249,
+    panic ? 'walk' : 'talk',
+    panic && k < 1 ? 3 : 1,
+    panic ? k * 7 : t * 4,
+    0.92,
+  )
   actor('luis', 420 + 24 * k, 259, panic ? 'idle' : 'talk', panic ? 1 : 3, t * 3.4, 0.95)
   for (const x of [12, 552]) {
     box(x, 264, 70, 24, '#61344b')
@@ -775,8 +805,7 @@ function openWindow(x: number, y: number, w: number, h: number) {
   for (let i = 0; i < w; i += 17) {
     const height = 13 + ((i * 7 + x) % 28)
     box(x + i, y + h - height, 16, height, '#63506c')
-    for (let j = 5; j < height; j += 9)
-      box(x + i + (j % 2 ? 3 : 8), y + h - j, 4, 3, '#ffba77')
+    for (let j = 5; j < height; j += 9) box(x + i + (j % 2 ? 3 : 8), y + h - j, 4, 3, '#ffba77')
   }
   poly('#fff2c73d', x + 9, y, x + 23, y, x + w - 5, y + h, x + w - 16, y + h)
   c.restore()

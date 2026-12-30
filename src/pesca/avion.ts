@@ -1,66 +1,57 @@
-import { actor, box as b, glow, gradient, poly as p } from '../arte'
-import { type C, disc, line, ink, mint, rnd, rain, local } from './taller'
+import { actor, box as b, glow, poly as p } from '../arte'
+import { type C, disc, line, ink, mint, rain, local } from './taller'
 
-// Vista a través del parabrisas. Los huecos de la mampara son las únicas
-// ventanas traseras. Los dos encuadres cortos usan la misma cabina.
+// Mampara opaca compartida por la bodega y la cabina.
+export function bulkhead(c: C) {
+  b(-155, -60, 1000, 505, '#030406')
+  for (const side of [-1, 1]) {
+    c.save()
+    c.translate(320, 0)
+    c.scale(side, 1)
+    for (const n of [88, 226, 336]) {
+      p('#0c0f14', n - 42, 0, n - 29, 0, n + 5, 74, n + 5, 320, n - 7, 320, n - 7, 76)
+      b(n - 6, 76, 2, 238, '#1a2029')
+      for (let i = 0; i < 8; i++) b(n - 3, 82 + 30 * i, 3, 3, '#27313c')
+    }
+    c.restore()
+  }
+  b(-70, 36, 810, 12, '#12161d')
+  b(-70, 43, 810, 3, '#22252a')
+  for (const x of [107, 460]) {
+    b(x, 46, 55, 10, '#222329')
+    b(x + 7, 48, 41, 3, '#f3b077')
+    glow(x + 27, 52, 66, '#b8582226')
+  }
+  b(267, 99, 106, 175, '#0b0d11')
+  b(270, 102, 100, 172, '#030406')
+  b(343, 169, 19, 4, '#322e31')
+  b(347, 173, 4, 7, '#191921')
+}
+
 export function cockpit(c: C, id: string, t: number, speaker?: string) {
   const clear = id === 'nervios',
     close = id !== 'cabina'
   const shake = clear ? 0 : Math.sin(t * 16) * 1.5
   local(c, 320, 177 + shake, close ? 1.24 : 1, clear ? 0 : 0.014 * Math.sin(t * 3))
   c.translate(close ? (id === 'mando' ? -454 : -183) : -320, close ? -161 : -177)
-  b(-90, -45, 850, 470, ink)
-  c.save()
-  c.translate(-96,0)
-  gradient(-32, 448, ['#11192b', '#58606b', '#1f263a'], 840)
-  c.restore()
-  for (let i = 0; i < 6; i++) {
-    const x = i * 114
-    b(x, 35, 3, 260, '#2d3647')
-    for (let j = 0; j < 10; j++) b(x + 4, 42 + j * 25, 3, 3, '#818b90')
-  }
-  p(ink, 0, 0, 640, 0, 640, 49, 562, 75, 78, 75, 0, 49)
-  b(96, 49, 448, 6, '#536279')
-  for (const x of [62, 242, 428]) {
-    b(x, 89, 151, 120, ink)
-    b(x + 4, 93, 143, 112, '#8996a3')
-    b(x + 9, 98, 133, 102, clear ? '#332d51' : '#66819c')
-    for (let i = 0; i < 11; i++) {
-      b(
-        x + 10,
-        109 + i * 8,
-        132,
-        8,
-        clear ? (i < 7 ? '#393157' : '#163955') : i < 6 ? '#657690' : '#909eb0',
-      )
-      b(x + 11 + ((rnd(i) * 79 + t * 15) % 76), 110 + i * 8, 54, 3, '#cedce833')
-    }
-    b(x + 72, 97, 5, 105, ink)
-  }
-  // Red de carga y mampara entre los dos asientos.
-  b(248, 184, 140, 106, '#553a3a')
-  for (const x of [260, 311, 362]) b(x, 184, 10, 102, '#b98b63')
-  for (let i = 0; i < 4; i++) b(248, 195 + i * 23, 140, 4, '#201a2c')
+  bulkhead(c)
   for (const x of [179, 458]) {
-    b(x - 87, 121, 174, 194, ink)
-    b(x - 80, 128, 160, 181, '#514354')
-    b(x - 61, 90, 122, 74, ink)
-    b(x - 57, 94, 114, 67, '#775956')
-    for (let i = 0; i < 6; i++) b(x - 75, 144 + i * 24, 150, 3, '#996e61')
+    b(x - 86, 132, 172, 172, '#08080d')
+    b(x - 80, 136, 160, 179, '#1c1c24')
+    b(x - 61, 96, 122, 75, '#0d0e15')
+    b(x - 55, 99, 110, 65, '#27232a')
+    b(x - 55, 99, 110, 4, '#4a3f40')
+    for (const side of [-1, 1]) {
+      b(x + side * 72, 145, 4, 142, '#393139')
+      b(x + side * 65, 151, 2, 133, '#4d3d41')
+    }
   }
-  actor('donHurt', 179, 391, speaker==='Donnie'?'talk':'idle', 0, t*4, 3.84)
-  line(c, 132, 184, 201, 265, 12, '#302d40')
-  line(c, 132, 184, 201, 265, 3, '#595361')
+  actor('donHurt', 179, 382, speaker === 'Donnie' ? 'talk' : 'idle', 0, t * 4, 3.65)
+  line(c, 113, 205, 189, 285, 15, '#100f17')
+  line(c, 113, 205, 189, 285, 8, '#36313c')
+  line(c, 121, 205, 197, 285, 2, '#625661')
   actor('duval', 458, 375, 'fly', 0, t * 6, 4.34)
-  // El puente del mando une los dos puños y queda delante del piloto.
-  line(c,458,286,458,257,14,ink)
-  line(c,412,257,504,257,12,ink)
-  for (const x of [411,505]){
-    line(c,x,259,x,230,12,ink)
-    b(x-9,231,18,16,'#c77c50')
-    for(let i=0;i<3;i++)b(x-8,232+i*5,16,3,'#ffbc7f')
-  }
-  b(-90, 282, 830, 97, ink)
+  b(0, 282, 640, 97, ink)
   b(0, 282, 640, 7, '#8e9ea9')
   for (let i = 0; i < 18; i++) b(i * 39, 292, 4, 3, '#43586b')
   for (const x of [33, 292, 565]) {
@@ -69,8 +60,8 @@ export function cockpit(c: C, id: string, t: number, speaker?: string) {
   }
   c.restore()
   // Junta exterior, reflejos y limpiaparabrisas.
-  p('#badcfa16', 12, 38, 628, 38, 608, 298, 32, 298)
-  p('#d4eafa12', 123, 38, 210, 38, 81, 298, 25, 298)
+  p('#badcfa04', 12, 38, 628, 38, 608, 298, 32, 298)
+  p('#d4eafa08', 123, 38, 210, 38, 81, 298, 25, 298)
   for (let side of [-1, 1]) {
     const x = 320 + side * 306
     line(c, x, 17, x - side * 29, 316, 31, ink)

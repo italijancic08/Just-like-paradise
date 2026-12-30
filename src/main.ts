@@ -1,8 +1,9 @@
+import {radioKey,radioStep,stopRadio} from './radio'
 import {
   Unwanted, names as unwantedNames, progress as unwantedProgress,
   refreshSave as refreshUnwanted, summary as unwantedSummary, type Point as UnwantedPoint,
 } from './unwanted/mision'
-import { tune, radioHUD, stopRadio, choosingRadio } from './radio'
+
 import { bag } from './botin'
 import { LOST, DYE } from './ruta'
 import * as saves from './partidas'
@@ -78,8 +79,7 @@ const $ = (id: string) => document.getElementById(id)!
 const show = (id: string, visible = true) => ($(id).hidden = !visible)
 const held = new Set<string>(),
   taps = new Set<string>()
-const down = (...ks: string[]) => ks.some((k) => held.has(k) &&
-  !(choosingRadio() && (k==='arrowleft'||k==='arrowright')))
+const down = (...ks: string[]) => ks.some((k) => held.has(k))
 const tap = (...ks: string[]) => ks.some((k) => taps.has(k))
 // Conservar pulsaciones distintas aunque el navegador las entregue en un mismo cuadro.
 // Solo los diálogos usan esta cola. Un avance nunca debe activar acciones de juego.
@@ -175,6 +175,8 @@ let x = 322,
   y = 277,
   dir = 0,
   anim = 'idle',
+  choosingWord = false,
+  word = 0,
   guard = 210,
   stop = 0,
   waited = false,
@@ -271,6 +273,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   if (phase === 'fishing' && p !== 'fishing') fishing.stop()
   $('game').classList.toggle('cinema', p === 'opening')
   menuMusic(p === 'menu' ? 'inicio' : null)
+  choosingWord = false
   phase = p
   time = 0
   step = 0
@@ -524,12 +527,10 @@ function skip() {
 }
 function update(dt: number) {
   if (paused || phase === 'menu') return
-  const driving = phase==='fishing' ? !!fishing.course?.road && !fishing.failed :
-    phase==='gear' ? gear.stage==='ruta' :
-    phase==='lab' ? lab.stage==='ruta' || lab.stage==='viaje' :
-    phase==='scratch' ? scratch.stage==='ruta' :
-    phase==='unwanted' && !!unwanted.route && !unwanted.failure
-  tune(dt,driving,down,tap,fishing.mouse)
+  const driving = phase==='fishing' ? fishing.radioAvailable() :
+    phase==='scratch' ? scratch.stage==='entrar' || (scratch.stage==='ruta' && !scratch.route?.wrecked) :
+    phase==='unwanted' && !unwanted.failure && (unwanted.stage==='aparcar' || !!unwanted.route && !unwanted.route.wrecked)
+  radioStep(dt,driving)
   tickChanges(dt)
   const battle =
     phase === 'fishing'
@@ -599,7 +600,9 @@ function update(dt: number) {
   }
   if (phase === 'gear') {
     const prev = gear.stage
+    const answering=gear.ringing
     gear.step(dt, down, tap, fishing.mouse, gear.cinematic && takeAdvance())
+    if(answering && !gear.ringing)pendingAdvances=0
     const cursor = gear.stage === 'pelea' && gear.fight?.gun ? 'none' : ''
     const canvas = document.querySelector('canvas')
     if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor
@@ -717,6 +720,30 @@ function update(dt: number) {
       if (time >= prison.OFFICE) skip()
       break
     case 'hall': {
+      if (choosingWord) {
+        if (tap('arrowleft','arrowright','a','d')) {
+          word = 1-word
+          fx('ui')
+        }
+        if (action() || tap(' ')) {
+          choosingWord = false
+          const correct = word === 1
+          if (correct) {
+            progress.crossword = true
+            record('hall')
+            fx('paper')
+          }
+          say(correct ? [
+            ['Lucía', 'Libre.', 'p1_1'],
+            ['Reclusa', 'Eso es. A ver si hoy te toca a ti.', 'p19_0'],
+            ['Lucía', 'Guárdame el periódico. Te lo cuento a la vuelta.', 'p1_1'],
+          ] : [
+            ['Lucía', '¿Suelta?', 'p1_1'],
+            ['Reclusa', 'Me sobra una letra. Voy a seguir pensando.', 'p19_0'],
+          ], () => {})
+        }
+        break
+      }
       const px = x,
         py = y
       move(dt, 54, guard - 49, 254, 316)
@@ -729,11 +756,24 @@ function update(dt: number) {
           break
         }
       } else if (guard - x < 148) guard = Math.min(1151, guard + dt * 96)
+      const puzzle = !progress.crossword && Math.hypot(x-330,y-236)<84
+      if (puzzle && action()) {
+        moving = false
+        anim = 'idle'
+        dir = 2
+        word = 0
+        fx('paper')
+        say([['Reclusa', 'Oye, Caminos. Cinco letras. ¿Cómo sales de aquí cuando cumples tu condena?', 'p19_0']], () => {
+          choosingWord = true
+          show('touch')
+        })
+        break
+      }
       const end = guard > 1138 && x > 1077
       objective(
         'Hamlet  /  Zona común',
         end ? 'Entra a la oficina de orientación.' : 'Sigue al oficial Wilson.',
-        end
+        puzzle ? 'E  ·  Ayudar con el crucigrama (opcional)' : end
           ? 'E  ·  Entrar'
           : stop > 0 && !waited
             ? 'Acércate a Wilson en el puesto de control   →'
@@ -750,7 +790,8 @@ function update(dt: number) {
       if (time >= (phase === 'rositas' ? scenes.CAFE_CUT : scenes.CAFE_TIME)) skip()
       break
     case 'arrival':
-      if (time >= 1.24 && time - dt < 1.24) fx('door')
+      if (time >= 0.62 && time - dt < 0.62) fx('cloth')
+      if (time >= 2.25 && time - dt < 2.25) fx('door')
       if (time >= scenes.ENTRY_TIME) skip()
       break
     case 'cafe': {
@@ -1189,9 +1230,15 @@ function render() {
   }
   if (phase === 'hall') {
     ctx.save()
-    ctx.translate(-Math.floor(clamp(x - 245, 0, 640)), 0)
-    art.hall(t, waited)
-    art.actor(
+    const talking = lines.length > 0 || choosingWord
+    if (talking) {
+      ctx.translate(320,157)
+      ctx.scale(1.85,1.85)
+      ctx.translate(-334,-216)
+    } else ctx.translate(-Math.floor(clamp(x - 245, 0, 640)), 0)
+    art.hall(t, waited, 0, !!progress.crossword)
+    if (!talking && !progress.crossword) prison.pencilMarker(t)
+    if (!talking) art.actor(
       'hamWilson',
       guard,
       272,
@@ -1199,9 +1246,11 @@ function render() {
       moving || guard >= 1138 ? 3 : 1,
       t * 7,
     )
-    diamond(guard > 1138 ? 1170 : guard, guard > 1138 ? 134 : 166)
-    art.actor('p1_1', x, y, anim, dir, frame)
+    if (!talking) diamond(guard > 1138 ? 1170 : guard, guard > 1138 ? 134 : 166)
+    if (talking) art.actor('p1_1', 369, 272, lines[0]?.[0]==='Lucía'?'talk':'listen', 1, frame)
+    else art.actor('p1_1', x, y, anim, dir, frame)
     ctx.restore()
+    if (choosingWord) prison.crossword(ctx, word)
     if (!waited) fade(1 - s * 2)
   }
   if (phase === 'control') {
@@ -1249,6 +1298,7 @@ function render() {
     const cam = Math.floor(clamp(x - 300, 0, 540))
     art.avenue(cam, t)
     art.actor('gray', x - cam, y, anim, dir, frame)
+    bag(ctx,x-cam,y,dir,t)
     trunk.parked(ctx, t, cam)
     diamond(840 - cam, 164)
   }
@@ -1312,7 +1362,7 @@ function render() {
   }
   if (phase !== 'fishing' && !$('hud').hidden && !lines.length && !cut()) vitals(100, stamina)
   if (phase !== 'menu' && phase !== 'end') drawChanges(ctx)
-  radioHUD(ctx)
+
   if (dissolve) {
     if (s >= 0.84) dissolve = undefined
     else {
@@ -1359,9 +1409,9 @@ function fishAt(n: number, test = false, preserve = false) {
   openAt('fishing', test)
   fishing.start(n, test, preserve)
 }
-function gearAt(test = false, at?: keyof typeof gearNames) {
+function gearAt(test = false, at?: keyof typeof gearNames,both=false) {
   openAt('gear', test)
-  gear = new Gear(test, at)
+  gear = new Gear(test, at,both)
 }
 function labAt(test = false, at?: LabPoint, cash = gearProgress() === 'fin' ? gearBalance() : 197) {
   openAt('lab', test)
@@ -1490,7 +1540,7 @@ function parts(id: Chapter) {
     case 'fishing':
       steps = fishing.chapters.slice(0, -1).map((name, i) => [name, () => fishAt(i, true)])
       break
-    case 'gear': steps = rows(gearNames, at => gearAt(true, at)); break
+    case 'gear': steps = rows(gearNames, at => gearAt(true, at)); steps.push(['Práctica con ambas armas largas',()=>gearAt(true,'pelea',true)]); break
     case 'lab': steps = rows(labNames, at => labAt(true, at)); break
     case 'unwanted': steps = rows(unwantedNames, at => unwantedAt(true, at)); break
     case 'scratch': steps = rows(scratchNames, at => scratchAt(true, at)); break
@@ -1503,9 +1553,9 @@ function parts(id: Chapter) {
 }
 function help() {
   const detail = {
-    prologo: 'Sigue los objetivos de Lucía. En Payday Loan, mantén E para intimidar y suéltala antes de recoger el dinero. Pulsa E varias veces para liberarte.',
+    prologo: 'En la zona común, pulsa E junto a la reclusa para ayudarla con el crucigrama opcional. En Payday Loan, mantén E para intimidar y suéltala antes de recoger el dinero. Pulsa E varias veces para liberarte.',
     fishing: 'Recoge los tres paquetes en la lancha. En el campamento, busca cobertura, libera a Donnie y acompáñalo al muelle. En vuelo, atraviesa los aros.',
-    gear: 'Ve a la armería, habla con Andrew y elige un arma larga. Busca cobertura en el estacionamiento y vuelve a la moto.',
+    gear: 'Ve a la armería, habla con Andrew y elige un arma larga. Busca cobertura en el estacionamiento y vuelve a la moto. Pulsa E para contestar a Donnie.',
     lab: 'Cobra el alquiler en Moonstone, revisa la trastienda y lleva la bolsa al depósito de Brian.',
     unwanted: 'Evita los conos y usa E en cada marca. Si te detectan, apunta con el mouse y dispara con clic. Alinea los dos discos con A/D y las flechas. En la fuga, toma las salidas indicadas hasta perder las estrellas. Repinta el Phoenix y entrégalo a Brian.',
     scratch: 'Lleva la Ganado al taller. Habla con Joey, alinea la camioneta y elige cómo repararla y pintarla.',
@@ -1526,9 +1576,10 @@ function controls() {
       'Mouse   ·   Apuntar      Clic   ·   Disparar o golpear',
       'Tienda   ·   Mantener E o clic derecho para apuntar',
       'Mantén Q   ·   Rueda de armas      R   ·   Recargar',
-      'Conducción   ·   Mantén R o usa 1, 2, 3. 0 apaga la radio',
+
       'Clic derecho   ·   Bloqueo o cámara lenta con arma',
       'A / D   ·   Girar      W / S   ·   Velocidad o altura',
+      'R, rueda o 1-3   ·   Emisora      T   ·   Apagar o encender la radio',
       'P   ·   Pausa      Esc   ·   Omitir, pausar o volver',
       'Apertura   ·   ← / → para desplazarse 10 segundos',
       'F   ·   Pantalla completa      M   ·   Sonido general',
@@ -1566,6 +1617,7 @@ function home() {
 function resume() {
   menuMusic(null)
   if (phase === 'fishing') fishing.resume()
+  if(phase==='gear' && gear.ringing) fx('ring')
   held.clear()
   taps.clear()
   paused = false
@@ -1663,6 +1715,11 @@ function press(k: string) {
     ui.navigate(k)
     return
   }
+  if (choosingWord && k === 'escape') {
+    choosingWord = false
+    return
+  }
+  if (radioKey(k)) return
   if (phase === 'opening' && (k === 'arrowright' || k === 'arrowleft')) {
     opening.seek(k === 'arrowright' ? 10 : -10)
     return
@@ -1739,6 +1796,23 @@ window.addEventListener('auxclick', (e) => {
   if (e.button === 1 && e.target instanceof HTMLCanvasElement) e.preventDefault()
 })
 window.addEventListener('pointerdown', (e) => {
+  if(!paused && e.button===0 && e.target instanceof HTMLCanvasElement){
+    if (choosingWord) {
+      fishing.pointer(e)
+      const {x,y}=fishing.mouse
+      if (y>=273 && y<=311 && x>=168 && x<=472) {
+        word=x>=320?1:0
+        press('e')
+      }
+      return
+    }
+    if (phase==='gear' && gear.ringing) {
+      fishing.pointer(e)
+      const {x, y} = fishing.mouse
+      if(y>=310 || (x>=450 && y>=230 && y<=302))press('e')
+      return
+    }
+  }
   if (
     (phase === 'lab' || phase === 'scratch' || phase === 'unwanted') &&
     !paused &&
@@ -1830,7 +1904,9 @@ class Prologue extends Phaser.Scene {
           cover(ctx, landscape, coverPaint, menuTime)
           nextFrame = (Math.floor(menuTime * 30) + 1) / 30
         }
-      } else if (!paused) render()
+      } else if (!paused) {
+        render()
+      }
       this.buffer.refresh()
       this.retryFrame = false
     } catch (error) {

@@ -32,7 +32,7 @@ const ink = '#191529',
 export const SHOCK = 0.86
 export const CAFE_CUT = 12,
   CAFE_TIME = CAFE_CUT + 2.74,
-  ENTRY_TIME = 4.5,
+  ENTRY_TIME = 5.28,
   HANDOVER = 2.25,
   STRUGGLE = 2.2,
   FREED = 1.26,
@@ -427,23 +427,19 @@ export function diner(c: C, s: number) {
 }
 export function enterShop(c: C, t: number, s: number) {
   c.save()
-  if (s < 1.22) {
-    focus(c, 411, 228, 2.12 + ease(s / 1.22) * 0.32)
+  const inside = s >= 2.7
+  if (s < 2) {
+    focus(c, 411, 228, 2.12 + ease(s / 2) * 0.32)
     avenue(432, t)
-    actor('dressing', 411, 304, 'dress', 0, Math.min(7, s * 7.25), 1.64)
-  } else if (s < 1.92) {
+    hoodUp(c, s)
+    bag(c,411,304,0,t,-1,0,1.64)
+  } else if (s < 2.7) {
     focus(c, 408, 184, 1.54)
     avenue(432, t)
-    actor(
-      'masked',
-      411,
-      288 - 37 * ease((s - 1.22) / 0.7),
-      s < 1.7 ? 'walk' : 'use',
-      2,
-      t * 9,
-      1.13,
-    )
+    actor('masked', 411, 288 - 37 * ease((s - 2) / 0.7), s < 2.48 ? 'walk' : 'use', 2, t * 9, 1.13)
+    bag(c,411,288-37*ease((s-2)/.7),2,t,-1,0,1.13)
   } else {
+    s -= 0.78
     const wide = s < 3.28
     focus(c, wide ? 211 : 254, wide ? 190 : 197, wide ? 1.31 : 1.92)
     shop(t)
@@ -459,10 +455,12 @@ export function enterShop(c: C, t: number, s: number) {
         3,
         t * 8,
       )
+    if(wide)bag(c,37+56*ease((s-1.92)/1.08),253+35*ease((s-1.92)/1.08),3,t)
     if (!wide) actor('masked', 144, 358, 'idle', 2, t * 2, 2.3)
+    if(!wide) bag(c,144,358,2,t,-1,0,2.3)
   }
   c.restore()
-  if (s > 2) line(c, 'EMPLEADO', 'Buenas. ¿En qué puedo ayudarte?')
+  if (inside && s > 2) line(c, 'EMPLEADO', 'Buenas. ¿En qué puedo ayudarte?')
 }
 function register(c: C, t: number, s: number) {
   // Inserto de la bandeja y la mano del empleado.
@@ -536,6 +534,7 @@ function reverseCounter(c: C, t: number, fill: number) {
   actor('jen', 192, 249, 'talk', 3, t * 4, 1.43)
   actor('client', 116, 269, 'idle', fill > 0.78 ? 3 : 0, t * 3, 1.75)
   actor('masked', 282, 343, 'aim', 0, 2, 3.58 + 0.26 * fill)
+  bag(c,282,343,0,t,-1,0,3.58+.26*fill)
   b(0, 240, 640, 120, '#5a3444')
   b(0, 244, 640, 6, '#ac7354')
   b(46, 212, 116, 43, ink)
@@ -646,8 +645,9 @@ export function robbery(
     const f = ease(s / 0.62)
     actor('masked', 217 + 11 * f, 284 - 2 * f, s < 0.62 ? 'punch' : 'idle', 3, 7 * f)
   } else actor('masked', x, y, anim, dir, frame)
-  if(taking && s>=0.65) bag(c,212+u*5+jolt-2*push,284,3,t)
-  if(release) bag(c,s<FREED?217+11*ease(s/0.62):x,s<FREED?284:y,dir,t)
+  if(taking)bag(c,212+u*5+jolt-2*push,284,s<.83?2:3,t)
+  else if(release && s<FREED)bag(c,217+11*ease(s/.62),284-2*ease(s/.62),3,t)
+  else bag(c,x,y,dir,t)
   if (taking && push > 0) {
     c.save()
     c.globalAlpha = push
@@ -661,19 +661,32 @@ export function robbery(
   if (release && s < FREED) line(c, 'LUCÍA', '¡Suéltame!')
 }
 function detainedInside(c: C, t: number, s: number) {
-  const enter = ease(s / 1.58), free = ease((s - 1.39) / 0.73)
+  const enter = ease(s / 1.58),
+    free = ease((s - 1.39) / 0.73)
   c.save()
-  focus(c, 212, 221, 2.03 - 0.57 * Math.sin(Math.PI * s / 2.35))
+  focus(c, 212, 221, 2.03 - 0.57 * Math.sin((Math.PI * s) / 2.35))
   shop(t, true)
   shutters(1)
   actor('clerk', 211, 238, 'panic', 0, 5)
   counter()
-  actor(free ? 'client' : 'struggleC', 243 + 63 * free, 287,
-    free ? 'walk' : 'grab', free ? 3 : 1, free ? free * 7 : t * 3)
-  actor(free ? 'masked' : 'struggleL', 217, 284, free ? 'idle' : 'trapped',
-    free ? 1 : 3, free ? 0 : t * 3)
-  actor('p38_0', 39 + 143 * enter, 251 + 38 * enter,
-    enter < 1 ? 'run' : 'aim', 3, enter * 14)
+  actor(
+    free ? 'client' : 'struggleC',
+    243 + 63 * free,
+    287,
+    free ? 'walk' : 'grab',
+    free ? 3 : 1,
+    free ? free * 7 : t * 3,
+  )
+  actor(
+    free ? 'masked' : 'struggleL',
+    217,
+    284,
+    free ? 'cuffs' : 'trapped',
+    free ? 1 : 3,
+    free ? 0 : t * 3,
+  )
+  bag(c,217,284,free?1:3,t)
+  actor('p38_0', 39 + 143 * enter, 251 + 38 * enter, enter < 1 ? 'run' : 'aim', 3, enter * 14)
   alarm(t)
   c.restore()
   line(c, 'POLICÍA', s < 1.4 ? '¡Policía! ¡Quietos!' : '¡Manos atrás!')
@@ -851,6 +864,85 @@ export function discard(c: C, t: number, s: number) {
     const k = (s - DROP) / 0.24
     for (let i = 0; i < 6; i++)
       b(197 + (i - 2.5) * 9 * k, 219 - ((i % 3) + 1) * 6 * Math.sin(k * Math.PI), 2, 2, gold)
+  }
+  c.restore()
+}
+
+// Las gafas se apoyan primero. Los puños tiran del tejido desde la nuca,
+// dejando la cara fija en el mismo pivote hasta la bajada de las manos.
+function hoodUp(c: C, s: number) {
+  c.save()
+  c.translate(411, 304)
+  c.scale(1.64, 1.64)
+  const layer = (key: string, top: number, bottom: number, width = 48) => {
+    c.save()
+    c.beginPath()
+    c.rect(-width, top, width * 2, bottom - top)
+    c.clip()
+    actor(key, 0, 0, 'idle', 0, 0)
+    c.restore()
+  }
+  const glasses = ease((s - 0.04) / 0.45),
+    reach = ease((s - 0.54) / 0.25),
+    lift = ease((s - 0.79) / 0.54),
+    pull = ease((s - 1.28) / 0.24),
+    down = ease((s - 1.47) / 0.41)
+  if (s >= 1.88) actor('masked', 0, 0, 'idle', 0, 0)
+  else {
+    layer('masked', -49, -32, 10)
+    layer('masked', -32, -21, 9)
+    layer('masked', -21, 8, 18)
+    const edge = round(-54 - 29 * lift)
+    // El borde sube detrás del cabello antes de cubrir la coronilla.
+    if (lift > 0) {
+      b(-16, edge + 4, 32, -53 - edge, ink)
+      b(-15, edge + 5, 30, -53 - edge, '#8b849f')
+    }
+    const front = round(-84 + 35 * pull)
+    if (front < -49) layer('gray', front, -49, 14)
+    if (pull > 0) layer('masked', -85, front)
+    if (front < -62) {
+      const gy = round(-39 - 21 * glasses)
+      b(-11, gy - 3, 22, 2, ink)
+      for (const side of [-1, 1]) {
+        const gx = side * 6
+        b(gx - 5, gy - 3, 10, 7, ink)
+        b(gx - 4, gy - 2, 8, 5, '#2e203b')
+        b(gx - 3, gy - 2, 3, 1, '#a6bad9')
+      }
+    }
+    for (const side of [-1, 1]) {
+      c.save()
+      c.scale(side, 1)
+      const x = round(10 + 5 * reach - 2 * down),
+        y = round(-39 - 21 * glasses + 4 * reach - 21 * lift + 7 * pull + 44 * down)
+      const ex = round(19 + 4 * reach - 10 * down),
+        ey = round(-39 - 5 * glasses - 13 * lift + 18 * down)
+      const sleeve = (x1: number, y1: number, x2: number, y2: number) => {
+        for (let i = 0; i <= 24; i++) {
+          const px = round(x1 + ((x2 - x1) * i) / 24),
+            py = round(y1 + ((y2 - y1) * i) / 24)
+          b(px - 5, py - 5, 10, 10, ink)
+        }
+        for (let i = 0; i <= 24; i++) {
+          const px = round(x1 + ((x2 - x1) * i) / 24),
+            py = round(y1 + ((y2 - y1) * i) / 24)
+          b(px - 4, py - 4, 8, 8, '#89849c')
+        }
+        for (let i = 0; i <= 24; i++) {
+          const px = round(x1 + ((x2 - x1) * i) / 24),
+            py = round(y1 + ((y2 - y1) * i) / 24)
+          b(px - 4, py - 4, 6, 6, '#b9b8c7')
+        }
+      }
+      sleeve(10, -49, ex, ey)
+      sleeve(ex, ey, x, y + Math.sign(ey - y) * 3)
+      b(x - 4, y - 4, 8, 8, ink)
+      b(x - 3, y - 3, 6, 6, '#cb724b')
+      b(x - 3, y - 3, 5, 4, '#f8aa6c')
+      if (down < 0.38) b(x - 3, y + 3, 7, 2, '#ede4d8')
+      c.restore()
+    }
   }
   c.restore()
 }

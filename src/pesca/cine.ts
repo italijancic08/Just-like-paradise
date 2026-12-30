@@ -1,8 +1,9 @@
-import { rearGanado } from './camioneta'
+import { driver, dashboard } from './timon'
+import { rearGanado, ease } from './camioneta'
 import { caravan, scrub, festoon } from './sunrise'
 import { carWindow, recording } from './fauna'
 import { armed, binoculars, lenses } from './manos'
-import { cockpit } from './avion'
+import { cockpit, bulkhead } from './avion'
 import { arrival, parkedTruck, house, rooftop, driveway } from './casa'
 import { phone } from './telefono'
 import { box as b, poly as p, gradient, glow, label, actor, portrait } from '../arte'
@@ -62,8 +63,19 @@ function platform(y: number) {
     for (let j = 0; j < 3; j++) b(x - 2, y - 28 + j * 5, 21, 3, '#eabf84')
   }
 }
-function speed(c: C, x: number, y: number, z: number, t: number) {
+function speed(c: C, x: number, y: number, z: number, t: number, crew = false) {
   local(c, x, y + Math.sin(t * 4) * 3, z)
+  // Posiciones en cubierta, sin ciclo de marcha ni otro vaivén independiente.
+  b(-88, -66, 9, 33, ink)
+  b(-86, -64, 6, 27, '#efc799')
+  b(-82, -48, 46, 9, '#c58b63')
+  actor(crew ? 'calKeys' : 'extra2', -60, -18, 'helm', 3, 0, 1.2)
+  if (crew) {
+    actor('p0_0', 60, -15, 'idle', 1, 0, 1.18)
+    line(c, 41, -41, 41, -64, 3, ice)
+    line(c, 40, -64, 91, -64, 3, ice)
+    line(c, 90, -64, 90, -44, 3, ice)
+  }
   b(-148, -50, 34, 52, ink)
   b(-146, -44, 30, 4, '#d55448')
   p(ice, -130, -40, 16, -40, 166, -62, 136, -18, 80, 2, -119, 2)
@@ -98,7 +110,6 @@ function trailer(c: C, t: number) {
     for (const y of [249, 261, 277, 286]) b(x - 2, y, 28, 3, '#91afb3')
   }
   for (let i = 0; i < 20; i++) scrub(c, 33 * i, 367, i, 1.5 + rnd(i))
-
 }
 // La luz fría entra desde el muelle. Las luminarias del taller quedan a contraluz.
 function hangar(c: C, t: number) {
@@ -385,18 +396,25 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
   const captions = text && id !== 'sms'
   if (captions) c.translate(0,30)
   const zoom =
-    id.startsWith('bino') || is('carga', 'polvo', 'titulo', 'puente', 'pasada', 'bulto')
+    id.startsWith('bino') ||
+    is('portonCarga', 'carga', 'polvo', 'titulo', 'puente', 'pasada', 'bulto')
       ? 1
       : 1 + 0.038 * u
   c.translate(320, 180)
   c.scale(zoom, zoom)
   c.translate(-320, -180)
-  if (id === 'cajas') {
+  if (is('portonCarga', 'cajas')) {
+    const opening = id === 'portonCarga'
+    const push = opening ? ease((u - 0.61) / 0.39) : 1
+    const k = opening ? 0 : u
+    local(c, 320, 176, 0.64 + 0.36 * push)
+    c.translate(-320, -176)
+    b(-240, -126, 1120, 608, '#080810')
     b(0, 0, 640, 360, '#573747')
     for (let k = 0; k < 13; k++) b(0, k * 29, 640, 26, wood)
     bag(192, 115, 2.2, c)
     bag(425, 116, 2.1, c)
-    local(c, 292 + 57 * u, 219 - u * 20, 1 + 0.17 * u, -0.07)
+    local(c, 292 + 57 * k, 219 - k * 20, 1 + 0.17 * k, -0.07)
     for (let k = -3; k < 3; k++)
       for (let i = -5; i < 5; i++) {
         const x = 83 * i,
@@ -428,6 +446,8 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         )
       }
     c.restore()
+    c.restore()
+    if (opening) tailgate(c, u, push)
   } else if (id === 'desierto') {
     weather(c, t, 159)
     gradient(159, 201, ['#90a958', '#af9148', '#ddaa67'])
@@ -440,10 +460,15 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         3,
         i % 2 ? '#ebcc78' : '#848449',
       )
-    const xx = 174 + u * 333
+    const xx = 130 + u * 385
     for (let i = 0; i < 95; i++)
       b(xx - 99 - rnd(i) * 395, 229 - rnd(i + 2) * 85, 34, 17, '#ffe2aa68')
-    plane(c, xx, 174 - u * u * 78, 1.52, -0.13, t, true)
+    const rise = limit((u - 0.25) / 0.75)
+    b(0, 218, 640, 22, '#956945')
+    b(0, 220, 640, 3, '#d3a066')
+    for (let i = 0; i < 9; i++) b(((i * 110 + 900 - u * 705) % 990) - 109, 228, 53, 4, '#f4c883')
+    b(xx - 90, 222, 168 - 85 * rise, 6, '#32243663')
+    plane(c, xx, 173 - rise * rise * 101, 1.52, -0.19 * ease(rise * 3), t, true)
   } else if (is('puente', 'titulo')) {
     const k = id === 'titulo' ? u * 0.7 : 0.7 + 0.3 * u
     const pan = 318 * (1 - k * k * (3 - 2 * k))
@@ -513,30 +538,17 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
       )
     }
   } else if (is('flete', 'carga', 'polvo')) {
-    // Bodega cerrada y ventanillas laterales.
-    gradient(0, 360, ['#16172b', '#455572', '#212239'])
-    for (let i = 0; i < 5; i++) {
-      const x = 8 + 131 * i
-      b(x, 68, 112, 110, ink)
-      b(x + 6, 74, 100, 98, '#759aaa')
-      for (let j = 0; j < 5; j++)
-        b(x + 9 + ((rnd(j) * 50 + t * 11) % 49), 86 + j * 16, 43, 7, '#d7f3ff73')
-      b(x + 117, 29, 8, 243, '#6b7588')
-      b(x + 117, 31, 3, 238, '#9198a0')
+    bulkhead(c)
+    b(0, 242, 640, 88, '#100f15')
+    for (let i = 0; i < 9; i++) b(0, 246 + 9 * i, 640, 2, '#23212a')
+    for (let i = 0; i < 4; i++) {
+      const x = 337 + i * 75
+      b(x, 178 - (i % 2) * 22, 71, 72 + (i % 2) * 22, '#292125')
+      b(x + 7, 182 - (i % 2) * 22, 56, 65 + (i % 2) * 22, '#382827')
+      b(x + 21, 178 - (i % 2) * 22, 8, 72 + (i % 2) * 22, '#785444')
     }
-    b(0, 182, 640, 163, '#2f3549')
-    b(0, 260, 640, 60, '#61423e')
-    b(0, 49, 640, 9, '#8799a6')
-    if(id==='polvo'){
-      // Mampara, asiento y mesa unidos a los largueros de la cabina.
-      b(0,179,640,8,'#8899a6')
-      b(35,116,95,193,ink)
-      b(41,121,83,188,'#75514b')
-      for(let i=0;i<7;i++)b(45,134+21*i,72,3,'#493c43')
-      b(266,238,374,82,'#614033')
-      b(266,236,374,8,'#d89d68')
-      for(let i=0;i<5;i++)b(277+i*72,246,3,66,'#382b37')
-    }
+    b(284, 254, 356, 63, '#352126')
+    b(284, 254, 356, 6, '#775044')
     if (id === 'flete') don(144 + u * 77, 363, 3.51, 1, 'anda')
     else {
       const lean=Math.sin(Math.PI*u)
@@ -866,14 +878,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
         }
         const xx = is('arranque', 'cayos') ? 135 + u * 304 : 205,
           yy = 258 + drift
-        // Mantener a ambos tripulantes sobre la misma cubierta.
-        const z = id === 'cayos' ? 0.72 : 1
-        local(c, xx, id === 'cayos' ? 273 : yy, z)
-        const wave = Math.sin(t * 4) * 3
-        j(59, wave - 22, 1.17, -1, 'quieto')
-        cal(-51, wave - 16, 1.24, 1, 'pilota')
-        speed(c, 0, 0, 1, t)
-        c.restore()
+        speed(c, xx, id === 'cayos' ? 273 : yy, id === 'cayos' ? 0.72 : 1, t, true)
       }
       if (id === 'cayos') {
         c.save()
@@ -989,12 +994,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     local(c, 0, drift)
     p('#294056', 0, 220, 320, 171, 640, 220, 640, 350, 0, 350)
     p('#edd39c', 0, 236, 322, 180, 640, 236, 640, 330, 0, 330)
-    person(c, 'Cal', 392, 280, 2.62, 1, t, 'pilota', speaker === 'Cal', 'frente')
-    b(310, 181, 166, 108, ink)
-    b(315, 186, 156, 102, '#698092')
-    b(315, 188, 156, 8, ice)
-    b(326, 208, 134, 73, '#e7dabe')
-    for (let i = 0; i < 6; i++) b(349, 218 + i * 9, 91, 4, '#87979a')
+    driver(c, t)
     if (id === 'volante') actor('duval', 163 + 12 * u, 402, 'talk', 3, t * 5, 4.09)
     else {
       const v = limit((u - 0.12) / 0.55)
@@ -1007,14 +1007,7 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     sea(c, t)
     p(ink, 0, 254, 315, 177, 640, 248, 640, 360, 0, 360)
     p('#f2dec1', 0, 259, 315, 184, 640, 254, 640, 360, 0, 360)
-    b(237, 110, 171, 176, '#497988')
-    b(242, 113, 159, 169, '#dedbbd')
-    b(250, 123, 143, 82, '#c1ccc0')
-    b(262, 136, 39, 13, ink)
-    if (id !== 'prisma') {
-      disc(c, 311, 172, 27, ink)
-      disc(c, 311, 172, 20, '#698594')
-    }
+    dashboard(c, t)
     if (id === 'cal') cal(345 - u * 13, 497 + drift, 5.31)
     else if (id === 'brinda') cal(323, 442 + drift, 4.86, -1, 'bebe')
     else if (id === 'jason') j(296 + u * 14, 513 + drift, 5.52)
@@ -1419,4 +1412,68 @@ export function scene(c: C, group: string, shot: Shot, s: number, t: number, man
     b(0, 0, 640, 360, ink)
     c.restore()
   }
+}
+
+// Dos hojas traseras con bisagras exteriores. El pestillo libera la primera
+// antes de que se mueva la segunda. La cámara entra por la abertura.
+function tailgate(c: C, u: number, push: number) {
+  c.save()
+  c.translate(320, 176)
+  c.scale(1 + push * 0.74, 1 + push * 0.74)
+  for (const sign of [-1, 1]) {
+    local(c, sign * 216, 0)
+    c.scale(-sign, 1)
+    b(-132, -190, 138, 375, '#291c2a')
+    b(-122, -174, 118, 348, '#7d3834')
+    b(-105, -165, 90, 322, '#ae4b36')
+    b(-92, -130, 54, 215, ink)
+    for (let i = 0; i < 3; i++) {
+      b(-87, -125 + 67 * i, 44, 58, i === 1 ? '#ffd49c' : '#e54937')
+      for (let j = 0; j < 8; j++) b(-86, -120 + 67 * i + j * 6, 41, 2, '#5c263c60')
+    }
+    for (const y of [-108, 68]) {
+      b(-32, y, 56, 22, ink)
+      b(-29, y + 4, 46, 13, '#999095')
+      b(-7, y - 6, 15, 32, '#d6b298')
+    }
+    const open = ease((u - (sign === 1 ? 0.24 : 0.34)) / 0.44)
+    const angle = 1.69 * open
+    c.scale(Math.cos(angle), 1)
+    b(0, -182, 217, 349, '#271e2a')
+    b(4, -173, 207, 325, '#cb583d')
+    b(5, -165, 202, 5, '#fbaf79')
+    b(15, -145, 184, 111, '#733135')
+    b(20, -139, 175, 102, '#ad4734')
+    b(19, -139, 175, 3, '#e87949')
+    for (let i = 0; i < 4; i++) {
+      b(20, 39 + i * 16, 175, 7, '#a44232')
+      b(20, 46 + i * 16, 175, 2, '#e87949')
+    }
+    b(4, 112, 205, 25, '#713134')
+    b(4, 114, 205, 6, '#f3c188')
+    b(4, 123, 205, 5, '#cc7147')
+    b(184, -164, 9, 311, '#77342b')
+    b(185, -165, 5, 311, '#f18c55')
+    if (sign === 1) {
+      b(97, -20, 87, 46, ink)
+      b(100, -17, 81, 36, '#4b3e41')
+      const pull = Math.sin(Math.PI * limit((u - 0.12) / 0.15)) * 10
+      b(106, -12 - pull, 68, 17, '#221d29')
+      b(106, -12 - pull, 68, 6, '#d0c3ac')
+      b(139, 9, 8, 6, '#151221')
+    } else {
+      b(37, -17, 117, 46, '#5d2d32')
+      b(39, -16, 112, 41, '#f3d8a4')
+      b(42, -13, 106, 6, '#387977')
+      label('LD  •  829', 96, 18, 24, '#222435', true, 'Title')
+    }
+    c.restore()
+  }
+  b(-340, -208, 680, 53, '#6d332f')
+  b(-340, -162, 680, 6, '#f19863')
+  b(-340, 142, 680, 48, ink)
+  b(-340, 145, 680, 9, '#988583')
+  for (let i = 0; i < 24; i++) b(-326 + 28 * i, 159, 17, 4, '#534959')
+  c.restore()
+  b(0, 0, 640, 360, 'rgba(8,6,14,' + 0.57 * (1 - ease((u - 0.22) / 0.42)) + ')')
 }

@@ -5,7 +5,9 @@ import { actor, box as b, label, glow } from '../arte'
 import { fx } from '../audio'
 import { type C, limit, ink, pink, gold, mint, line, rnd } from '../pesca/taller'
 import { tip, vitals } from '../pesca/hud'
-import { marker, goal, rifle, shotgun } from './local'
+import { Arsenal } from './armas'
+import { armed } from '../pesca/manos'
+import { marker, goal } from './local'
 
 export type Keys = (...keys: string[]) => boolean
 type Point = { x: number; y: number }
@@ -107,14 +109,18 @@ export class Fight {
   ]
   hp = 100
   stamina = 1
-  gun = false
   wheel=false
-  private choice=false
-  private origin: Point={x:0,y:0}
-  get rifle(){return this.capacity>=20}
-  get cycle(){return this.rifle?0.155:0.74}
-  ammo = 6
-  reserve = 18
+  private origin:Point={x:0,y:0}
+  arsenal:Arsenal
+  get gun(){return this.arsenal.active!=='fists'}
+  get rifle(){return this.arsenal.active==='rifle'}
+  get pistol(){return this.arsenal.active==='pistol'}
+  get cycle(){return this.rifle?.155:this.pistol?.25:.74}
+  get capacity(){return this.arsenal.current.capacity}
+  get ammo(){return this.arsenal.current.ammo}
+  set ammo(v:number){this.arsenal.current.ammo=v}
+  get reserve(){return this.arsenal.current.reserve}
+  set reserve(v:number){this.arsenal.current.reserve=v}
   attack = 0
   hurt = 0
   reload = 0
@@ -131,10 +137,9 @@ export class Fight {
   trace?: Point
   constructor(
     public hero: Walker,
-    public capacity: number,
+    capacity: number, both=false,
   ) {
-    if(this.rifle) this.reserve=60
-    this.ammo = capacity
+    this.arsenal=new Arsenal(capacity,both)
     hero.place(304, 257)
   }
   get alive() {
@@ -190,20 +195,17 @@ export class Fight {
     if(this.hp>0 && this.alive.length && (this.wheel || tap('q'))){
       if(!this.wheel){
         this.wheel=true
-        this.choice=!this.gun
+        this.arsenal.choice=this.gun?'fists':this.arsenal.primary
         this.origin={...mouse}
         fx('ui')
       }
-      if(Math.abs(mouse.x-this.origin.x)>3){
-        this.choice=mouse.x>320
-        this.origin={...mouse}
-      }
-      if(down('a','arrowleft'))this.choice=false
-      if(down('d','arrowright'))this.choice=true
-      if(down('q')) return
+      const moved=Math.hypot(mouse.x-this.origin.x,mouse.y-this.origin.y)>3
+      this.arsenal.choose(down,moved?mouse.x:320,moved?mouse.y:178)
+      if(moved)this.origin={...mouse}
+      if(down('q'))return
       this.wheel=false
-      if(this.gun!==this.choice){
-        this.gun=this.choice
+      if(this.arsenal.active!==this.arsenal.choice){
+        this.arsenal.active=this.arsenal.choice
         this.attack=this.reload=0
         if(!this.gun)this.focus.active=false
         fx('metal')
@@ -223,7 +225,7 @@ export class Fight {
       nearest = enemies[0]
     if (!nearest) {
       // Dejar terminar el retroceso o el último golpe antes de guardar el arma.
-      if (this.attack <= 0) this.gun = false
+      if (this.attack <= 0) this.arsenal.active='fists'
       this.guard = false
       this.stamina = limit(this.stamina + dt * 0.17)
       for (const e of this.foes) e.age += dt
@@ -289,14 +291,14 @@ export class Fight {
             if (dx <= 0) continue
             const range = distance(h, e)
             const height = e.y - (muzzle + ((mouse.y - muzzle) * dx) / aimX)
-            const spread = this.rifle?2:6 + 0.12 * range
+            const spread = this.rifle||this.pistol?2:6 + 0.12 * range
             const overTarget = Math.abs(mouse.x - e.x) < 16 && mouse.y >= e.y - 82 && mouse.y <= e.y
             if (overTarget || (height >= 10 - spread && height <= 76 + spread) || range < 46) {
               const close = (direct || e.hp === 1) && range <= 100
               const zone = overTarget ? e.y - mouse.y : height
               const impact = !close ? 'spread' : zone >= 55 ? 'head' : zone <= 25 ? 'leg' : 'arm'
-              if(this.rifle){
-                this.damage(e,2,sign,'spread')
+              if(this.rifle||this.pistol){
+                this.damage(e,this.pistol?1:2,sign,'spread')
                 break
               }
               this.damage(e, direct ? (range < 241 ? 3 : 2) : 1, sign, impact)
@@ -378,6 +380,7 @@ export class Fight {
       if (!this.hp) actor('ride', h.x, h.y, 'fall', this.face, 7, 1)
       else if (out && this.attack <= 0) h.draw(t)
       else if (this.hurt > 0.18) actor('ride', h.x, h.y, 'hit', this.face, 4, 1.04)
+      else if(this.pistol) armed(c,'jfight',h.x,h.y,1.04,this.face===1?-1:1,h.move?h.cycle:t*3,h.move,0,this.attack>.19,1,this.reload>0?1-this.reload/1.23:0,h.running)
       else if (this.reload > 0)
         actor('ride', h.x, h.y, 'loadShell', this.face, (1 - this.reload / 1.23) * 7.99, 1.04)
       else if (this.gun) {
@@ -465,7 +468,7 @@ export class Fight {
         this.gun
           ? this.reload > 0
             ? 'Recargando…'
-            : (this.rifle?'Fusil C-20    ':'Moreland 850    ') + this.ammo + ' / ' + this.reserve
+            : (this.pistol?'Pistola    ':this.rifle?'Fusil C-20    ':'Moreland 850    ') + this.ammo + ' / ' + this.reserve
           : 'Puños    ·    Q  Armas',
         461,
         27,
@@ -473,7 +476,7 @@ export class Fight {
         gold,
         true,
       )
-      if (this.gun) sightMark(c, mouse, this.rifle?'pistol':'shotgun', limit((this.attack/this.cycle - 0.65) / 0.35))
+      if (this.gun) sightMark(c, mouse, this.rifle||this.pistol?'pistol':'shotgun', limit((this.attack/this.cycle - 0.65) / 0.35))
       if (this.focus.active) tip(c, 'Habilidad especial activa', '#efd8ff')
       else if (this.clock < 8 || this.gun)
         tip(
@@ -489,32 +492,6 @@ export class Fight {
       b(241, 17, 158, 23, ink)
       label(this.notice, 320, 32, 11, mint, true)
     }
-    if(this.wheel){
-      b(0,0,640,360,'#110e234f')
-      for(const sign of [-1,1]){
-        const a=sign===1?0:Math.PI, selected=this.choice===(sign===1)
-        c.beginPath()
-        c.arc(320,175,130,a-1.54,a+1.54)
-        c.arc(320,175,48,a+1.54,a-1.54,true)
-        c.closePath()
-        c.fillStyle=selected?'#523a6bf5':'#101427ee'
-        c.fill()
-        if(selected){c.strokeStyle='#e1abff';c.lineWidth=3;c.stroke()}
-      }
-      for(let i=0;i<4;i++){
-        b(211+i*10,153+Math.abs(1-i)*2,9,15,'#ffdfbb')
-        b(211+i*10,166,9,6,'#d49065')
-      }
-      b(213,172,35,10,'#ffca96')
-      b(223,169,27,6,'#ffdfbb')
-      b(218,182,25,5,'#cb825a')
-      if(this.rifle)rifle(c,371,162,0.46,this.capacity===30)
-      else shotgun(c,370,162,0.46,this.capacity===8)
-      label('A   Puños',230,206,12,'#fff3e6',true)
-      label(this.rifle?'Fusil C-20   D':'Moreland   D',411,206,12,'#fff3e6',true)
-      label(this.ammo+' / '+this.reserve,411,222,11,gold,true)
-      b(277,157,86,37,ink)
-      label('SUELTA Q',320,180,14,'#fff3e6',true,'Title')
-    }
+    if(this.wheel)this.arsenal.draw(c)
   }
 }

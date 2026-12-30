@@ -4,7 +4,7 @@ import type { Camp } from './campamento'
 function environment(part: string, id: string): Place {
   const is = (...keys: string[]) => keys.includes(id)
   if (part === 'inicio') {
-    if (is('cajas', 'flete', 'carga', 'polvo')) return 'hold'
+    if (is('portonCarga', 'cajas', 'flete', 'carga', 'polvo')) return 'hold'
     if (is('desierto', 'titulo')) return 'flight'
     if (is('ruta', 'perro', 'copiloto', 'ballena')) return 'street'
     return 'sea'
@@ -84,6 +84,11 @@ export function soundscape(
     if (s < 2.58) motor('ruta', Math.max(0, 0.7 - 0.27 * s))
     if (crossed(2.47)) fx('door')
     if (crossed(4.25)) fx('shut')
+  }
+  if (id === 'portonCarga') {
+    if (crossed(0.34)) fx('unlatch')
+    if (crossed(0.64)) fx('door')
+    if (crossed(1.64)) fx('metal')
   }
   if (id === 'carga' && crossed(0.7)) fx('paper')
   if (id === 'bino3' && crossed(1.68)) fx('cloth')

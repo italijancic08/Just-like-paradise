@@ -1,3 +1,4 @@
+import { bag } from './botin'
 import { actor, avenue, box as b, glow, gradient, poly as p } from './arte'
 import { ease, lateral, trunkAngle } from './vehiculos'
 
@@ -208,7 +209,11 @@ export function draw(c: C, t: number, s: number) {
       b(hx - 4, hy - 4, 9, 9, ink)
       b(hx - 3, hy - 3, 7, 7, '#d88759')
       b(hx - 2, hy - 3, 4, 2, '#ffc388')
-    } else actor('gray', x, y, leave < 1 ? 'walk' : 'idle', leave < 0.72 ? 2 : 3, leave * 6)
+    } else {
+      const facing = leave < 0.72 ? 2 : 3
+      actor('gray', x, y, leave < 1 ? 'walk' : 'idle', facing, leave * 6)
+      bag(c,x,y,facing,t)
+    }
   }
   c.restore()
 }

@@ -1,3 +1,4 @@
+import { radioVisible } from '../radio'
 import { Crossing } from './cruce'
 import { box as b, glow, poly as p } from '../arte'
 import { fx } from '../audio'
@@ -115,6 +116,11 @@ export class Escape {
     glow(640, 270, 103 + close * 175, flick ? '#2668ff99' : '#fd375b91')
     stars(c, this.remaining, t, this.remaining === 1)
     c.save()
+    if (radioVisible()) {
+      c.translate(556, 69)
+      c.scale(0.69, 0.69)
+      c.translate(-320, -38)
+    }
     roundedPath(c, 221, 8, 198, 61, 11)
     c.fillStyle = ink
     c.fill()

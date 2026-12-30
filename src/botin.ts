@@ -1,16 +1,35 @@
 import { box, glow, poly } from './arte'
 import type { C } from './pesca/taller'
 
-// El bolso cuelga de la cadera, incluso cuando las dos manos se usan para trepar.
-export function bag(c:C,x:number,y:number,dir:number,t:number,burst=-1,fall=0) {
+// Correa cruzada al frente. El bolso sigue el torso en los giros y las caídas.
+export function bag(c:C,x:number,y:number,dir:number,t:number,burst=-1,fall=0,z=1) {
   c.save()
-  c.translate(Math.round(x+fall*19),Math.round(y-31+fall*19))
-  if(dir===1)c.scale(-1,1)
+  c.translate(Math.round(x+fall*19),Math.round(y-39*z+fall*19))
+  c.scale(dir===1?-z:z,z)
   if (fall) c.rotate(fall*1.4)
-  const swing = Math.sin(t*9)*2
-  c.translate(-9+swing,Math.round(Math.abs(swing)))
-  poly('#271926',0,0,12-swing,-17,15-swing,-17,4,2)
-  poly('#9f7556',1,0,13-swing,-17,14-swing,-17,3,0)
+  const swing = Math.round(Math.sin(t*9))
+  if(dir===0){
+    poly('#291e28',-10,-13,-5,-13,12,9,9,13)
+    poly('#a57048',-9,-13,-7,-13,11,10,10,11)
+    box(-4,-5,6,4,'#ebba73')
+    box(-3,-4,4,2,'#513331')
+    box(11,4,5,11,'#492535')
+    box(12,6,3,7,'#af6b43')
+    c.restore()
+    return
+  }
+  if(dir===2){
+    for(const a of [-9,6]){
+      box(a,-13,5,16,'#241827')
+      box(a+1,-12,2,15,'#a76d46')
+    }
+    c.translate(swing,-6)
+  }else{
+    poly('#281f27',-17,0,-5,-13,3,-12,-12,5)
+    poly('#a66d45',-15,1,-5,-12,-1,-12,-13,4)
+    c.translate(-14+swing,Math.abs(swing)-4)
+    c.scale(.79,1)
+  }
   const torn=burst>=0
   box(-12,-3,25,17,'#21192a')
   box(-10,-5,19,21,'#21192a')
@@ -19,6 +38,11 @@ export function bag(c:C,x:number,y:number,dir:number,t:number,burst=-1,fall=0) {
   box(-8,-2,16,2,torn?'#481834':'#efbd7f')
   box(-2,3,4,5,'#342339')
   box(-1,4,2,2,'#f2c980')
+  for(const u of [-9,6]){
+    box(u,-3,3,17,'#432438')
+    box(u,-1,2,3,'#d1975f')
+    box(u,6,3,2,'#edba72')
+  }
   if(torn && burst<1.35){
     const u=burst/1.35
     c.globalAlpha=1-u

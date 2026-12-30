@@ -273,3 +273,41 @@ export function officeDoor(c: C, t: number, s: number, x: number, y: number) {
   c.restore()
   if (s < 1.82) subtitle(c, 'WILSON', 'Adelante.')
 }
+
+export function pencilMarker(t: number) {
+  const y = 139 + Math.sin(t * 3) * 2
+  b(303, y - 12, 21, 20, ink)
+  b(304, y - 11, 19, 18, light)
+  for (let j = 0; j < 3; j++) b(307, y - 8 + 4 * j, 12, 1, steel)
+  for (let i = 0; i < 14; i++) b(314 + i, y - i, 4, 4, i === 0 ? ink : i > 11 ? '#fa718b' : gold)
+}
+export function crossword(c: C, choice: number) {
+  b(0, 0, 640, 360, '#090c1ca9')
+  c.save()
+  c.translate(320, 148)
+  c.rotate(-0.024)
+  b(-150, -109, 307, 229, ink)
+  b(-153, -114, 306, 228, '#f6e8c5')
+  b(-143, -105, 286, 3, ink)
+  label('CRUCIGRAMA', 0, -74, 26, ink, true, 'Title')
+  b(-143, -65, 286, 1, ink)
+  const rows = ['#S#####', '#O#####', '#L..R.#', '####E##', '####J##', '####A##']
+  for (let j = 0; j < rows.length; j++)
+    for (let i = 0; i < 7; i++) {
+      const ch = rows[j][i],
+        x = -91 + i * 26,
+        y = -57 + j * 26
+      b(x, y, 27, 27, '#312942')
+      if (ch === '#') continue
+      b(x + 1, y + 1, 25, 25, j === 2 ? '#ffd58c' : '#fff5da')
+      if (ch !== '.') label(ch, x + 13, y + 20, 17, '#314c70', true)
+    }
+  c.restore()
+  for (let i = 0; i < 2; i++) {
+    const x = 169 + i * 155
+    b(x, 273, 146, 36, choice === i ? gold : ink)
+    label(i ? 'LIBRE' : 'SUELTA', x + 73, 298, 20, choice === i ? ink : light, true, 'Title')
+  }
+  b(0, 317, 640, 43, ink)
+  label('A / D   Elegir       E   Responder       Esc   Volver', 320, 343, 12, light, true)
+}

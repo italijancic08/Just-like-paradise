@@ -1,159 +1,195 @@
-import { box, label, poly } from './arte'
-import { musicMuted, muted, fx } from './audio'
-import { disc, ice, ink, local, type C } from './pesca/taller'
+import { muted, musicMuted, fx } from './audio'
 
-const root = location.protocol === 'file:' || /\/JUGAR\.html$/i.test(location.pathname)
-  ? './public/radio/' : './radio/'
+// Logotipos vectoriales. Cada emisora transmite únicamente su propia grabación.
 const stations = [
-  ['Sin radio', '', '#b7bdca'],
-  ['Emotion 98.3', 'emotion', '#ff78ae'],
-  ['Cocoteo FM', 'cocoteo', '#56e5bc'],
-  ['Flash FM', 'flash', '#ffcc58'],
-] as const
-type Key = (...keys:string[])=>boolean
-type Point = {x:number,y:number}
-
-// La posición depende del tiempo transcurrido, incluso con el reproductor detenido.
-export class Broadcast {
-  private epoch = performance.now()
-  private offset = Math.random()
-  position(duration:number, now=performance.now()) {
-    return (duration*this.offset+(now-this.epoch)/1000)%duration
+  { id:'emotion', name:'Emotion', art:`
+    <path fill="#fff" opacity=".12" d="M0 0H100V23L0 77Z"/>
+    <g transform="rotate(-10 50 50)" stroke="#3b132f" stroke-width="3" stroke-linejoin="round" paint-order="stroke" fill="#fff" font-family="Arial,sans-serif" font-style="italic" font-weight="900" font-size="22">
+      <text x="4" y="58">e</text><text x="39" y="58" textLength="56" lengthAdjust="spacingAndGlyphs">otion</text>
+      <path fill="#f53658" d="M29 65C25 61 10 49 20 42Q25 38 29 45Q35 37 40 43C46 51 33 62 29 65Z"/>
+      <path fill="none" stroke="#fff1d9" stroke-width="1.8" d="M21 53L23 47L27 54L34 46L33 55"/>
+    </g>`},
+  { id:'flash', name:'Flash FM', art:`
+    <defs><linearGradient id="neon"><stop stop-color="#ffdf65"/><stop offset="1" stop-color="#ff37c5"/></linearGradient></defs>
+    <g fill="url(#neon)" stroke="#25142f" stroke-linejoin="round" stroke-width="5" paint-order="stroke">
+      <text x="5" y="63" font-family="Arial,sans-serif" font-weight="1000" font-size="34" textLength="90" lengthAdjust="spacingAndGlyphs">FLA H</text>
+      <path d="M77 21L48 52H63L50 82L80 46H68Z" fill="#fa509a"/>
+    </g><text x="80" y="79" fill="#25142f" font-size="12" font-family="Title">FM</text>`},
+  {id:'cocoteo', name:'Cocoteo', art:`
+    <circle cx="50" cy="48" r="34" fill="#ff7546"/><circle cx="50" cy="48" r="29" fill="#ffce59"/>
+    <path fill="#162638" d="M34 80Q46 55 46 32Q33 32 25 42Q25 30 39 27Q25 21 18 24Q27 13 44 23Q45 12 61 9L51 24Q66 15 78 29Q66 26 54 31Q66 32 67 45L50 33Q51 63 44 82Z"/>
+    <g transform="rotate(-9 50 52)" font-family="Title" stroke="#121731" stroke-width="5" paint-order="stroke" fill="#fff7c5">
+    <text x="5" y="62" font-size="31" textLength="90" lengthAdjust="spacingAndGlyphs">COCOTEO</text></g>
+    <path d="M14 74L89 62L30 76Z" fill="#fc4b6d"/>`},
+]
+const folder = location.protocol === 'file:' || /\/JUGAR\.html$/i.test(location.pathname) ? './public/' : './'
+const key='paradise.radio.v3'
+let selected=1, off=false
+try {
+  const saved = localStorage.getItem(key)
+  if (saved !== null && Number.isInteger(+saved) && stations[+saved]) selected = +saved
+  off = localStorage.getItem(key + '.off') === '1'
+} catch {}
+let driving = false,
+  banner = 0,
+  retry = 0,
+  wheelAt = 0
+const channels = stations.map(({id},i)=>{
+  const audio = new Audio()
+  audio.preload='none'
+  audio.loop=true
+  let fallback=false
+  const channel={audio,failed:false}
+  audio.onerror=()=>{
+    if(fallback){
+      channel.failed=true
+      if(driving && selected===i && !off) get('.playing strong').textContent=stations[i].name+' · Sin señal'
+      return
+    }
+    fallback=true
+    audio.src=folder+'radio/'+id+'.mp3'
+    if(driving && selected===i)sync()
   }
-}
-const clocks = stations.map(()=>new Broadcast())
-const player = new Audio()
-player.preload = 'metadata'
-player.loop = true
-player.volume = 0.38
-let selected = 1, preview = 1, active = 0, open = false, available = false
-let origin:Point={x:0,y:0}, showFor=0, hold=0, blocked=false, revision=0
-function start() {
-  if (!active || !Number.isFinite(player.duration) || !player.duration) return
-  player.currentTime = clocks[active].position(player.duration)
-  const token=revision
-  void player.play().catch(()=>{ if(token===revision) blocked=true })
-}
-player.addEventListener('loadedmetadata',start)
-export function stopRadio(){
-  revision++
-  player.pause()
-  active=0
-  available=open=false
-  hold=showFor=0
-}
-export function choosingRadio(){return open}
-export function tune(dt:number, road:boolean, down:Key, tap:Key, pointer:Point) {
-  if(!road) {
-    if(available) stopRadio()
+  return channel
+})
+function sync(){
+  const {audio:a,failed}=channels[selected]
+  if(!driving || off || document.hidden || muted || musicMuted || failed){
+    a.pause()
     return
   }
-  if(!available){ available=true;showFor=3 }
-  showFor=Math.max(0,showFor-dt)
-  if(tap('r')){
-    open=true
-    hold=0
-    origin={...pointer}
-    preview=selected
-  }
-  const direct=[0,1,2,3].find(i=>tap(String(i)))
-  if(direct!==undefined){
-    preview=direct
-    open=false
-  } else if(open){
-    hold+=dt
-    if(tap('arrowleft','arrowright')){
-      preview=(preview+(tap('arrowleft')?3:1))%4
-      hold=1
-      origin={...pointer}
-    }
-    if(Math.hypot(pointer.x-origin.x,pointer.y-origin.y)>4 && Math.hypot(pointer.x-320,pointer.y-171)>32){
-      preview=(Math.round(Math.atan2(pointer.y-171,pointer.x-320)*2/Math.PI)+6)%4
-      hold=1
-    }
-    if(!down('r')){
-      if(hold<0.23) preview=(selected+1)%4
-      open=false
-    }
-  } else preview=selected
-  if(!open && (preview!==selected || direct!==undefined)){
-    selected=preview
-    showFor=2.6
-    fx('ui')
-    if(blocked || player.error) active=0
-  }
-  player.muted=muted||musicMuted
-  if(active!==selected){
-    revision++
-    player.pause()
-    active=selected
-    blocked=false
-    if(active){
-      player.src=root+stations[active][1]+'.mp3'
-      player.load()
-    }
+  if(!a.src)a.src=folder+'radios/'+stations[selected].id+'.mp3'
+  if (a.paused) {
+    a.volume = 0
+    retry = 1
+    void a.play().catch(() => {})
   }
 }
-
-function logo(c:C,i:number,x:number,y:number,z=1){
-  local(c,x,y,z)
-  const accent=stations[i][2]
-  if(i===1){
-    for(const [j,row] of ['01100110','11111111','11111111','01111110','00111100','00011000'].entries())
-      for(let k=0;k<8;k++) if(row[k]==='1')box(-16+k*4,-22+j*4,4,4,j<2?'#ffb3da':accent)
-    box(-24,-6,48,12,'#662659')
-    label('EMOTION',0,4,11,ice,true,'Title')
-    label('98.3',0,16,11,accent,true)
-  } else if(i===2){
-    for(let j=0;j<6;j++)box(-16+Math.abs(2-j)*2,-20+j*4,32-Math.abs(2-j)*4,4,j<3?'#ffca58':'#ff7857')
-    for(let j=0;j<5;j++)box(6+j,-15+j*4,3,5,ink)
-    for(const dx of [-1,1])for(let j=0;j<5;j++)box(7+dx*j*3,-18+Math.abs(j-2)*2,4,3,accent)
-    box(-26,-3,52,13,'#135247')
-    label('COCOTEO',0,7,12,ice,true,'Title')
-    label('• FM •',0,18,10,accent,true)
-  } else if(i===3){
-    poly(accent,1,-22,18,-22,4,-6,14,-6,-10,22,-4,4,-16,4)
-    c.transform(1,0,-0.2,1,0,0)
-    box(-23,-9,47,17,'#d8346e')
-    label('FLASH',0,5,17,ice,true,'Title')
-    label('FM',13,17,10,accent,true)
-  }else{
-    c.strokeStyle=accent;c.lineWidth=3
-    c.beginPath();c.arc(0,0,14,0,Math.PI*2);c.moveTo(-10,10);c.lineTo(10,-10);c.stroke()
-  }
-  c.restore()
-}
-export function radioHUD(c:C){
-  if(!available)return
-  const status=selected===0?'Apagada':player.error?'Audio no disponible':blocked?'Pulsa 1, 2 o 3':player.muted?'Silenciada':player.readyState<2?'Sintonizando…':'En vivo'
-  c.save()
-  if(open){
-    box(0,0,640,360,'#100d216e')
-    for(let i=0;i<4;i++){
-      const angle=(i-2)*Math.PI/2
-      c.beginPath()
-      c.arc(320,171,134,angle-0.76,angle+0.76)
-      c.arc(320,171,64,angle+0.76,angle-0.76,true)
-      c.closePath()
-      c.fillStyle=i===preview?'#443453f5':'#101425eb'
-      c.fill()
-      if(i===preview){c.lineWidth=3;c.strokeStyle=stations[i][2];c.stroke()}
-      logo(c,i,320+98*Math.cos(angle),171+98*Math.sin(angle),1.22)
+const panel = document.createElement('section')
+panel.id = 'carRadio'
+panel.hidden = true
+panel.setAttribute('aria-label', 'Radio del vehículo')
+panel.innerHTML = `
+  <div class="stations">
+    <button class="previous" aria-label="Emisora anterior"><span>Vehículo<br><b>Radio</b></span><kbd>R</kbd></button>
+    <div class="tiles"></div>
+    <button class="next" aria-label="Emisora siguiente"></button>
+    <button class="power"><kbd>T</kbd><span></span></button>
+  </div>
+  <div class="tuner"><span>[</span><i></i><span>]</span></div>
+  <div class="playing"><strong></strong></div>`
+const host = document.getElementById('game') ?? document.body
+host.append(panel)
+const get = (s: string) => panel.querySelector<HTMLElement>(s)!
+const wrap = (n: number) => (n + stations.length) % stations.length
+const tiles = stations.map((_, i) => {
+  const el = document.createElement('button')
+  el.onclick = () => tune(i - 1)
+  get('.tiles').append(el)
+  return el
+})
+get('.previous').onclick = () => tune(-1)
+get('.next').onclick = () => tune(1)
+get('.power').onclick = toggle
+panel.onpointerdown = (e) => e.preventDefault()
+function reveal() {
+  banner = 3
+  panel.style.opacity = '1'
+  panel.hidden = false
+  panel.classList.toggle('off', off)
+  tiles.forEach((el, i) => {
+    const st = stations[wrap(selected + i - 1)]
+    if(el.className!==st.id){
+      el.className=st.id
+      el.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true">'+st.art+'</svg>'
     }
-    disc(c,320,171,59,'#0e0c1df7')
-    label('RADIO',320,155,11,stations[preview][2],true)
-    label(stations[preview][0],320,177,15,ice,true,'Title')
-    label('Suelta R',320,195,10,'#dedced',true)
-    label('←  →    Cambiar estación',320,321,11,ice,true)
-  }else if(showFor>0){
-    c.globalAlpha=Math.min(1,showFor*4)
-    const color=stations[selected][2]
-    box(445,49,183,53,'#101125ed')
-    box(445,49,3,53,color)
-    logo(c,selected,475,76,0.88)
-    label(stations[selected][0],504,67,15,ice,false,'Title')
-    label(status,504,81,10,color)
-    label('Mantén R   •   Radio',504,95,10,ice)
+    el.setAttribute('aria-label', st.name)
+    el.setAttribute('aria-pressed', String(i === 1 && !off))
+  })
+  get('.power span').textContent = off ? 'Encender' : 'Apagar'
+  get('.tuner i').style.setProperty('--position', (selected * 100) / (stations.length - 1) + '%')
+  get('.playing strong').textContent=off?'Radio apagada':stations[selected].name+(channels[selected].failed?' · Sin señal':'')
+  sync()
+}
+function change() {
+  try {
+    localStorage.setItem(key, String(selected))
+    localStorage.setItem(key + '.off', off ? '1' : '0')
+  } catch {}
+  fx('radio')
+  reveal()
+}
+function toggle() {
+  if (!driving) return
+  off = !off
+  change()
+}
+export function tune(direction: number) {
+  if (!driving) return
+  channels[selected].audio.pause()
+  selected = wrap(selected + direction)
+  off = false
+  change()
+}
+export function stopRadio() {
+  driving = false
+  channels[selected].audio.pause()
+  banner = 0
+  panel.hidden = true
+}
+export function radioVisible() {
+  return driving && banner > 0
+}
+export function radioStep(dt: number, on: boolean) {
+  if (!on) {
+    if (driving) stopRadio()
+    return
   }
-  c.restore()
+  if (!driving) {
+    driving = true
+    reveal()
+  }
+  if (banner > 0) {
+    banner = Math.max(0, banner - dt)
+    panel.style.opacity = String(Math.min(1, banner * 4))
+    if (!banner) panel.hidden = true
+  }
+  retry -= dt
+  const a = channels[selected].audio
+  if (channels[selected].failed || off || muted || musicMuted || document.hidden) {
+    if (!a.paused) a.pause()
+    return
+  }
+  if (a.paused && retry <= 0) sync()
+  a.volume = Math.min(0.4, a.volume + dt * 1.3)
+}
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (!driving || e.ctrlKey || !e.deltaY) return
+    e.preventDefault()
+    if (performance.now() < wheelAt) return
+    wheelAt = performance.now() + 180
+    tune(Math.sign(e.deltaY))
+  },
+  { passive: false },
+)
+for (const event of ['pointerdown', 'keydown', 'visibilitychange'])
+  window.addEventListener(event, () => {
+    if (driving) sync()
+  })
+export function radioKey(k: string) {
+  if (!driving) return false
+  if (['1','2','3'].includes(k)) {
+    tune(Number(k) - 1 - selected)
+    return true
+  }
+  if (k === '0') {
+    if (!off) toggle()
+    return true
+  }
+  if (!['r', '[', ']', 't'].includes(k)) return false
+  if (k === 't') toggle()
+  else tune(k === '[' ? -1 : 1)
+  return true
 }
