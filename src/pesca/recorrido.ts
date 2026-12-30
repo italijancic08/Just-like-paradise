@@ -26,6 +26,11 @@ import {
 } from './taller'
 type Mode = 'moto' | 'lancha' | 'despegue' | 'vuelo' | 'cal' | 'casa' | 'ganado'
 const errands = {
+  mandy: {
+    goal: 16, title: 'VE A CASA DE MANDY',
+    signs: [[3, 'KEY LENTO'], [8, 'CANAL NORTE'], [13, 'BARRIO DEL FARO']],
+    hint: 'La casa de coral, junto al canal.',
+  },
   hamlet: {
     goal: 49, title: 'CONDUCE HASTA EL DEPÓSITO DE HAMLET',
     signs: [[5,'LOS CAYOS'],[13,'VÍA CONTINENTAL'],[25,'HAMLET'],[37,'OLD HAMLET'],[46,'DEPÓSITO H.P.D.']],

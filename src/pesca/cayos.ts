@@ -5,6 +5,7 @@ import { type C, line, disc, ice, ink, gold, pink, mint, limit, local, rnd, truc
 // Las distancias se comparten entre perspectiva, radar y audio.
 export const roadScale = 1.55
 const stops = {
+  mandy: [[0, 'Depósito de Brian'], [3, 'Key Lento'], [8, 'Canal Norte'], [12, 'Barrio del Faro']],
   hamlet: [[0,'Los Cayos'], [6,'Manglar Sur'], [11,'Viaducto'], [21,'Bosque costero'],
     [26,'Hamlet Sur'], [33,'Old Hamlet'], [40,'Distrito industrial'], [46,'Depósito H.P.D.']],
   fuga: [[0,'Depósito H.P.D.'], [4,'Old Hamlet'], [11,'Riverside'], [16,'Distrito industrial']],

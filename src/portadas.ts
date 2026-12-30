@@ -1,3 +1,4 @@
+import { porch } from './pipework/casa'
 import { box as b, glow, gradient, exterior, label, poly as p, actor } from './arte'
 import { yard } from './unwanted/patio'
 import { island } from './costa'
@@ -13,6 +14,7 @@ export const titles = {
   lab: 'Lab Fees',
   scratch: 'Just a Scratch',
   unwanted: 'Unwanted Attention',
+  pipework: 'Pipework',
 }
 export type Chapter = keyof typeof titles
 
@@ -280,6 +282,7 @@ export function cover(c: C, id: Chapter, color = -1, t = 0) {
   if (id === 'prologo') hamlet(c, t)
   else if (id === 'fishing') keys(c, t)
   else if (id === 'unwanted') yard(c, t, undefined, 'puerta', true)
+  else if (id === 'pipework') porch(c, t, color)
   else street(c, id, t, color)
   c.restore()
 }

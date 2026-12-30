@@ -1,4 +1,7 @@
 {
+  "mandy": ["idle", "walk", "talk", "point", "look"],
+  "mandyBeach": ["idle", "walk", "talk", "point", "look", "phone", "react"],
+  "vecina": ["idle", "look", "react"],
   "joey": ["idle", "talk", "point", "fix", "walk", "look"],
   "carrera": ["duval", "ride", "jfight", "donHurt", "hunter", "skipper", "kgreen", "kblue", "krust"],
   "forcejeo": ["bat"],

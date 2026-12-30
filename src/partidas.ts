@@ -8,6 +8,7 @@ const keys = {
   lab: 'paradise.labfees.v1',
   scratch: 'paradise.scratch.v1',
   unwanted: 'paradise.unwanted.v1',
+  pipework: 'paradise.pipework.v1',
 }
 const order = Object.keys(keys) as Chapter[]
 const last = 'paradise.actual.v1'

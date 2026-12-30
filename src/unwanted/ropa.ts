@@ -9,9 +9,9 @@ export const clothes = [
 ] as const
 // Cada fotograma conserva el contorno, los brazos y la sombra del atlas original.
 const cache = new Map<string, HTMLCanvasElement>()
-export function dressed(c: C, x: number, y: number, z: number, i: number, t: number, h?: Walker) {
+export function dressed(c: C, x: number, y: number, z: number, i: number, t: number, h?: Walker, still = 'idle') {
   const dir = h?.dir ?? 0,
-    pose = h?.move ? 'walk' : 'idle',
+    pose = h?.move ? 'walk' : still,
     frame = Math.floor((h?.move ? h.cycle : t * 4) % 8)
   const key = [i, dir, pose, frame].join('/')
   let tile = cache.get(key)
@@ -29,14 +29,14 @@ export function dressed(c: C, x: number, y: number, z: number, i: number, t: num
       pixels = data.data
     const shirt = i ? [0x728074, 0x48564f, 0x283534] : [0xcf6746, 0xa04432, 0x622934]
     const pants = i ? [0x4d535b, 0x303741, 0x1c212e] : [0xab9973, 0x847554, 0x534533]
-    const skin = [0xed9969, 0xc57752, 0xffb179, 0xc0734f, 0xffba7f, 0xe39b65, 0xe99361, 0xaf7050]
+    const skin = [0xed9969, 0xc57752, 0xffb179, 0xc0734f, 0xffba7f, 0xe39b65, 0xe99361, 0xaf7050, 0xed9a63, 0xbc704a, 0xffc188]
     let top = 40
     // Los hombros suben y bajan durante la caminata.
     findShirt: for (let v = 32; v <= 43; v++)
       for (let u = 37; u <= 58; u++) {
         const k = (v * 96 + u) * 4
         const rgb = pixels[k] * 65536 + pixels[k + 1] * 256 + pixels[k + 2]
-        if (rgb === 0xf6eedc || rgb === 0xc3c3bf) {
+        if (rgb === 0xf6eedc || rgb === 0xc3c3bf || rgb === 0xf6efd7) {
           top = v
           break findShirt
         }
@@ -52,13 +52,13 @@ export function dressed(c: C, x: number, y: number, z: number, i: number, t: num
         if (v < 18 && (rgb === 0xe39b65 || rgb === 0xe99361))
           color = rgb === 0xe39b65 ? 0x65484d : 0x81605d
         if (dy >= -3 && v < 66) {
-          const light = rgb === 0xf6eedc || rgb === 0xfffff2 || rgb === 0xfff5de
+          const light = rgb === 0xf6efd7 || rgb === 0xf6eedc || rgb === 0xfffff2 || rgb === 0xfff5de
           const sleeve =
             skin.includes(rgb) &&
             dy < 11 &&
             (dir % 2 ? dy >= 0 || (dy >= -1 && Math.abs(u - 48) < 6) : Math.abs(u - 48) >= 9)
-          if (light || rgb === 0xc3c3bf || sleeve) {
-            color = shirt[light ? 1 : rgb === 0xed9969 || rgb === 0xffb179 ? 0 : 2]
+          if (light || rgb === 0xc3c3bf || rgb === 0xc8c1ba || sleeve) {
+            color = shirt[light ? 1 : rgb === 0xed9969 || rgb === 0xffb179 || rgb === 0xed9a63 ? 0 : 2]
             if (sleeve && (dy >= 9 || dy < 0)) color = shirt[2]
             if (dir === 0 && dy > 9 && dy < 14 && u > 50 && u < 56)
               color = dy === 10 ? 0xe1c595 : shirt[2]

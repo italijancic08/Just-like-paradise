@@ -1,7 +1,11 @@
+import {
+  Pipework, names as pipeNames, progress as pipeProgress,
+  summary as pipeSummary, type Point as PipePoint,
+} from './pipework/mision'
 import {radioKey,radioStep,stopRadio} from './radio'
 import {
   Unwanted, names as unwantedNames, progress as unwantedProgress,
-  refreshSave as refreshUnwanted, summary as unwantedSummary, type Point as UnwantedPoint,
+  refreshSave as refreshUnwanted, type Point as UnwantedPoint,
 } from './unwanted/mision'
 
 import { bag } from './botin'
@@ -97,6 +101,7 @@ type Phase =
   | 'lab'
   | 'scratch'
   | 'unwanted'
+  | 'pipework'
   | 'menu'
   | 'opening'
   | 'rositas'
@@ -195,12 +200,14 @@ let step = 0,
   fail = 0,
   startInAlley = false
 let unwanted: Unwanted
+let pipework: Pipework
 let scratch: Scratch
 let lab: LabFees
 let gear: Gear
 let stamina = 1
 let ctx: CanvasRenderingContext2D
 const cut = () =>
+  (phase === 'pipework' && pipework.cinematic) ||
   (phase === 'unwanted' && unwanted.cinematic) ||
   (phase === 'scratch' && scratch.cinematic) ||
   (phase === 'lab' && lab.cinematic) ||
@@ -254,6 +261,7 @@ function goto(p: Phase, fromCheckpoint = false) {
     p === 'gear' ||
     p === 'lab' ||
     p === 'unwanted' ||
+    p === 'pipework' ||
     p === 'scratch' ||
     p === 'end'
   )
@@ -266,6 +274,7 @@ function goto(p: Phase, fromCheckpoint = false) {
   const crossing = cleared || (phase === 'hall' && p === 'control')
   const keep = crossing ? [...held].filter((k) => ['d', 'arrowright', 'shift'].includes(k)) : []
   if (phase === 'unwanted' && unwanted) unwanted.pause()
+  if (phase === 'pipework' && pipework) pipework.pause()
   if (phase === 'scratch' && scratch) scratch.pause()
   if (phase === 'lab' && lab) lab.pause()
   if (phase === 'gear' && gear) gear.pause()
@@ -489,6 +498,11 @@ function foot(dt: number, fast = false) {
   }
 }
 function skip() {
+  if (phase === 'pipework') {
+    pendingAdvances = 0
+    pipework.skip()
+    return
+  }
   if (phase === 'unwanted') {
     pendingAdvances = 0
     unwanted.skip()
@@ -527,7 +541,7 @@ function skip() {
 }
 function update(dt: number) {
   if (paused || phase === 'menu') return
-  const driving = phase==='fishing' ? fishing.radioAvailable() :
+  const driving = phase==='pipework' ? pipework.driving : phase==='fishing' ? fishing.radioAvailable() :
     phase==='scratch' ? scratch.stage==='entrar' || (scratch.stage==='ruta' && !scratch.route?.wrecked) :
     phase==='unwanted' && !unwanted.failure && (unwanted.stage==='aparcar' || !!unwanted.route && !unwanted.route.wrecked)
   radioStep(dt,driving)
@@ -555,6 +569,19 @@ function update(dt: number) {
     0,
     1,
   )
+  if (phase === 'pipework') {
+    const prev = pipework.stage
+    pipework.step(dt, down, tap, pipework.cinematic && takeAdvance())
+    if (prev !== pipework.stage) pendingAdvances = 0
+    show('skip', pipework.cinematic)
+    show('pause')
+    show('touch', !pipework.finished && !pipework.cinematic)
+    if (pipework.finished)
+      panel('Pipework completada',
+        pipework.test ? 'PRUEBA   /   SIN GUARDAR' : pipeSummary(),
+        [['Volver al menú', home], ['Repetir misión', () => pipeAt(true, 'inicio')]])
+    return
+  }
   if (phase === 'unwanted') {
     const prev = unwanted.stage
     unwanted.step(dt, down, tap, unwanted.cinematic && takeAdvance(), fishing.mouse)
@@ -565,10 +592,11 @@ function update(dt: number) {
     show('skip', unwanted.cinematic)
     show('pause')
     show('touch', !unwanted.finished && !unwanted.cinematic && !unwanted.menu)
-    if (unwanted.finished)
-      panel('Unwanted Attention<br><em>completada</em>',
-        unwanted.test ? 'PRUEBA   /   SIN GUARDAR' : unwantedSummary(),
-        [['Volver al menú', home], ['Repetir misión', () => unwantedAt(true, 'inicio')]])
+    if (unwanted.finished) {
+      const savedStage = pipeProgress()
+      const test = unwanted.test || (!!savedStage && savedStage !== 'inicio')
+      blendTo(() => pipeAt(test, 'inicio', unwanted.save.outfit))
+    }
     return
   }
   if (phase === 'scratch') {
@@ -1200,6 +1228,7 @@ function render() {
     frame = t * (anim === 'run' ? 11 : anim === 'idle' ? 4 : 8)
   ctx.save()
   art.box(0, 0, 640, 360, '#140e22')
+  if (phase === 'pipework') pipework.draw(ctx)
   if (phase === 'unwanted') unwanted.draw(ctx)
   if (phase === 'scratch') scratch.draw(ctx)
   if (phase === 'lab') lab.draw(ctx)
@@ -1417,6 +1446,10 @@ function labAt(test = false, at?: LabPoint, cash = gearProgress() === 'fin' ? ge
   openAt('lab', test)
   lab = new LabFees(test, cash, at)
 }
+function pipeAt(test = false, at?: PipePoint, outfit?: number) {
+  openAt('pipework', test)
+  pipework = new Pipework(test, at, outfit)
+}
 function unwantedAt(test = false, at?: UnwantedPoint) {
   openAt('unwanted', test)
   unwanted = new Unwanted(test, at)
@@ -1433,11 +1466,12 @@ const prologueNames: Partial<Record<Phase, string>> = {
   street: 'Persecución', arrest: 'Arresto y Tommy', return: 'Regreso a Hamlet',
 }
 function currentChapter(): Chapter {
-  return phase === 'fishing' || phase === 'lab' || phase === 'gear' || phase === 'unwanted' || phase === 'scratch'
+  return phase === 'fishing' || phase === 'lab' || phase === 'gear' || phase === 'unwanted' || phase === 'pipework' || phase === 'scratch'
     ? phase : 'prologo'
 }
 function checkpointLabel() {
   switch (saves.active()) {
+    case 'pipework': return pipeNames[pipeProgress() ?? 'inicio']
     case 'unwanted': return unwantedNames[unwantedProgress() ?? 'inicio']
     case 'scratch': return scratchNames[scratchProgress() ?? 'inicio']
     case 'lab': return labNames[labProgress() ?? 'ruta']
@@ -1448,16 +1482,17 @@ function checkpointLabel() {
 }
 function continueGame() {
   switch (saves.active()) {
-    case 'unwanted':
-      if (unwantedProgress() === 'fin') {
-        ui.page({ title: 'Unwanted Attention completada', summary: unwantedSummary(), actions: [
-          ['Repetir misión en pruebas', () => unwantedAt(true, 'inicio')],
+    case 'pipework':
+      if (pipeProgress() === 'fin') {
+        ui.page({ title: 'Pipework completada', summary: pipeSummary(), actions: [
+          ['Repetir misión en pruebas', () => pipeAt(true, 'inicio')],
           ['Cargar partida', () => slots(false)],
           ['Volver', ui.closePage],
         ] })
         return
       }
-      return unwantedAt()
+      return pipeAt()
+    case 'unwanted': return unwantedProgress() === 'fin' ? pipeAt() : unwantedAt()
     case 'scratch': return scratchProgress() === 'fin' ? unwantedAt() : scratchAt()
     case 'lab': return labProgress() === 'fin' ? scratchAt() : labAt()
     case 'gear': return gearProgress() === 'fin' ? labAt() : gearAt()
@@ -1542,6 +1577,7 @@ function parts(id: Chapter) {
       break
     case 'gear': steps = rows(gearNames, at => gearAt(true, at)); steps.push(['Práctica con ambas armas largas',()=>gearAt(true,'pelea',true)]); break
     case 'lab': steps = rows(labNames, at => labAt(true, at)); break
+    case 'pipework': steps = rows(pipeNames, at => pipeAt(true, at)); break
     case 'unwanted': steps = rows(unwantedNames, at => unwantedAt(true, at)); break
     case 'scratch': steps = rows(scratchNames, at => scratchAt(true, at)); break
     default:
@@ -1557,6 +1593,7 @@ function help() {
     fishing: 'Recoge los tres paquetes en la lancha. En el campamento, busca cobertura, libera a Donnie y acompáñalo al muelle. En vuelo, atraviesa los aros.',
     gear: 'Ve a la armería, habla con Andrew y elige un arma larga. Busca cobertura en el estacionamiento y vuelve a la moto. Pulsa E para contestar a Donnie.',
     lab: 'Cobra el alquiler en Moonstone, revisa la trastienda y lleva la bolsa al depósito de Brian.',
+    pipework: 'Sigue a Mandy. Puedes escucharla o interrumpirla con E. Busca el desatascador en el baño. Pulsa E varias veces en el fregadero y mantén E para girar la llave. Al salir, puedes recoger el puro o ir directo a la camioneta.',
     unwanted: 'Evita los conos y usa E en cada marca. Si te detectan, apunta con el mouse y dispara con clic. Alinea los dos discos con A/D y las flechas. En la fuga, toma las salidas indicadas hasta perder las estrellas. Repinta el Phoenix y entrégalo a Brian.',
     scratch: 'Lleva la Ganado al taller. Habla con Joey, alinea la camioneta y elige cómo repararla y pintarla.',
   }
@@ -1631,6 +1668,7 @@ function resume() {
 function retryCheckpoint() {
   clearChanges()
   resume()
+  if (phase === 'pipework') return pipework.retry()
   if (phase === 'unwanted') return unwanted.retry()
   if (phase === 'scratch') return scratch.retry()
   if (phase === 'lab') return lab.retry()
@@ -1643,6 +1681,7 @@ function retryCheckpoint() {
 }
 function restartMission() {
   switch (phase) {
+    case 'pipework': return pipeAt(sandbox, 'inicio', pipework.save.outfit)
     case 'unwanted': return unwantedAt(sandbox, 'inicio')
     case 'scratch': return scratchAt(sandbox, 'inicio')
     case 'lab': return labAt(sandbox, 'ruta')
@@ -1655,6 +1694,7 @@ function pauseGame() {
   stopRadio()
   if (paused || phase === 'menu') return
   silence()
+  if (phase === 'pipework') pipework.pause()
   if (phase === 'unwanted') unwanted.pause()
   if (phase === 'scratch') scratch.pause()
   if (phase === 'lab') lab.pause()
@@ -1741,6 +1781,7 @@ function press(k: string) {
     (k === 'e' || k === 'enter' || k === ' ') &&
     (lines.length ||
       (phase === 'lab' && lab.cinematic) ||
+      (phase === 'pipework' && pipework.cinematic) ||
       (phase === 'unwanted' && unwanted.cinematic) ||
       (phase === 'scratch' && scratch.cinematic) ||
       (phase === 'gear' && gear.cinematic) ||
@@ -1797,6 +1838,14 @@ window.addEventListener('auxclick', (e) => {
 })
 window.addEventListener('pointerdown', (e) => {
   if(!paused && e.button===0 && e.target instanceof HTMLCanvasElement){
+    if (phase === 'pipework') {
+      if (pipework.cinematic) press('e')
+      else {
+        e.target.setPointerCapture(e.pointerId)
+        press('pipeClick')
+      }
+      return
+    }
     if (choosingWord) {
       fishing.pointer(e)
       const {x,y}=fishing.mouse
@@ -1847,9 +1896,11 @@ window.addEventListener('pointermove', (e) => {
   }
 })
 window.addEventListener('pointerup', (e) => {
+  held.delete('pipeClick')
   if (e.pointerType !== 'mouse') held.delete(e.button === 0 ? 'fire' : 'mouse')
 })
 window.addEventListener('pointercancel', () => {
+  held.delete('pipeClick')
   held.delete('fire')
   held.delete('mouse')
 })
@@ -1887,13 +1938,13 @@ class Prologue extends Phaser.Scene {
     if (
       this.retryFrame &&
       paused &&
-      (phase === 'fishing' || phase === 'gear' || phase === 'lab' || phase === 'scratch' || phase === 'unwanted')
+      (phase === 'fishing' || phase === 'gear' || phase === 'lab' || phase === 'scratch' || phase === 'unwanted' || phase === 'pipework')
     )
       return
     try {
       if (phase === 'menu' || phase === 'end') clock += dt
       update(dt)
-      if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch' && phase !== 'unwanted')
+      if (!paused && !document.hidden && phase !== 'lab' && phase !== 'scratch' && phase !== 'unwanted' && phase !== 'pipework')
         prologueMix(phase, time, dt, anim === 'aim', startInAlley)
       const sirens = phase === 'unwanted' && unwanted.wanted
       ambience(paused || document.hidden ? 'menu' : sirens ? 'street' : phase, time)
@@ -1911,7 +1962,7 @@ class Prologue extends Phaser.Scene {
       this.retryFrame = false
     } catch (error) {
       const mission =
-        phase === 'unwanted' ? unwanted : phase === 'scratch'
+        phase === 'pipework' ? pipework : phase === 'unwanted' ? unwanted : phase === 'scratch'
           ? scratch
           : phase === 'lab'
             ? lab

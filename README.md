@@ -27,6 +27,17 @@ Con **R**, la rueda del mouse o las teclas **[** y **]** puedes alternar entre D
 
 La radio funciona al controlar una camioneta, un auto, la lancha o el hidroavión. Se desactiva en las motocicletas y cuando la misión tiene música propia, como en el regreso a casa con Drive. Respeta los controles de Música y Sonido general. Usa P para pausar el juego.
 
+## 07 · Pipework
+
+La llamada de Brian comienza al salir de Big Shots, sin pasar por el menú. Si ya terminaste **Unwanted Attention** en la versión 4.7, abre **Continuar** en el mismo navegador. Para jugar sin guardar, elige **Menú de pruebas → Pipework** y selecciona **La llamada de Brian** o cualquiera de los 21 tramos.
+
+- Conduce hasta Key Lento con **WASD** o las flechas. En el número 17, acércate a Mandy y pulsa **E**. Entra por la puerta y síguela por el pasillo.
+- Puedes dejar que Mandy termine de hablar o pulsar **E** cuando aparezca la opción de interrumpirla. **Esc** omite la escena y **P** pausa el juego.
+- Recoge el desatascador del baño con **E** y llévalo a la cocina. Pulsa **E** varias veces para bombear y mantenla para girar la llave inglesa. Si sueltas el botón, la llave conserva su posición. También puedes usar el clic izquierdo o el botón táctil **Acción**.
+- Al salir, el puro junto a la caja es opcional. Pulsa **E** para recogerlo o vuelve directamente a la camioneta. El mensaje de Brian confirma el pago del alquiler.
+
+El autoguardado de la misión usa `paradise.pipework.v1`. Conserva la ropa y la pintura de la campaña y registra si recogiste el puro. Las pruebas no reemplazan el progreso.
+
 ## 06 · Unwanted Attention
 
 Al terminar **Just a Scratch**, el juego pasa directamente al encuentro con Cal. Si ya habías terminado esa misión, elige **Continuar** en el mismo navegador. Para jugar cualquier tramo sin modificar los guardados, entra en **Menú de pruebas → Unwanted Attention**.
